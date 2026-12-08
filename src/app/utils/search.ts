@@ -1,5 +1,6 @@
 import MiniSearch from 'minisearch';
 import { EntityLinks, getEntityLinks } from './links';
+import { latestEvent } from './place-card';
 import { Entity, getAllEntities, getCampaignRoot, isPlayerVisible, listWikiFiles, splitDmSecrets } from './wiki';
 
 export type SearchMode = 'dm' | 'player';
@@ -111,6 +112,8 @@ export function searchEntities(query: string, mode: SearchMode, filters: SearchF
 export interface EntityPage extends EntitySummary {
   body: string;
   links: EntityLinks;
+  // The latest event in its chronology or its history page, as markdown
+  lastEvent: string | null;
 }
 
 // One page for the entity sheet. Only pages the search index knows about can be
@@ -123,5 +126,9 @@ export function getEntity(relativePath: string, mode: SearchMode): EntityPage | 
   if (!entity) return null;
   if (mode === 'player' && !isPlayerVisible(entity)) return null;
   const body = mode === 'player' ? splitDmSecrets(entity.body).publicBody : entity.body;
-  return { ...toSummary(entity), body, links: getEntityLinks(entity, [...entities.values()], mode) };
+  const links = getEntityLinks(entity, [...entities.values()], mode);
+  // Only a history page this mode may see is among the links
+  const historyPath = links.fields.find(f => f.field === 'history_page')?.targets[0]?.relativePath;
+  const told = (page: Entity | undefined) => (page ? latestEvent(splitDmSecrets(page.body).publicBody) : null);
+  return { ...toSummary(entity), body, links, lastEvent: told(entity) ?? told(entities.get(historyPath ?? '')) };
 }
