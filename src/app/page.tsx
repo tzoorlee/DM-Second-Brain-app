@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import VaultSetup from './components/VaultSetup';
 import CampaignMenu from './components/CampaignMenu';
 import EntitySheet, { getCanonColor, ModeSwitch } from './components/EntitySheet';
@@ -245,7 +246,9 @@ export default function Dashboard() {
 
       {/* COLUMN 3: LIVE NOTE TAKER */}
       <section className={panelClass('notes')} aria-label="Session note taker">
-        <NotesPanel notes={notes} entities={allEntities} />
+        <NotesPanel notes={notes} entities={allEntities}>
+          <Link href="/table" className="campaign-studio-link">At the table</Link>
+        </NotesPanel>
       </section>
     </div>
   );

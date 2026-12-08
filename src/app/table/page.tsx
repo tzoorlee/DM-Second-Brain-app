@@ -1,0 +1,245 @@
+'use client';
+
+import Link from 'next/link';
+import React, { useEffect, useRef, useState } from 'react';
+import EntitySheet, { ModeSwitch } from '../components/EntitySheet';
+import { latestRequest } from '../components/latest-request';
+import NotesPanel from '../components/NotesPanel';
+import PlanView from '../components/table/PlanView';
+import { fetchInMode, useWiki } from '../components/useWiki';
+import { useSessionNotes } from '../components/useSessionNotes';
+import VaultSetup from '../components/VaultSetup';
+import type { CampaignsInfo } from '../utils/campaigns';
+import { ClueMark, parsePlan, setClueMark } from '../utils/plan-format';
+import type { EntitySummary } from '../utils/search';
+import { addRevealed, removeRevealed } from '../utils/session-notes';
+import { getTypeColor } from '../utils/types';
+
+type VaultInfo = { ok: true } | { ok: false; problem: string; message: string };
+
+interface PlanAnswer {
+  session: number;
+  plan: string | null;
+}
+
+const isTyping = (el: Element | null) => el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+
+// The DM's screen during play: the session plan, the notes, and a search always at hand
+export default function TablePage() {
+  const [vault, setVault] = useState<VaultInfo | null>(null);
+  const [campaigns, setCampaigns] = useState<CampaignsInfo | null>(null);
+  const [answer, setAnswer] = useState<PlanAnswer | null>(null);
+  const [planError, setPlanError] = useState('');
+  const [pending, setPending] = useState<string | null>(null);
+  const [tab, setTab] = useState<'plan' | 'notes'>('plan');
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<EntitySummary[]>([]);
+  const [active, setActive] = useState(0);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const searchRequests = useRef(latestRequest());
+  const planRequests = useRef(latestRequest());
+
+  const ready = vault?.ok === true;
+  const wiki = useWiki(ready, { onOpen: () => setTab('plan') });
+  const notes = useSessionNotes(ready);
+  const { mode } = wiki;
+  const dmMode = mode === 'dm';
+
+  useEffect(() => {
+    const init = async () => {
+      try {
+        const [vaultRes, campaignsRes] = await Promise.all([fetch('/api/vault'), fetch('/api/campaigns')]);
+        const info: VaultInfo = await vaultRes.json();
+        setCampaigns(campaignsRes.ok ? await campaignsRes.json() : null);
+        setVault(info);
+      } catch {
+        setVault({ ok: false, problem: 'unreachable', message: 'The app server is not responding.' });
+      }
+    };
+    init();
+  }, []);
+
+  // The plan is read in DM view only, and leaves the page's memory in Player Safe
+  useEffect(() => {
+    if (!ready) return;
+    const load = async () => {
+      setPlanError('');
+      if (mode !== 'dm') {
+        planRequests.current.next();
+        setAnswer(null);
+        return;
+      }
+      const data = await fetchInMode<PlanAnswer>(planRequests.current, m => `/api/plan?mode=${m}`);
+      if (data) setAnswer(data);
+    };
+    load();
+  }, [ready, mode]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(async () => {
+      if (!query.trim()) {
+        searchRequests.current.next();
+        setResults([]);
+        return;
+      }
+      const data = await fetchInMode<{ entities: EntitySummary[] }>(searchRequests.current, m => `/api/search?${new URLSearchParams({ q: query, mode: m })}`);
+      if (data) {
+        setResults(data.entities.slice(0, 8));
+        setActive(0);
+      }
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [ready, query, mode]);
+
+  const clearSearch = () => {
+    searchRequests.current.next();
+    setQuery('');
+    setResults([]);
+  };
+
+  const { close, entity } = wiki;
+  // "/" goes to the search; Esc closes the results first, then the sheet
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(document.activeElement)) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (e.key === 'Escape' && !e.defaultPrevented) {
+        if (query) clearSearch();
+        else if (entity) close();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
+
+  if (!vault) return null;
+  if (!vault.ok) return <VaultSetup problem={vault.problem} message={vault.message} campaigns={campaigns} />;
+
+  const pick = (page: EntitySummary) => {
+    clearSearch();
+    searchRef.current?.blur();
+    wiki.open(page.relativePath);
+  };
+
+  const onSearchKey = (e: React.KeyboardEvent) => {
+    if (!results.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive(i => (i + (e.key === 'ArrowDown' ? 1 : results.length - 1)) % results.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      pick(results[active]);
+    }
+  };
+
+  const changeMode = (next: 'dm' | 'player') => {
+    setAnswer(null);
+    clearSearch();
+    wiki.setMode(next);
+  };
+
+  const session = answer?.session ?? notes.sessionNum;
+  const plan = dmMode && answer?.plan ? parsePlan(answer.plan) : null;
+  // The recap was saved, here or in another tab
+  const locked = !!answer && notes.sessionNum !== null && notes.sessionNum !== answer.session;
+
+  const tick = async (text: string, revealed: boolean) => {
+    if (!answer?.plan) return;
+    const mark = (to: ClueMark) =>
+      setAnswer(a => (a?.plan ? { ...a, plan: setClueMark(a.plan, text, to) ?? a.plan } : a));
+    setPlanError('');
+    setPending(text);
+    mark(revealed ? 'revealed' : 'open');
+    try {
+      const res = await fetch('/api/plan/clue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session: answer.session, text, mark: revealed ? 'revealed' : 'open' }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Request failed (${res.status}).`);
+      notes.setNotes(n => (revealed ? addRevealed(n, text) : removeRevealed(n, text)));
+    } catch (err) {
+      mark(revealed ? 'open' : 'revealed');
+      setPlanError(`The clue was not saved. ${(err as Error).message}`);
+    }
+    setPending(null);
+  };
+
+  return (
+    <div className={`table-screen tab-${tab}`}>
+      <header className="table-header glass">
+        <Link href="/" className="studio-back">← Dashboard</Link>
+        <h1>{session !== null && `Session ${session}`}</h1>
+        <div className="table-search">
+          <input
+            ref={searchRef}
+            type="search"
+            placeholder="Search the wiki…  ( / )"
+            aria-label="Search the wiki"
+            role="combobox"
+            aria-expanded={results.length > 0}
+            aria-controls="table-results"
+            aria-activedescendant={results.length ? `table-result-${active}` : undefined}
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            onKeyDown={onSearchKey}
+          />
+          {results.length > 0 && (
+            <div id="table-results" role="listbox" className="suggestions table-results">
+              {results.map((page, i) => (
+                <div
+                  key={page.relativePath}
+                  id={`table-result-${i}`}
+                  role="option"
+                  aria-selected={i === active}
+                  className={`suggestion${i === active ? ' active' : ''}`}
+                  onMouseEnter={() => setActive(i)}
+                  onClick={() => pick(page)}
+                >
+                  <span>{page.title}</span>
+                  <span style={{ color: getTypeColor(page.frontmatter.type) }}>{page.frontmatter.type}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <ModeSwitch wiki={{ ...wiki, setMode: changeMode }} />
+      </header>
+
+      <nav className="mobile-tabs glass" aria-label="Panels">
+        {(['plan', 'notes'] as const).map(t => (
+          <button key={t} type="button" className={tab === t ? undefined : 'secondary'} aria-pressed={tab === t} onClick={() => setTab(t)}>
+            {t === 'plan' ? 'Plan' : 'Notes'}
+          </button>
+        ))}
+      </nav>
+
+      <main className="panel glass table-plan" aria-label="Session plan">
+        {!dmMode && <div className="mode-banner">Player Safe · DM secrets are hidden</div>}
+        <div className="panel-content" inert={entity !== null}>
+          {planError && <p className="studio-error" role="alert">{planError}</p>}
+          {locked && plan && <p className="plan-note">Session {answer?.session} is saved: its plan is now read-only.</p>}
+          {plan ? (
+            <PlanView plan={plan} pending={pending} locked={locked} onTick={tick} linkProps={wiki.linkProps} />
+          ) : !dmMode ? (
+            <p className="plan-note">Player Safe is on: the plan is hidden.</p>
+          ) : answer && (
+            <p className="plan-note">No plan for session {answer.session} yet. <Link href="/studio?session=next">Prepare it in the Studio →</Link></p>
+          )}
+        </div>
+        {entity && (
+          <section className="table-sheet" aria-label="Entity sheet">
+            <button type="button" className="secondary table-sheet-close" onClick={close}>Close <kbd>Esc</kbd></button>
+            <EntitySheet wiki={wiki} />
+          </section>
+        )}
+      </main>
+
+      <aside className="panel glass table-notes" aria-label="Session note taker">
+        <NotesPanel notes={notes} entities={wiki.entities} />
+      </aside>
+    </div>
+  );
+}

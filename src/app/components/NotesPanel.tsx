@@ -98,6 +98,7 @@ export default function NotesPanel({ notes: session, entities, children }: Notes
         e.preventDefault();
         insertSuggestion(suggestions[activeSuggestionIndex]);
       } else if (e.key === 'Escape') {
+        e.preventDefault();
         setShowSuggestions(false);
       }
     }

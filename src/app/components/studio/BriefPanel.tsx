@@ -6,6 +6,7 @@ import type { Brief, BriefPage } from '../../utils/brief';
 import { parsePlan } from '../../utils/plan-format';
 import EntitySheet from '../EntitySheet';
 import { useWiki } from '../useWiki';
+import WikiMarkdown from '../WikiMarkdown';
 import { studioApi } from './api';
 
 interface BriefPanelProps {
@@ -61,6 +62,9 @@ export default function BriefPanel({ draft, onReuse }: BriefPanelProps) {
   const pageLink = (p: { title: string; path: string }) => (
     <button type="button" className="link-button" onClick={() => wiki.open(p.path)}>{p.title}</button>
   );
+  const markdown = (body: string) => (
+    <div className="brief-text"><WikiMarkdown body={body} title="" dmMode {...wiki.linkProps} /></div>
+  );
   const pages = (list: BriefPage[]) => (
     <ul>{list.map(p => <li key={p.path}>{pageLink(p)} <small>{p.summary}</small></li>)}</ul>
   );
@@ -80,14 +84,14 @@ export default function BriefPanel({ draft, onReuse }: BriefPanelProps) {
         </ul>
       )}
       {brief.lastRecap && (
-        <Group title={`Session ${brief.lastRecap.session}: ${brief.lastRecap.title}`}><p className="brief-text">{brief.lastRecap.text}</p></Group>
+        <Group title={`Session ${brief.lastRecap.session}: ${brief.lastRecap.title}`}>{markdown(brief.lastRecap.text)}</Group>
       )}
-      {brief.startingPoint && <Group title="Starting point"><p className="brief-text">{brief.startingPoint}</p></Group>}
+      {brief.startingPoint && <Group title="Starting point">{markdown(brief.startingPoint)}</Group>}
       <Group title="Characters" count={brief.pcs.length}>
         {brief.pcs.map(pc => (
           <div key={pc.path}>
             {pageLink(pc)}
-            <p className="brief-text">{[pc.state, pc.relationships].filter(Boolean).join('\n')}</p>
+            {markdown([pc.state, pc.relationships].filter(Boolean).join('\n\n'))}
           </div>
         ))}
       </Group>
