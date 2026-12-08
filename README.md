@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.9.0-blue)
+![version](https://img.shields.io/badge/version-0.12.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -95,6 +95,9 @@ A campaign declares its format in `dm-second-brain.json` at its root, for exampl
 | 0.7.x       | 1             |
 | 0.8.x       | 1             |
 | 0.9.x       | 1             |
+| 0.10.x      | 1             |
+| 0.11.x      | 1             |
+| 0.12.x      | 1             |
 
 If a campaign has no `dm-second-brain.json` (made before template 0.4.0), the app assumes
 format 1 and shows a small notice. It refuses formats it doesn't know rather than guess,
@@ -119,6 +122,9 @@ an AI partner next to a live draft of the file it writes:
 
 Works with a published setting too: the steps then help you adapt it and record your
 deviations from the published canon.
+
+**+ Session** prepares the next session, the first one included. See
+[Session plan](#session-plan-and-the-table).
 
 **Between sessions**, once `raw/sessions/` has a recap, the Studio adds two more tools:
 
@@ -203,13 +209,36 @@ to Anthropic. Without credentials the page shows the terminal command instead.
 - **Player Safe** mode for sharing your screen. It hides `secrets/` pages, entities with
   `pg_known: false`, and DM-only sections. Those are `## Secrets (DM only)`, or any
   level-2 heading that names the DM or GM, such as `## Segreti (solo DM)`. Each runs to
-  the end of its page. The server enforces the same rules, not only the screen.
+  the end of its page. The server enforces the same rules, not only the screen. The mode lasts for the browser
+  tab, through reloads.
 - **Session note taker** with `[[` autocompletion at the cursor and a draft kept in the
   browser. Ctrl/Cmd+S saves the recap as the next `raw/sessions/session-NN.md`.
 - `_template-*.md` starters, `index.md` and `log.md` are not listed.
 
 > The app acts as **you, the DM**: it writes your session notes into `raw/sessions/`, and
 > wiki pages only when you apply an ingest you reviewed (see [Ingest](#ingest-sessions-and-design)).
+
+## Session plan and the table
+
+**+ Session** in the World Studio opens the plan of your next session, a short file sized
+for about 3 hours of play: characters, strong start, scenes, secrets and clues, locations,
+NPCs, monsters and rewards. The method is that of Michael E. Shea's *Return of the Lazy
+Dungeon Master*.
+
+- **Where we left off**, above the draft, is compiled from your files without AI: the last
+  recap, the characters, open quests (*stalled* after 3 sessions without changes), hidden
+  secrets, prepared pages never played, and clues left over from earlier plans, to reuse or
+  discard. It warns you about material the wiki doesn't have yet.
+- The AI gets the same summary and the last two recaps, and can search and read the wiki.
+- **Save plan** checks the plan against what was played and writes
+  `output/session-NN-plan.md`. A plan is not canon. It becomes read-only once the session's
+  recap is saved.
+
+**At the table** (`/table`) shows the plan next to your notes, with a wiki search always
+at hand (press `/`). Tick a clue when the players learn it: it goes into your notes, hence
+into the recap. The session ingest also receives the revealed clues, locations, NPCs,
+monsters and rewards of the plan as reference, never the clues still hidden. In Player
+Safe the plan is not shown at all. Your notes stay visible.
 
 ## API
 
@@ -226,7 +255,10 @@ Campaigns are named by their folder name (the *id*), never by a path.
   same as for missing ones, and removes the DM-only section on the server. It only serves
   pages the search index lists.
 - `GET /api/session` returns the next session number. `POST /api/session` saves a recap.
-- `/api/studio/*`: the World Studio (overview, steps, chat as NDJSON, approve, SRD,
+- `GET /api/plan?mode=dm` returns the next session's plan; any other mode answers 404.
+  `POST /api/plan/clue` with `{ "session", "text", "mark" }` marks a clue `open`,
+  `revealed` or `discarded`.
+- `/api/studio/*`: the World Studio (overview, brief, steps, chat as NDJSON, approve, SRD,
   deviations). Steps are numbers; the browser never sends paths.
 - `/api/ingest/*`: ingest of sessions and design (sources and status; per source id —
   `session-NN`, `design-initial`, `design-YYYY-MM-DD-<slug>` — state, start, chat and
@@ -244,7 +276,7 @@ Campaigns are named by their folder name (the *id*), never by a path.
 This is a Next.js project.
 
 - API endpoints are in `src/app/api/`.
-- The page is `src/app/page.tsx`, with components in `src/app/components/`.
+- The dashboard is `src/app/page.tsx` and the table screen `src/app/table/page.tsx`, with components in `src/app/components/`.
 - Tests are in `tests/` and run with `pnpm test` (Vitest).
 - Utilities are in `src/app/utils/`:
   - `vault.ts` finds and checks the open campaign;
@@ -252,7 +284,9 @@ This is a Next.js project.
   - `template.ts` downloads and unpacks the template;
   - `wiki.ts` reads it;
   - `search.ts` builds the index;
-  - `secrets.ts` finds DM-only text.
+  - `secrets.ts` finds DM-only text;
+  - `plan-format.ts` and `session-plan.ts` read and write session plans, `brief.ts`
+    compiles "Where we left off".
 
 ## History
 
