@@ -3,9 +3,11 @@ import path from 'path';
 import type Anthropic from '@anthropic-ai/sdk';
 import { downloadCapped } from './download';
 import { CONTINUE_MESSAGE, INGEST_PREAMBLE, PROCEED_MESSAGE, startMessage } from './ingest-prompts';
-import { canStart, getSource } from './ingest-sources';
+import { canStart, getSource, kindOf } from './ingest-sources';
 import { Change, IngestPhase, IngestState, loadIngest, newIngest, resolveForIngest, saveIngest } from './ingest-state';
 import { runTool, toolsFor } from './ingest-tools';
+import { planForIngest } from './plan-format';
+import { readPlan } from './session-plan';
 import { StudioModel } from './studio-ai';
 import { writeFileAtomic } from './studio-steps';
 import { getCampaignRoot, TEMPLATE_RELEASE, TEMPLATE_REPO } from './vault';
@@ -182,7 +184,8 @@ export async function startIngest(id: string, model: StudioModel, emit: Emit): P
   }
   await withLock(id, emit, async emit => {
     const s = newIngest(id);
-    addUserText(s.messages, startMessage(getSource(id)!));
+    const plan = kindOf(id) === 'session' ? readPlan(Number(id.slice('session-'.length))) : null;
+    addUserText(s.messages, startMessage(getSource(id)!, plan && planForIngest(plan)));
     saveIngest(s);
     await exchange(s, model, emit);
   });

@@ -7,6 +7,24 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.12.0] - 2026-12-08
+
+### Added
+
+- **+ Session** in the World Studio: a short plan for the next session, in `output/session-NN-plan.md`, available before the first session too. "Where we left off" is compiled from the campaign's files; the AI can search and read the wiki and the recaps.
+- **At the table** (`/table`): the plan, the notes and a wiki search on one screen. Ticking a clue adds it to the notes.
+- Session ingest receives what came out of the plan (revealed clues, locations, NPCs, monsters, rewards) as reference.
+
+### Changed
+
+- Player Safe lasts for the browser tab, through reloads and between the dashboard and the table.
+- Session notes stay in sync between tabs.
+
+### Fixed
+
+- World Studio chat: the second message of a conversation no longer fails with "Invalid `signature` in `thinking` block".
+- A page still loading when you switch to Player Safe no longer shows its secrets.
+
 ## [0.11.2] - 2026-10-19
 
 ### Fixed

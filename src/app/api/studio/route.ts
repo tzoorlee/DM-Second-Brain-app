@@ -31,7 +31,10 @@ export async function GET() {
         ...item,
         status: itemStatus(item),
         usage: loadStep(item.n).usage,
-        ingestCommand: `cd '${root.replace(/'/g, `'\\''`)}' && claude "${item.kind === 'prepare' ? 'design' : 'interlude'} ingest of ${item.file}"`,
+        // A session plan is never ingested
+        ingestCommand: item.kind === 'session'
+          ? null
+          : `cd '${root.replace(/'/g, `'\\''`)}' && claude "${item.kind === 'prepare' ? 'design' : 'interlude'} ingest of ${item.file}"`,
       })),
       inheritedFrom: inheritedFrom(),
       inheritedIngestCommand: inheritedFrom()

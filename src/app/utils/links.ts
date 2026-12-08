@@ -45,7 +45,7 @@ function targetsIn(value: unknown): string[] {
 }
 
 // A page matches a link by file name ("elder-maren") or, in older campaigns, by title
-function makeResolver(entities: Iterable<Entity>) {
+export function makeResolver(entities: Iterable<Entity>) {
   const bySlug = new Map<string, Entity>();
   const byTitle = new Map<string, Entity>();
   for (const entity of entities) {

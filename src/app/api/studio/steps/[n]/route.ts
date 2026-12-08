@@ -1,18 +1,28 @@
 import { NextResponse } from 'next/server';
 import { applyProposal } from '../../../../utils/studio-ai';
 import { loadStep, saveStep, StepState } from '../../../../utils/studio-state';
-import { readStepContent } from '../../../../utils/studio-steps';
+import { normalizeHeadings } from '../../../../utils/plan-format';
+import { getStep, isPlanUnsaved, readStepContent } from '../../../../utils/studio-steps';
 import { getCampaignRoot } from '../../../../utils/vault';
 import { BadRequest, parseStep, readJson, studioError } from '../../common';
 
 type Context = { params: Promise<{ n: string }> };
 
-const withDraft = (state: StepState) => ({ ...state, draft: state.draft ?? readStepContent(state.n) });
+// The step with its text: the draft, or the file. A session plan also says what the text
+// started from, and whether the file is behind the draft.
+function withDraft(state: StepState) {
+  const draft = state.draft ?? readStepContent(state.n);
+  if (getStep(state.n).kind !== 'session') return { ...state, draft };
+  return { ...state, draft, draftBase: state.draft === null ? draft : state.draftBase };
+}
+
+const answer = (state: StepState) =>
+  NextResponse.json({ ...withDraft(state), unsaved: isPlanUnsaved(state.n, state.draft, state.draftBase) });
 
 export async function GET(_request: Request, { params }: Context) {
   try {
     getCampaignRoot();
-    return NextResponse.json(withDraft(loadStep(parseStep((await params).n))));
+    return answer(loadStep(parseStep((await params).n)));
   } catch (error) {
     return studioError(error);
   }
@@ -24,8 +34,14 @@ export async function PUT(request: Request, { params }: Context) {
     getCampaignRoot();
     const n = parseStep((await params).n);
     const body = await readJson(request);
-    const state = withDraft(loadStep(n));
-    if (typeof body.draft === 'string') state.draft = body.draft;
+    const saved = loadStep(n);
+    const state = withDraft(saved);
+    const planning = getStep(n).kind === 'session';
+    if (typeof body.draft === 'string') {
+      state.draft = planning ? normalizeHeadings(body.draft) : body.draft;
+      // The page may have been opened before the latest ticks: it says what it started from
+      if (planning && saved.draft === null && typeof body.base === 'string') state.draftBase = body.base;
+    }
     // "Clear conversation": the chat history goes, proposals, issues and usage stay
     if (body.clearMessages === true) state.messages = [];
     if (typeof body.proposalId === 'string') {
@@ -41,7 +57,7 @@ export async function PUT(request: Request, { params }: Context) {
     }
     if (state.status === 'todo') state.status = 'in-progress';
     saveStep(state);
-    return NextResponse.json(state);
+    return answer(state);
   } catch (error) {
     return studioError(error);
   }

@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { ItemSummary, StepSummary, studioApi } from './api';
 
 const MARK = { todo: '○', 'in-progress': '●', approved: '✓' } as const;
-const ITEM_STATUS = { draft: 'draft', written: 'written — ready to ingest', ingested: 'ingested ✓' } as const;
+const ITEM_KIND = { prepare: 'Prepare', interlude: 'Interlude', session: 'Session plan' } as const;
+const ITEM_MARK = { prepare: '✎', interlude: '⌛', session: '⚔' } as const;
+const ITEM_STATUS = { draft: 'draft', written: 'written — ready to ingest', ingested: 'ingested ✓', played: 'played' } as const;
 
 interface StepListProps {
   steps: StepSummary[];
@@ -40,6 +42,16 @@ export default function StepList({ steps, items, current, hasSessions, latestSes
     }
   };
 
+  const openSession = async () => {
+    setForm(null);
+    setError('');
+    try {
+      onSelect((await studioApi.openSessionPlan()).n);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
   const open = (kind: 'prepare' | 'interlude') => {
     setForm(form === kind ? null : kind);
     setAfterSession(latestSession ?? '');
@@ -69,10 +81,12 @@ export default function StepList({ steps, items, current, hasSessions, latestSes
 
       <div className="studio-later">
         <div className="studio-later-buttons">
+          <button type="button" onClick={openSession}>+ Session</button>
           <button type="button" disabled={!hasSessions} aria-expanded={form === 'prepare'} onClick={() => open('prepare')}>+ Prepare</button>
           <button type="button" disabled={!hasSessions} aria-expanded={form === 'interlude'} onClick={() => open('interlude')}>+ Interlude</button>
         </div>
-        {!hasSessions && <p>Available after your first session.</p>}
+        {!hasSessions && <p>+ Prepare and + Interlude are available after your first session.</p>}
+        {error && !form && <p className="studio-error" role="alert">{error}</p>}
         {form && (
           <form className="studio-item-form" onSubmit={create}>
             <label>
@@ -105,10 +119,10 @@ export default function StepList({ steps, items, current, hasSessions, latestSes
                   aria-current={item.n === current ? 'step' : undefined}
                   onClick={() => onSelect(item.n)}
                 >
-                  <span className="studio-step-mark" aria-hidden="true">{item.kind === 'prepare' ? '✎' : '⌛'}</span>
+                  <span className="studio-step-mark" aria-hidden="true">{ITEM_MARK[item.kind]}</span>
                   <span className="studio-step-title">
                     {item.title}
-                    <span className="studio-step-usage">{item.kind === 'prepare' ? 'Prepare' : 'Interlude'} · {ITEM_STATUS[item.status]}</span>
+                    <span className="studio-step-usage">{ITEM_KIND[item.kind]} · {item.kind === 'session' && item.status === 'written' ? 'ready' : ITEM_STATUS[item.status]}</span>
                   </span>
                 </button>
               </li>

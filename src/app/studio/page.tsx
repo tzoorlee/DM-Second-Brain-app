@@ -17,6 +17,8 @@ const FILE_LABELS: Record<string, string> = {
   worldbuilding: 'raw/worldbuilding/',
 };
 
+const ITEM_TITLES = { prepare: 'Prepare', interlude: 'Interlude', session: 'Plan' } as const;
+
 export default function StudioPage() {
   const [overview, setOverview] = useState<StudioOverview | null>(null);
   const [current, setCurrent] = useState<number | null>(null);
@@ -43,8 +45,19 @@ export default function StudioPage() {
   // Open the step in the URL (?step=4), or the first one not approved yet
   useEffect(() => {
     const load = async () => {
-      const fromUrl = Number(new URLSearchParams(window.location.search).get('step')) || undefined;
-      await refresh(fromUrl);
+      const params = new URLSearchParams(window.location.search);
+      let target = Number(params.get('step')) || undefined;
+      // ?session=next, from the table screen: the next session's plan
+      if (params.get('session') === 'next') {
+        try {
+          target = (await studioApi.openSessionPlan()).n;
+          window.history.replaceState(null, '', `/studio?step=${target}`);
+        } catch (err) {
+          setError((err as Error).message);
+          return;
+        }
+      }
+      await refresh(target);
     };
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -80,7 +93,7 @@ export default function StudioPage() {
     : info.kind === 'file'
       ? (current === 5 ? 'raw/house-rules.md' : 'raw/worldbuilding/starting-point.md')
       : FILE_LABELS[info.kind] ?? '';
-  const readOnly = item?.status === 'ingested';
+  const readOnly = item?.status === 'ingested' || item?.status === 'played';
 
   let right: ReactNode = null;
   if (info.kind === 'srd') right = <SrdStep current={overview.rulesEdition} onChanged={() => refresh()} />;
@@ -90,10 +103,11 @@ export default function StudioPage() {
       <DraftPanel
         key={step.n}
         step={step}
-        title={item ? `${item.kind === 'prepare' ? 'Prepare' : 'Interlude'}: ${item.title}` : current === 0 ? info.title : `${current}. ${info.title}`}
+        title={item ? `${ITEM_TITLES[item.kind]}: ${item.title}` : current === 0 ? info.title : `${current}. ${info.title}`}
         fileLabel={fileLabel}
         readOnly={readOnly}
-        ingestCommand={item && item.status !== 'draft' ? item.ingestCommand : undefined}
+        ingestCommand={item && item.status !== 'draft' ? item.ingestCommand ?? undefined : undefined}
+        plan={item?.kind === 'session' && item.status !== 'ingested' ? item.status : undefined}
         onChanged={() => refresh()}
       />
     );
@@ -127,7 +141,7 @@ export default function StudioPage() {
       </div>
       <div className="studio-col studio-col-chat glass">
         {readOnly ? (
-          <p className="studio-nochat">The agent already ingested this file, so it is read-only here. To add more, start a new preparation or interlude.</p>
+          <p className="studio-nochat">{item?.status === 'played' ? 'This session has been played, so its plan is read-only.' : 'The agent already ingested this file, so it is read-only here. To add more, start a new preparation or interlude.'}</p>
         ) : step && info.kind !== 'srd' ? (
           <StudioChat step={step} aiAvailable={overview.aiAvailable} published={overview.published} onChanged={() => refresh()} onOpenStep={select} />
         ) : (

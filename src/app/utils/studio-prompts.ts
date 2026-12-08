@@ -84,8 +84,32 @@ export const STEP_BRIEFS: Record<number, StepBrief> = {
   },
 };
 
-// Preparations and interludes, after play has started (items numbered from 101)
-export const ITEM_BRIEFS: Record<'prepare' | 'interlude', StepBrief> = {
+// Preparations, interludes and session plans (items numbered from 101)
+export const ITEM_BRIEFS: Record<'prepare' | 'interlude' | 'session', StepBrief> = {
+  session: {
+    goal: `Help the DM prepare the next session, about 3 hours of play, as a short plan they can read at a glance at the table. The campaign files include "Where we left off", compiled by the app from the wiki. The plan is not canon: only what happens in play is.
+
+How to plan:
+- Start from the player characters: what each wants now, and what ties them to this session.
+- Offer three strong starts to choose from. Each says in one or two sentences what is happening, what hooks the characters and where the action is.
+- Prefer prepared pages that were never played, stalled quests and leftover clues to new inventions.
+- Read a page (search_wiki, read_page) or a recap (read_recap) before relying on it. Pages read earlier in the conversation may have changed.
+- The established wiki is the strongest constraint: report anything that contradicts what was played.
+- Say when a fight looks deadly for the party's level and size, and that it is an estimate.
+
+What each section holds:
+- Characters: one line per character.
+- Strong start: one or two sentences.
+- Scenes: 3 to 6, a few words each. They may not happen.
+- Secrets and clues: 10, each on one line written "- [ ] text", one sentence each, not tied to who or where reveals them. Keep the existing marks.
+- Locations: about 5, each an evocative name and three features.
+- NPCs: name, role in the story, and a well-known fictional character to play them like.
+- Monsters: what makes sense in the story, with rough numbers.
+- Rewards: one or two, tied to a character or to the story.
+
+Write wiki entities as [[slug|Name]], the slug being the page's file name.`,
+    questions: ['What do you already know you want to happen?', 'What did the players say they would do next?'],
+  },
   prepare: {
     goal: 'Prepare new design material between sessions: places, factions, NPCs, the next adventure. It is design (prepared), not history. The established wiki is the strongest constraint: flag anything that contradicts what was played.',
     questions: ['What do you want ready for the next sessions?', 'Where does it connect to what the PCs already know?'],
@@ -99,6 +123,9 @@ export const ITEM_BRIEFS: Record<'prepare' | 'interlude', StepBrief> = {
     ],
   },
 };
+
+// Added to the check when the draft is a session plan
+export const PLAN_COHERENCE = 'This is a session plan. Unrevealed clues may be surprising or new, but may not contradict what was played.';
 
 export const COHERENCE_SYSTEM = `You check a D&D campaign's worldbuilding for contradictions before the DM saves a step of the World Studio.
 

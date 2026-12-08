@@ -1299,11 +1299,18 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
 
 .studio-later-buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
 .studio-later-buttons button {
   flex: 1;
+  white-space: nowrap;
+  padding: 8px 10px;
+}
+
+.studio-later-buttons button:first-child {
+  flex-basis: 100%;
 }
 
 .studio-item-form {
@@ -1505,4 +1512,286 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
 
 .studio-step.invalid-name {
   opacity: 0.6;
+}
+
+/* The note taker fills its panel */
+.notes-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.notes-header-side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Studio: "Where we left off" above a session plan */
+.brief {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 45%;
+  overflow-y: auto;
+  flex-shrink: 0;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.brief ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.brief small {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.brief .link-button {
+  font-size: 13px;
+}
+
+.brief-group > summary {
+  cursor: pointer;
+  padding: 4px 0;
+  font-weight: 600;
+}
+
+.brief-group > summary span {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.brief-text {
+  padding: 4px 0 10px;
+}
+
+.brief-text .markdown :is(h1, h2, h3, h4, p, li) {
+  font-size: 13px;
+  margin-top: 0;
+  margin-bottom: 4px;
+}
+
+.brief-warnings a {
+  color: var(--accent-gold);
+}
+
+.brief ul.brief-warnings {
+  color: var(--warning);
+  padding: 0;
+}
+
+.brief-stalled {
+  margin-left: 8px;
+  color: var(--warning);
+  font-size: 12px;
+}
+
+.brief-clue {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.brief-clue > span:last-child {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.brief-clue button {
+  font-size: 12px;
+  padding: 3px 8px;
+}
+
+.brief-sheet {
+  margin: auto;
+  width: min(720px, 92vw);
+  max-height: 86vh;
+  overflow-y: auto;
+  padding: 20px;
+  background: var(--bg-panel);
+  color: var(--text-primary);
+}
+
+.brief-sheet::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.brief-sheet > button {
+  float: right;
+}
+
+.studio-reads {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* The table screen: the plan large, the notes beside it, the sheet over the plan */
+.table-screen {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 360px;
+  gap: 12px;
+  padding: 12px;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.table-header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 14px;
+  position: relative;
+  z-index: 20;
+}
+
+.table-header h1 {
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+.table-search {
+  flex: 1;
+  position: relative;
+}
+
+.table-results {
+  top: calc(100% + 4px);
+  left: 0;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+}
+
+.table-results .suggestion {
+  font-size: 14px;
+}
+
+.table-plan {
+  position: relative;
+}
+
+.table-sheet {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: 24px;
+  background: var(--bg-panel);
+}
+
+.table-sheet-close {
+  float: right;
+  font-size: 12px;
+  padding: 4px 10px;
+}
+
+.plan {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.plan-note {
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+}
+
+.plan-note a {
+  color: var(--accent-gold);
+}
+
+.plan-start {
+  border-left: 3px solid var(--accent-gold);
+  padding-left: 14px;
+  margin-bottom: 18px;
+  font-size: 16px;
+}
+
+.plan-columns {
+  columns: 2;
+  column-gap: 32px;
+}
+
+.plan-columns > section {
+  break-inside: avoid;
+  margin-bottom: 18px;
+}
+
+.plan-columns h3 {
+  font-size: 14px;
+  color: #c084fc;
+  margin-bottom: 6px;
+}
+
+.plan-clue {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 3px 0;
+}
+
+.plan-clue input {
+  width: auto;
+  flex-shrink: 0;
+  accent-color: var(--accent-purple);
+}
+
+.plan-clue label {
+  cursor: pointer;
+}
+
+.plan-clue.revealed label {
+  color: var(--text-secondary);
+  text-decoration: line-through;
+}
+
+@media (max-width: 1024px) {
+  .table-screen {
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  .table-header {
+    flex-wrap: wrap;
+  }
+
+  .table-screen.tab-plan > .table-notes,
+  .table-screen.tab-notes > .table-plan {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .plan-columns {
+    columns: 1;
+  }
+
+  .table-search {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
+/* Read at a glance during play: full contrast */
+.plan .markdown p,
+.plan .markdown li {
+  color: var(--text-primary);
+}
+
+.plan .markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.studio-unsaved {
+  font-size: 13px;
+  color: var(--warning);
 }

@@ -1,11 +1,13 @@
 import fs from 'fs';
 import path from 'path';
 import { CampaignError } from './campaign-error';
+import { emptyPlan, keepMarks, PLAN_HEADINGS } from './plan-format';
+import { readRecap } from './recaps';
 import { inheritedFrom } from './studio-inherited';
 import { getCampaignRoot } from './vault';
 import { addDeviation, getField, getSections, replaceSections, setField } from './worldbible';
 
-export type StepKind = 'worldbible' | 'file' | 'worldbuilding' | 'srd' | 'summary' | 'prepare' | 'interlude' | 'inherited';
+export type StepKind = 'worldbible' | 'file' | 'worldbuilding' | 'srd' | 'summary' | 'prepare' | 'interlude' | 'session' | 'inherited';
 
 export interface StudioStep {
   n: number;
@@ -14,6 +16,8 @@ export interface StudioStep {
   kind: StepKind;
   headings?: string[];
   file?: string;
+  // The session a 'session' item plans
+  session?: number;
 }
 
 export const WORLDBUILDING_TOPICS = ['Regions', 'Cities', 'Factions', 'NPCs', 'Deities', 'Lore'] as const;
@@ -42,15 +46,16 @@ export const INHERITED_STEP: StudioStep = {
 
 export const studioSteps = (): StudioStep[] => (inheritedFrom() ? [INHERITED_STEP, ...STUDIO_STEPS] : STUDIO_STEPS);
 
-// Preparations and interludes made after play starts. They are numbered from 101 and
-// behave like whole-file steps; studio-items.ts creates them.
+// Preparations and interludes made after play starts, and session plans. They are
+// numbered from 101; studio-items.ts creates them.
 export interface StudioItem {
   n: number;
-  kind: 'prepare' | 'interlude';
+  kind: 'prepare' | 'interlude' | 'session';
   title: string;
   file: string;
   dateInWorld?: string;
   afterSession?: string;
+  session?: number;
 }
 
 export const ITEMS_FILE = '.dm-second-brain/studio/items.json';
@@ -70,7 +75,10 @@ export function getStep(n: number): StudioStep {
   if (n === 0 && inheritedFrom()) return INHERITED_STEP;
   const item = n > 100 ? readItems().find(i => i.n === n) : undefined;
   if (!item) throw new Error(`There is no step ${n}.`);
-  return { n: item.n, id: item.kind, title: item.title, kind: item.kind, file: item.file };
+  return {
+    n: item.n, id: item.kind, title: item.title, kind: item.kind, file: item.file,
+    ...(item.kind === 'session' ? { session: item.session, headings: [...PLAN_HEADINGS] } : {}),
+  };
 }
 
 // The agent's log names each source file it ingested (template 0.6.0)
@@ -85,6 +93,7 @@ const ALLOWED = [
   /^raw\/house-rules\.md$/,
   /^raw\/worldbuilding\/[a-z0-9-]+\.md$/,
   /^raw\/interludes\/[a-z0-9-]+\.md$/,
+  /^output\/session-\d+-plan\.md$/,
   /^raw\/srd(\/[^/\\]+)+$/,
   /^\.dm-second-brain\/studio\/[a-z0-9-]+\.json$/,
   /^CLAUDE\.md$/,
@@ -136,6 +145,7 @@ export function readStepContent(n: number): string {
     return joinSections(step.headings!.map(h => [h, sections[h]]));
   }
   if (step.kind === 'file') return readRel(step.file!);
+  if (step.kind === 'session') return readRel(step.file!) || emptyPlan(step.session!);
   if (step.kind === 'inherited') {
     return readRel(step.file!) || `# Inherited world\n\n## When\n- (when this campaign takes place, compared with "${inheritedFrom()?.title}")\n\n## What changed\n- (what is different now)\n`;
   }
@@ -193,8 +203,18 @@ function updateClaudeConfig(bible: string): boolean {
   return true;
 }
 
+// Whether a session plan's draft holds changes its file doesn't have. Ticks made at the
+// table are in the file only, and don't count.
+export function isPlanUnsaved(n: number, draft: string | null, base?: string): boolean {
+  const step = getStep(n);
+  if (step.kind !== 'session' || draft === null) return false;
+  const onDisk = readRel(step.file!);
+  return keepMarks(draft, onDisk, base) !== onDisk;
+}
+
 // Writes an approved draft. Returns the campaign-relative paths written.
-export function writeStepContent(n: number, draft: string): string[] {
+// `base` is for session plans: see keepMarks.
+export function writeStepContent(n: number, draft: string, base?: string): string[] {
   const step = getStep(n);
   if (step.kind === 'worldbible') {
     const owned = step.headings!.filter(h => hasHeading(draft, h));
@@ -206,6 +226,13 @@ export function writeStepContent(n: number, draft: string): string[] {
     const written = [WORLD_BIBLE];
     if (n === 1 && updateClaudeConfig(bible)) written.push('CLAUDE.md');
     return written;
+  }
+  if (step.kind === 'session') {
+    if (readRecap(step.session!) !== null) {
+      throw new CampaignError(`Session ${step.session} has been played: its plan is read-only.`, 409);
+    }
+    writeFileAtomic(resolveInCampaign(step.file!), keepMarks(draft, readRel(step.file!), base));
+    return [step.file!];
   }
   if (step.kind === 'file' || step.kind === 'prepare' || step.kind === 'interlude' || step.kind === 'inherited') {
     // Once the agent has ingested it, a new preparation or interlude is the way to add more

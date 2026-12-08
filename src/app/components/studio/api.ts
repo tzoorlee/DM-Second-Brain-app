@@ -1,3 +1,5 @@
+import type { Brief } from '../../utils/brief';
+import type { ClueMark } from '../../utils/plan-format';
 import type { StudioEvent } from '../../utils/studio-ai';
 import type { Inconsistency, StepState } from '../../utils/studio-state';
 
@@ -12,15 +14,17 @@ export interface StepSummary {
   usage: StepState['usage'];
 }
 
-// A preparation or interlude (numbered from 101)
+// A preparation, interlude or session plan (numbered from 101)
 export interface ItemSummary {
   n: number;
-  kind: 'prepare' | 'interlude';
+  kind: 'prepare' | 'interlude' | 'session';
   title: string;
   file: string;
-  status: 'draft' | 'written' | 'ingested';
+  session?: number;
+  status: 'draft' | 'written' | 'ingested' | 'played';
   usage: StepState['usage'];
-  ingestCommand: string;
+  // null for a session plan, which is never ingested
+  ingestCommand: string | null;
 }
 
 // Answer of GET /api/studio
@@ -39,7 +43,8 @@ export interface StudioOverview {
   steps: StepSummary[];
 }
 
-export type StepWithDraft = StepState & { draft: string };
+// `unsaved`: a session plan's draft has changes its file doesn't have yet
+export type StepWithDraft = StepState & { draft: string; unsaved?: boolean };
 
 async function json<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => ({}));
@@ -55,11 +60,16 @@ export const studioApi = {
   step: (n: number) => fetch(`/api/studio/steps/${n}`, { cache: 'no-store' }).then(r => json<StepWithDraft>(r)),
   update: (n: number, body: Record<string, unknown>) => send(`/api/studio/steps/${n}`, 'PUT', body).then(r => json<StepWithDraft>(r)),
   approve: (n: number, skipCheck = false) =>
-    send(`/api/studio/steps/${n}/approve`, 'POST', { skipCheck }).then(r => json<{ written?: string[]; issues?: Inconsistency[] }>(r)),
+    send(`/api/studio/steps/${n}/approve`, 'POST', { skipCheck }).then(r => json<{ written?: string[]; issues?: Inconsistency[]; notice?: string }>(r)),
   fix: (n: number, inconsistencyId: string) => send(`/api/studio/steps/${n}/fix`, 'POST', { inconsistencyId }).then(r => json<{ targetStep: number | null }>(r)),
   srd: (edition: string) => send('/api/studio/srd', 'POST', { edition }).then(r => json<{ files: number }>(r)),
   createItem: (body: { kind: 'prepare' | 'interlude'; title: string; dateInWorld?: string; afterSession?: string }) =>
     send('/api/studio/items', 'POST', body).then(r => json<{ n: number }>(r)),
+  // "+ Session": the next session's plan, created or reopened
+  openSessionPlan: () => send('/api/studio/items', 'POST', { kind: 'session' }).then(r => json<{ n: number }>(r)),
+  brief: () => fetch('/api/studio/brief', { cache: 'no-store' }).then(r => json<Brief>(r)),
+  markClue: (session: number, text: string, mark: ClueMark) =>
+    send('/api/plan/clue', 'POST', { session, text, mark }).then(r => json<{ ok: true }>(r)),
   deviation: (text: string) => send('/api/studio/deviations', 'POST', { text }).then(r => json<{ ok: true }>(r)),
 
   // Streams one chat exchange; calls onEvent for every NDJSON line

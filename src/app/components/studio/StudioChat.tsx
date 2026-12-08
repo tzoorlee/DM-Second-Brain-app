@@ -34,6 +34,8 @@ export default function StudioChat({ step, aiAvailable, published, onChanged, on
   const [pending, setPending] = useState<Bubble[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Pages and recaps read during this exchange
+  const [reads, setReads] = useState<string[]>([]);
   const endRef = useRef<HTMLDivElement>(null);
 
   // Braces matter: scrollIntoView returns a promise in recent browsers, and an effect
@@ -61,10 +63,12 @@ export default function StudioChat({ step, aiAvailable, published, onChanged, on
     setBusy(true);
     setError('');
     setMessage('');
+    setReads([]);
     setPending([{ who: 'dm', text }, { who: 'ai', text: '' }]);
     try {
       await studioApi.chat(step.n, text, event => {
         if (event.type === 'text') setPending(p => [p[0], { who: 'ai', text: p[1].text + event.text }]);
+        if (event.type === 'read') setReads(r => (r.includes(event.label) ? r : [...r, event.label]));
         if (event.type === 'error') setError(event.message);
       });
     } finally {
@@ -106,6 +110,7 @@ export default function StudioChat({ step, aiAvailable, published, onChanged, on
             {b.text || (busy && b.who === 'ai' ? '…' : '')}
           </div>
         ))}
+        {reads.length > 0 && <p className="studio-reads">Read: {reads.join(', ')}</p>}
         {open.map(issue => (
           <div key={issue.id} className={`studio-issue ${issue.severity}`} role="alert">
             <strong>{issue.severity === 'warning' ? 'Published lore' : 'Inconsistency'}</strong> · <code>{issue.file}</code>

@@ -2,10 +2,11 @@ import fs from 'fs';
 import path from 'path';
 import { CampaignError } from './campaign-error';
 import { campaignIdFromName } from './campaigns';
+import { nextSessionNumber, planFile, readRecap } from './session-plan';
 import { campaignHasSessions, isIngested, ITEMS_FILE, readItems, resolveInCampaign, StudioItem, writeFileAtomic } from './studio-steps';
 import { getCampaignRoot } from './vault';
 
-export type ItemStatus = 'draft' | 'written' | 'ingested';
+export type ItemStatus = 'draft' | 'written' | 'ingested' | 'played';
 
 const SESSION = /^session-(\d+)\.md$/;
 
@@ -21,16 +22,33 @@ export function latestSession(): string | null {
 export const listItems = (): StudioItem[] => readItems();
 
 export function itemStatus(item: StudioItem): ItemStatus {
-  if (isIngested(item.file)) return 'ingested';
+  if (item.kind === 'session') {
+    if (readRecap(item.session!) !== null) return 'played';
+  } else if (isIngested(item.file)) return 'ingested';
   return fs.existsSync(path.join(getCampaignRoot(), item.file)) ? 'written' : 'draft';
 }
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
+const nextNumber = (items: StudioItem[]) => Math.max(100, ...items.map(i => i.n)) + 1;
+
+const saveItems = (items: StudioItem[]) => writeFileAtomic(resolveInCampaign(ITEMS_FILE), JSON.stringify(items, null, 2) + '\n');
+
+// "+ Session": the next session's plan, one per session, before the first one too
+export function openSessionPlan(): StudioItem {
+  const session = nextSessionNumber();
+  const items = readItems();
+  const existing = items.find(i => i.kind === 'session' && i.session === session);
+  if (existing) return existing;
+  const item: StudioItem = { n: nextNumber(items), kind: 'session', title: `Session ${session}`, file: planFile(session), session };
+  saveItems([...items, item]);
+  return item;
+}
+
 // A new preparation (raw/worldbuilding/<date>-<slug>.md) or interlude
 // (raw/interludes/<date>-<slug>.md). Both exist only once play has started.
 export function createItem(
-  kind: StudioItem['kind'],
+  kind: 'prepare' | 'interlude',
   title: string,
   extras: { dateInWorld?: string; afterSession?: string },
   today = new Date(),
@@ -51,12 +69,12 @@ export function createItem(
   for (let k = 2; taken(file); k++) file = `${folder}/${ymd(today)}-${slug}-${k}.md`;
 
   const item: StudioItem = {
-    n: Math.max(100, ...items.map(i => i.n)) + 1,
+    n: nextNumber(items),
     kind,
     title: name,
     file,
     ...(kind === 'interlude' ? { dateInWorld: extras.dateInWorld!.trim().replace(/"/g, ''), afterSession: extras.afterSession } : {}),
   };
-  writeFileAtomic(resolveInCampaign(ITEMS_FILE), JSON.stringify([...items, item], null, 2) + '\n');
+  saveItems([...items, item]);
   return item;
 }

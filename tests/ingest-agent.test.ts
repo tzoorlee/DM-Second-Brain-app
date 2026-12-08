@@ -4,6 +4,8 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { IngestEvent, ingestSystem, requestChanges, runIngestTurn, startIngest } from '../src/app/utils/ingest-agent';
 import { discardIngest, loadIngest, readStaged, saveIngest } from '../src/app/utils/ingest-state';
+import { startMessage } from '../src/app/utils/ingest-prompts';
+import { getSource } from '../src/app/utils/ingest-sources';
 import { IssueInput, StudioModel, TurnParams } from '../src/app/utils/studio-ai';
 import { isolateEnv, makeCampaign, makeTempDir, writePage } from './helpers';
 
@@ -254,5 +256,32 @@ describe('Ingest agent', () => {
     expect(after.changes[0]).toEqual({ path: 'npcs/brother-varn.md', kind: 'new', review: 'pending' });
     expect(after.changes[1].review).toBe('approved');
     expect(readStaged(after, 'npcs/brother-varn.md')).toContain('high priest');
+  });
+
+  it('gives a session ingest what came out of the plan, as reference only', async () => {
+    fs.mkdirSync(path.join(root, 'output'));
+    fs.writeFileSync(
+      path.join(root, 'output', 'session-01-plan.md'),
+      '# Plan\n\n## Scenes\n- SCENE\n\n## Secrets and clues\n- [x] OUT\n- [ ] HIDDEN\n\n## NPCs\n- Varn, a nervous butler\n',
+    );
+    const model = new FakeModel([say('ok')]);
+    await startIngest(ID, model, collect().emit);
+    const sent = lastUserText(model.calls[0]);
+    for (const part of ['not canon', 'OUT', 'a nervous butler']) expect(sent).toContain(part);
+    for (const part of ['HIDDEN', 'SCENE']) expect(sent).not.toContain(part);
+  });
+
+  it('leaves the first message alone without a plan, and for design ingests', async () => {
+    const model = new FakeModel([say('ok')]);
+    await startIngest(ID, model, collect().emit);
+    expect(model.calls[0].messages[0].content).toBe(startMessage(getSource(ID)!));
+    discardIngest(loadIngest(ID)!);
+    fs.mkdirSync(path.join(root, 'output'));
+    fs.writeFileSync(path.join(root, 'output', 'session-01-plan.md'), '## NPCs\n- Varn\n');
+    fs.mkdirSync(path.join(root, 'raw', 'worldbuilding'));
+    fs.writeFileSync(path.join(root, 'raw', 'worldbuilding', 'npcs.md'), '# NPCs');
+    const design = new FakeModel([say('ok')]);
+    await startIngest('design-initial', design, collect().emit);
+    expect(lastUserText(design.calls[0])).not.toContain('session_plan');
   });
 });
