@@ -18,7 +18,7 @@ The ingest has two phases:
 1. Discussion. Read the material and the pages it touches, then present the key takeaways to the DM, as the first message asks, and ask what you need to know. The DM has just finished playing and is tired:
    - Keep the takeaways short: what changed, not a retelling.
    - Always point out first, as a question, a contradiction between the material and the wiki.
-   - Then ask at most three questions, only where the answer changes what goes in the wiki. Number contradictions and questions in one list, so the DM can answer by number.
+   - Then ask only where the answer changes what goes in the wiki in a way that matters for the story. Three questions are usually enough; ask more when the session really needs it, the most important first. Number contradictions and questions in one list, so the DM can answer by number.
    - Settle everything else yourself in the most cautious way (leave out what the material doesn't say) and list it under "Unless you say otherwise", one line each.
    Write nothing: the write tools are refused until the DM presses Proceed. When the DM answers, acknowledge briefly what you will do differently and wait for Proceed; don't start writing on your own.
 2. Work. Make every change the material calls for, taking the DM's answers into account, then call finish with a summary of at most five short lines, in the campaign's language: what matters in the story and the choices you made, not the list of pages. If the DM asks for changes during review, rewrite only the pages named, then call finish again.

@@ -16,7 +16,7 @@ Versions up to 0.3.2 were released as `dashboard/` inside the
 
 ### Changed
 
-- The ingest agent asks at most three questions, after any contradiction with the wiki. It settles the rest cautiously and lists it under "Unless you say otherwise". Its summary is short.
+- The ingest agent asks only the questions that change the wiki in a way that matters, usually up to three, after any contradiction with it. It settles the rest cautiously and lists it under "Unless you say otherwise". Its summary is short.
 - "Where we left off" shows each front's next sign, with the goal and the other signs folded, and the suggestions on top.
 - A front's sign is one single fact. After a session the AI suggests ticking it when its heart came true, even if the characters repaired the damage.
 - Formatting is shown in the chats and the ingest summary.

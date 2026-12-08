@@ -173,7 +173,7 @@ terminal with `claude "ingest raw/sessions/session-NN.md"`, following the campai
 `CLAUDE.md` and `TEMPLATES.md`, but nothing reaches the wiki until you approve it:
 
 1. **Discuss**: the agent reads the recap and the pages it touches, then lists the key
-   takeaways, any contradiction with the wiki and at most three questions. The rest it settles
+   takeaways, any contradiction with the wiki and the few questions that matter. The rest it settles
    cautiously, under "Unless you say otherwise". Answer by number; it writes nothing yet.
 2. **Proceed**: the agent makes every change (new and updated pages, moved quests, the
    index and the log). Each page appears as "✎ path" while it works; the changes are kept
