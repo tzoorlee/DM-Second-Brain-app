@@ -8,11 +8,12 @@ import { briefText, buildBrief } from './brief';
 import { linkedPages, PLAN_TOOLS, runPlanTool } from './plan-tools';
 import { getEntity, searchEntities } from './search';
 import { readRecap, recapNumbers } from './session-plan';
-import { COHERENCE_SYSTEM, ITEM_BRIEFS, PLAN_COHERENCE, STEP_BRIEFS, STUDIO_ROLE, TRUTHS_COHERENCE, FRONTS_RULE } from './studio-prompts';
+import { COHERENCE_SYSTEM, FRONTS_RULE, ITEM_BRIEFS, PLAN_COHERENCE, STEP_BRIEFS, STUDIO_ROLE, TRUTHS_COHERENCE } from './studio-prompts';
+import { startFronts } from './fronts';
 import { parseFronts } from './fronts-format';
 import { inheritedContext } from './studio-inherited';
 import { Inconsistency, loadStep, Proposal, saveStep, StepState } from './studio-state';
-import { campaignHasSessions, getStep, readStepContent, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent, stepNumber, STUDIO_STEPS, FRONTS_FILE, keepsMarks } from './studio-steps';
+import { campaignHasSessions, FRONTS_FILE, getStep, keepsMarks, readStepContent, stepNumber, STUDIO_STEPS, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent } from './studio-steps';
 import { getCampaignRoot } from './vault';
 import { getField, replaceSections } from './worldbible';
 
@@ -40,11 +41,23 @@ export interface IssueInput {
   severity: 'error' | 'warning';
 }
 
+// How the AI thinks a front moved since the last check
+export interface FrontMove {
+  front: string;
+  // off-screen: the next sign came true elsewhere; in-play: the recap shows it;
+  // stopped: the party ended the front
+  kind: 'off-screen' | 'in-play' | 'stopped';
+  reason: string;
+  // Text for the interlude; '' unless off-screen
+  interlude: string;
+}
+
 // The model behind the Studio. The real one talks to Anthropic; tests use a fake.
 export interface StudioModel {
   name: string;
   streamTurn(params: TurnParams, onText: (text: string) => void): Promise<BetaMessage>;
   checkCoherence(system: string, prompt: string): Promise<IssueInput[]>;
+  checkFronts(system: string, prompt: string): Promise<FrontMove[]>;
   available(): Promise<boolean>;
 }
 
@@ -384,6 +397,7 @@ export async function approveStep(
   }
   const state = loadStep(n);
   const written = writeStepContent(n, draft, state.draftBase);
+  if (step.kind === 'fronts') startFronts();
   saveStep({
     ...state,
     status: 'approved',
@@ -403,6 +417,17 @@ const IssueSchema = z.object({
       problem: z.string(),
       proposed_fix: z.string(),
       severity: z.enum(['error', 'warning']),
+    }),
+  ),
+});
+
+const MovesSchema = z.object({
+  moves: z.array(
+    z.object({
+      front: z.string(),
+      kind: z.enum(['off-screen', 'in-play', 'stopped']),
+      reason: z.string(),
+      interlude: z.string(),
     }),
   ),
 });
@@ -466,6 +491,21 @@ export function createAnthropicModel(mode: StudioMode = 'setup'): StudioModel {
       });
       if (response.stop_reason === 'refusal') throw new Error('The model declined to check this step.');
       return response.parsed_output?.issues ?? [];
+    },
+    async checkFronts(system, prompt) {
+      const response = await api().beta.messages.parse({
+        model: name,
+        max_tokens: 16000,
+        betas: [FALLBACK_BETA],
+        fallbacks: 'default',
+        thinking: { type: 'adaptive' },
+        system,
+        messages: [{ role: 'user', content: prompt }],
+        output_config: { format: betaZodOutputFormat(MovesSchema) },
+      });
+      // Not an empty list: the recaps would count as checked
+      if (!response.parsed_output) throw new Error(`The model gave no answer about the fronts (${response.stop_reason}).`);
+      return response.parsed_output.moves;
     },
     async available() {
       // A success holds for 5 minutes, a failure for 30 seconds

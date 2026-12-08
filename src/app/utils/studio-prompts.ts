@@ -158,3 +158,18 @@ Compare the NEW DRAFT with the APPROVED FILES and the ESTABLISHED WIKI pages giv
 For each issue give: the file it conflicts with (a campaign path such as raw/world-bible.md or wiki/characters/npcs/aldric.md, or "draft" for a contradiction inside the draft), a short exact quote, the problem in one sentence, and a proposed fix the DM could accept. Severity "error" for contradictions with approved files or established pages; "warning" for tensions with published lore.
 
 Write in the campaign's output language. Return an empty list when there is nothing to report.`;
+
+export const FRONTS_CHECK = `You help a Dungeon Master decide how the fronts of a D&D campaign moved since the last check. A front is a force that advances on its own unless the player characters step in. You only suggest: the DM accepts or refuses each move.
+
+Read the fronts, the world bible, the interludes and the NEW recaps. For each active front suggest at most one move, always about its next sign:
+- "off-screen": the characters left this front alone, and enough happened or enough time passed for the next sign to come true somewhere else.
+- "in-play": a new recap shows that the next sign already came true in front of the characters.
+- "stopped": in a new recap the characters ended this front for good. A setback is not enough.
+Suggest nothing for a front the characters held back, or when nothing clearly moves. An empty list is a good answer.
+
+For each move give:
+- front: the front's name, exactly as written.
+- reason: one sentence for the DM, naming the session it comes from.
+- interlude: only for "off-screen", otherwise an empty string. Two or three plain sentences telling what happened, ready for the DM to edit, then a last line saying that the player characters don't know. Do not reveal later signs or contradict the files.
+
+Write reason and interlude in the campaign's output language (## Campaign in the world bible; if unset, the language of the recaps). Keep names as written.`;

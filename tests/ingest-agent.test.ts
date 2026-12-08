@@ -38,6 +38,9 @@ class FakeModel implements StudioModel {
   async checkCoherence(): Promise<IssueInput[]> {
     return [];
   }
+  async checkFronts() {
+    return [];
+  }
   async available() {
     return true;
   }
