@@ -28,10 +28,6 @@ const PLACE_TYPES = ['region', 'city', 'location', 'dungeon'];
 
 export const placesIn = (entities: EntitySummary[]) => entities.filter(e => PLACE_TYPES.includes(e.frontmatter.type?.toLowerCase() ?? ''));
 
-// The same rule as isPlayerVisible on the server
-export const knownToPlayers = ({ frontmatter, relativePath }: EntitySummary) =>
-  frontmatter.pg_known !== false && frontmatter.type !== 'secret' && !/^secrets[\\/]/.test(relativePath);
-
 const linksTo = (value: unknown, slug: string) =>
   [value].flat().some(v => typeof v === 'string' && new RegExp(`\\[\\[${slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\||#|\\]\\])`, 'i').test(v));
 

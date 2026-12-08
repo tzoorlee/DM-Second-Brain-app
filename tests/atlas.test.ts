@@ -182,7 +182,8 @@ describe('atlas', () => {
     setPin(id, 'vetralba', 1, 1);
     updateMap(id, { shown: true });
     expect(only('dm').drawing).toEqual(drawing);
-    expect(JSON.stringify(atlasView('player'))).toMatch(/Vetralba(?!.*(drawing|48151623))/);
+    expect(atlasView('player').maps).toHaveLength(1);
+    expect(JSON.stringify(atlasView('player'))).not.toMatch(/drawing|48151623/);
     setImage(id, 'players', JPG);
     expect(only('dm').drawing).toEqual(drawing);
     setImage(id, 'dm', PNG2, { ...drawing, seed: 2 });

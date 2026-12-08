@@ -6,6 +6,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import type { AtlasAction } from '../api/atlas/route';
 import { atlasApi } from '../components/atlas/api';
 import DrawPanel from '../components/atlas/DrawPanel';
+import { mapOf, startDrawing } from '../components/atlas/drawing';
 import EditPanel from '../components/atlas/EditPanel';
 import MapForm from '../components/atlas/MapForm';
 import MapView, { PARTY, Point } from '../components/atlas/MapView';
@@ -40,6 +41,8 @@ function Atlas() {
   const [answer, setAnswer] = useState<{ mode: SecretsMode; atlas: AtlasView } | null>(null);
   const [mapId, setMapId] = useState(asked.map);
   const [panel, setPanel] = useState<'card' | 'edit' | 'new' | 'draw'>('card');
+  // Choices not yet saved with a picture, by page
+  const [drafts, setDrafts] = useState<Record<string, Drawing>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [placing, setPlacing] = useState<string | null>(null);
   const [point, setPoint] = useState<Point | null>(null);
@@ -135,7 +138,8 @@ function Atlas() {
   const editing = dmMode && panel === 'edit' && map !== null;
   const adding = dmMode && panel === 'new';
   const isPlace = dmMode && entity !== null && placesIn([entity]).length > 0;
-  const placeMap = atlas?.maps.find(m => entity && m.place?.relativePath === entity.relativePath) ?? null;
+  const placeMap = entity && atlas ? mapOf(entity, atlas.maps) : null;
+  const draft = entity && drafts[entity.relativePath];
 
   const resetEditing = () => {
     setPlacing(null);
@@ -200,18 +204,25 @@ function Atlas() {
     });
   };
 
-  // The picture a generator drew for the place on the card
-  const savePicture = async (file: File, drawing: Drawing) => {
+  const draw = () => {
     if (!entity) return;
+    if (!draft) setDrafts(all => ({ ...all, [entity.relativePath]: startDrawing(entity, placeMap) }));
+    show('draw');
+  };
+
+  // The picture a generator drew for the place on the card. Answers its map.
+  const savePicture = async (file: File) => {
+    if (!entity || !draft) return null;
+    const page = entity.relativePath;
     let id = placeMap?.id ?? '';
     const done = await edit(async () => {
-      if (id) await atlasApi.replaceImage(id, 'dm', file, drawing);
-      else ({ id } = await atlasApi.create(entity.title, slugOf(entity.relativePath), file, drawing));
+      if (id) await atlasApi.replaceImage(id, 'dm', file, draft);
+      else ({ id } = await atlasApi.create(entity.title, slugOf(page), file, draft));
       return readAsDm();
     });
-    if (!done) return;
-    setMapId(id);
-    show('card');
+    if (!done) return null;
+    setDrafts(({ [page]: saved, ...others }) => (saved === draft ? others : { ...others, [page]: saved }));
+    return id;
   };
 
   const select = (pin: PinView) => {
@@ -294,10 +305,23 @@ function Atlas() {
               onChange={change}
               onImage={replaceImage}
             />
-          ) : panel === 'draw' && isPlace && atlas ? (
-            <DrawPanel key={entity.relativePath} page={entity} map={placeMap} busy={busy} onPicture={savePicture} onClose={() => show('card')} />
+          ) : panel === 'draw' && isPlace && draft && atlas ? (
+            <DrawPanel
+              key={entity.relativePath}
+              page={entity}
+              map={placeMap}
+              drawing={draft}
+              onDrawing={change => setDrafts(all => ({ ...all, [entity.relativePath]: change(all[entity.relativePath] ?? draft) }))}
+              busy={busy}
+              onPicture={savePicture}
+              onSaved={id => {
+                setMapId(id);
+                show('card');
+              }}
+              onClose={() => show('card')}
+            />
           ) : (
-            <PlaceCard wiki={wiki} onOpenMap={ownMap ? () => openMap(ownMap.id) : undefined} onDraw={isPlace ? () => show('draw') : undefined} />
+            <PlaceCard wiki={wiki} onOpenMap={ownMap ? () => openMap(ownMap.id) : undefined} onDraw={isPlace ? draw : undefined} />
           )}
         </div>
       </aside>

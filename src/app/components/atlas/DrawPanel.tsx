@@ -3,29 +3,53 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MapView } from '../../utils/atlas';
 import type { EntitySummary } from '../../utils/search';
-import { cleanChoices, Drawing, GENERATOR_IDS, GeneratorId, GENERATORS, generatorFor, HINTS, MAX_PEOPLE, MAX_SEED, newSeed, watabouUrl } from '../../utils/watabou';
+import { cleanChoices, Drawing, GENERATOR_IDS, GeneratorId, GENERATORS, HINTS, MAX_PEOPLE, MAX_SEED, newSeed, watabouUrl } from '../../utils/watabou';
 import { atlasApi, IMAGE_TYPES } from './api';
-import { knownToPlayers } from './geometry';
+import { wholeNumber } from './drawing';
 
 interface DrawPanelProps {
   page: EntitySummary;
   // The place's own map, if it has one
   map: MapView | null;
+  // Kept by the Atlas: the DM leaves this panel while drawing on the website
+  drawing: Drawing;
+  onDrawing: (change: (d: Drawing) => Drawing) => void;
   busy: boolean;
-  onPicture: (file: File, drawing: Drawing) => void;
+  // Saves the picture. Answers the map's id, or null if it wasn't saved.
+  onPicture: (file: File) => Promise<string | null>;
+  onSaved: (id: string) => void;
   onClose: () => void;
 }
 
+interface NumberFieldProps {
+  label: string;
+  max: number;
+  value: number | null;
+  onNumber: (value: number | null) => void;
+}
+
+// The text stays as typed until the field is left, so it can be cleared and written again
+function NumberField({ label, max, value, onNumber }: NumberFieldProps) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      aria-label={label}
+      min={1}
+      max={max}
+      value={text ?? value ?? ''}
+      onChange={e => {
+        setText(e.target.value);
+        const n = wholeNumber(e.target.value, max);
+        if (n !== null || !e.target.value) onNumber(n);
+      }}
+      onBlur={() => setText(null)}
+    />
+  );
+}
+
 // Opens a Watabou generator filled in for a place, and takes the picture exported there
-export default function DrawPanel({ page, map, busy, onPicture, onClose }: DrawPanelProps) {
-  const [drawing, setDrawing] = useState<Drawing>(() => map?.drawing ?? {
-    generator: generatorFor(page.frontmatter.type),
-    // The link goes to a website: a secret name stays here unless the DM writes it
-    name: knownToPlayers(page) ? page.title.slice(0, 100) : '',
-    people: null,
-    choices: [],
-    seed: newSeed(),
-  });
+export default function DrawPanel({ page, map, drawing, onDrawing, busy, onPicture, onSaved, onClose }: DrawPanelProps) {
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
@@ -41,16 +65,18 @@ export default function DrawPanel({ page, map, busy, onPicture, onClose }: DrawP
 
   const { generator, choices } = drawing;
   const { groups, extras, people } = GENERATORS[generator];
-  const set = (change: Partial<Drawing>) => setDrawing(d => ({ ...d, ...change }));
+  const set = (change: Partial<Drawing>) => onDrawing(d => ({ ...d, ...change }));
   const choose = (without: string[], choice: string) => set({ choices: [...choices.filter(c => !without.includes(c)), ...(choice ? [choice] : [])] });
 
   const suggest = async () => {
     setAsking(true);
     setError('');
+    setReason('');
     try {
       const { reason, ...idea } = await atlasApi.suggest(page.relativePath);
       if (!open.current) return;
-      set(idea);
+      // A number the DM wrote stays if the page gives none
+      onDrawing(d => ({ ...d, ...idea, people: idea.people ?? d.people }));
       setReason(reason);
     } catch (err) {
       if (open.current) setError((err as Error).message);
@@ -59,10 +85,18 @@ export default function DrawPanel({ page, map, busy, onPicture, onClose }: DrawP
     }
   };
 
+  const save = async (picture: File) => {
+    const id = await onPicture(picture);
+    // The DM may be drawing another place by now
+    if (id && open.current) onSaved(id);
+  };
+
   const take = (picture: File | undefined) => {
-    if (!picture || busy) return;
+    if (busy) return;
+    setError(picture ? '' : 'That is not a file: export the map, then drop the saved picture.');
+    if (!picture) return;
     if (map) setFile(picture);
-    else onPicture(picture, drawing);
+    else save(picture);
   };
 
   return (
@@ -93,13 +127,7 @@ export default function DrawPanel({ page, map, busy, onPicture, onClose }: DrawP
       {people && (
         <label>
           People
-          <input
-            type="number"
-            min={1}
-            max={MAX_PEOPLE}
-            value={drawing.people ?? ''}
-            onChange={e => set({ people: e.target.value ? Math.min(MAX_PEOPLE, Math.max(1, Math.round(Number(e.target.value)))) : null })}
-          />
+          <NumberField label="People" max={MAX_PEOPLE} value={drawing.people} onNumber={n => set({ people: n })} />
         </label>
       )}
       <div className="atlas-choices">
@@ -124,13 +152,7 @@ export default function DrawPanel({ page, map, busy, onPicture, onClose }: DrawP
       <label>
         Seed
         <span className="atlas-seed">
-          <input
-            type="number"
-            min={1}
-            max={MAX_SEED}
-            value={drawing.seed}
-            onChange={e => set({ seed: Math.min(MAX_SEED, Math.max(1, Math.round(Number(e.target.value)))) })}
-          />
+          <NumberField label="Seed" max={MAX_SEED} value={drawing.seed} onNumber={n => n && set({ seed: n })} />
           <button type="button" className="secondary" onClick={() => set({ seed: newSeed() })}>Another</button>
         </span>
       </label>
@@ -145,7 +167,7 @@ export default function DrawPanel({ page, map, busy, onPicture, onClose }: DrawP
       {file && map ? (
         <div className="atlas-chosen">
           <span>Replace the picture of “{map.name}” with {file.name}? Pins stay. {map.hasPlayersImage ? 'Players keep their own version.' : 'Players won’t see the map until you show it again.'}</span>
-          <button type="button" disabled={busy} onClick={() => onPicture(file, drawing)}>Replace</button>
+          <button type="button" disabled={busy} onClick={() => save(file)}>Replace</button>
           <button type="button" className="secondary" disabled={busy} onClick={() => setFile(null)}>Cancel</button>
         </div>
       ) : (
@@ -170,7 +192,7 @@ export default function DrawPanel({ page, map, busy, onPicture, onClose }: DrawP
             onChange={e => {
               const picture = e.target.files?.[0];
               e.target.value = '';
-              take(picture);
+              if (picture) take(picture);
             }}
           />
         </label>
