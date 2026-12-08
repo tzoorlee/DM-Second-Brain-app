@@ -12,6 +12,7 @@ import {
   StudioModel,
   TurnParams,
 } from '../src/app/utils/studio-ai';
+import { TRUTHS_COHERENCE } from '../src/app/utils/studio-prompts';
 import { createItem } from '../src/app/utils/studio-items';
 import { loadStep, saveStep } from '../src/app/utils/studio-state';
 import { isolateEnv, makeCampaign, makeTempDir, writePage } from './helpers';
@@ -263,5 +264,20 @@ describe('Studio AI', () => {
     expect(JSON.stringify(sent)).not.toContain('"thinking"');
     expect(sent[1]).toEqual({ role: 'assistant', content: [tool] });
     expect(sent.every(m => m.content.length > 0)).toBe(true);
+  });
+
+  it('treats the hook and truths as text the players read', async () => {
+    const system = buildSystem(10).map(b => b.text).join('\n');
+    expect(system).toContain('Current step: 9 of 10');
+    expect(system).toContain('The players read');
+    const systems: string[] = [];
+    const model = new FakeModel([]);
+    model.checkCoherence = async s => {
+      systems.push(s);
+      return [];
+    };
+    await approveStep(10, '## Campaign Hook\nStop the baron.\n', model, false);
+    await approveStep(4, '## Naming Conventions\n- x\n', model, false);
+    expect(systems.map(s => s.includes(TRUTHS_COHERENCE))).toEqual([true, false]);
   });
 });

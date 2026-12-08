@@ -5,6 +5,9 @@
 export const WORLD_BIBLE_HEADINGS = [
   'Campaign',
   'Setting',
+  // Added by the app (0.13.0); older world bibles and the template don't have them
+  'Campaign Hook',
+  'Campaign Truths',
   'Tone and Atmosphere',
   'Lore Pillars (immutable truths)',
   'Naming Conventions',
@@ -56,6 +59,13 @@ const lf = (text: string) => text.replace(/\r\n/g, '\n');
 export function getSections(markdown: string, headings: string[]): Record<string, string> {
   const { sections } = parse(lf(markdown));
   return Object.fromEntries(headings.map(h => [h, sections.find(s => s.heading === h)?.body ?? '']));
+}
+
+export function removeSections(markdown: string, headings: string[]): string {
+  return withLf(markdown, text => {
+    const doc = parse(text);
+    return render({ ...doc, sections: doc.sections.filter(s => !headings.includes(s.heading)) });
+  });
 }
 
 export function replaceSections(markdown: string, bodies: Record<string, string>): string {

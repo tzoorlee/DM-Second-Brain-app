@@ -20,8 +20,13 @@ export interface StudioStep {
   session?: number;
 }
 
+// What the DM tells the players before session zero. It belongs to one campaign, not to its world.
+export const TRUTHS_HEADINGS = ['Campaign Hook', 'Campaign Truths'] as const;
+
 export const WORLDBUILDING_TOPICS = ['Regions', 'Cities', 'Factions', 'NPCs', 'Deities', 'Lore'] as const;
 
+// In the order shown. `n` is the id of the saved draft and never changes: new steps get
+// the next free number, whatever their place.
 export const STUDIO_STEPS: StudioStep[] = [
   { n: 1, id: 'basics', title: 'Basics', kind: 'worldbible', headings: ['Campaign', 'Setting'] },
   {
@@ -34,8 +39,12 @@ export const STUDIO_STEPS: StudioStep[] = [
   { n: 6, id: 'srd', title: 'Rules reference (SRD)', kind: 'srd' },
   { n: 7, id: 'worldbuilding', title: 'Worldbuilding', kind: 'worldbuilding' },
   { n: 8, id: 'start', title: 'Starting point', kind: 'file', file: 'raw/worldbuilding/starting-point.md' },
+  { n: 10, id: 'truths', title: 'Hook and truths', kind: 'worldbible', headings: [...TRUTHS_HEADINGS] },
   { n: 9, id: 'summary', title: 'Summary', kind: 'summary' },
 ];
+
+// The step's number on screen: its place in the list. 0 for the inherited step.
+export const stepNumber = (n: number) => STUDIO_STEPS.findIndex(s => s.n === n) + 1;
 
 export const WORLD_BIBLE = 'raw/world-bible.md';
 

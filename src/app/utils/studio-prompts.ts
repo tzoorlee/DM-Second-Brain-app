@@ -78,6 +78,12 @@ export const STEP_BRIEFS: Record<number, StepBrief> = {
     goal: 'Define the starting point: where the campaign opens, the first adventure and the hooks for session 0.',
     questions: ['Where are the characters when the campaign opens, and why are they together?', 'What problem lands on them in the first session?'],
   },
+  10: {
+    goal: `Write what the DM tells the players before they make their characters. The players read this text: keep every secret, twist and hidden villain out of it.
+- Campaign Hook: one sentence saying what the characters must do, such as "Stop ...", "Find ..." or "Protect ...".
+- Campaign Truths: six facts that set this campaign apart from any other, one "- " line each, that help a player choose who to play. They are true in the world and known to ordinary people.`,
+    questions: ['In one sentence, what is this campaign about?', 'What should a player know to make a character who belongs here?'],
+  },
   9: {
     goal: 'Review everything: check the approved files for contradictions and tell the DM what is ready for the design ingest.',
     questions: [],
@@ -126,6 +132,9 @@ Write wiki entities as [[slug|Name]], the slug being the page's file name.`,
 
 // Added to the check when the draft is a session plan
 export const PLAN_COHERENCE = 'This is a session plan. Unrevealed clues may be surprising or new, but may not contradict what was played.';
+
+// Added to the check of the hook and truths
+export const TRUTHS_COHERENCE = 'The players will read this draft. Also report, with severity "warning", any line that gives away a secret, a twist or a hidden villain, naming the file that holds it.';
 
 export const COHERENCE_SYSTEM = `You check a D&D campaign's worldbuilding for contradictions before the DM saves a step of the World Studio.
 

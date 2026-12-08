@@ -8,10 +8,10 @@ import { briefText, buildBrief } from './brief';
 import { linkedPages, PLAN_TOOLS, runPlanTool } from './plan-tools';
 import { getEntity, searchEntities } from './search';
 import { readRecap, recapNumbers } from './session-plan';
-import { COHERENCE_SYSTEM, ITEM_BRIEFS, PLAN_COHERENCE, STEP_BRIEFS, STUDIO_ROLE } from './studio-prompts';
+import { COHERENCE_SYSTEM, ITEM_BRIEFS, PLAN_COHERENCE, STEP_BRIEFS, STUDIO_ROLE, TRUTHS_COHERENCE } from './studio-prompts';
 import { inheritedContext } from './studio-inherited';
 import { Inconsistency, loadStep, Proposal, saveStep, StepState } from './studio-state';
-import { campaignHasSessions, getStep, readStepContent, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent } from './studio-steps';
+import { campaignHasSessions, getStep, readStepContent, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent, stepNumber, STUDIO_STEPS } from './studio-steps';
 import { getCampaignRoot } from './vault';
 import { getField, replaceSections } from './worldbible';
 
@@ -127,7 +127,7 @@ export function buildSystem(n: number): TextBlockParam[] {
       ? `Current task: ${ITEM_NAMES[itemKind]} — "${step.title}" (${step.file}).`
       : n === 0
         ? `Current step: Inherited world (before step 1) — ${step.file}.`
-        : `Current step: ${n} of 9 — ${step.title}.`,
+        : `Current step: ${stepNumber(n)} of ${STUDIO_STEPS.length} — ${step.title}.`,
     `Goal: ${brief.goal}`,
     owned === null
       ? 'The draft is a whole file: you may propose any of its "## " sections.'
@@ -282,7 +282,7 @@ export async function runChatTurn(n: number, message: string, model: StudioModel
         }
         if (block.name === 'propose_edit') {
           if (owned !== null && !owned.includes(input.section)) {
-            results.push({ type: 'tool_result', tool_use_id: block.id, is_error: true, content: `Step ${n} can only edit: ${owned.join(', ')}.` });
+            results.push({ type: 'tool_result', tool_use_id: block.id, is_error: true, content: `This step can only edit: ${owned.join(', ')}.` });
             continue;
           }
           const proposal: Proposal = { id: newId(), section: input.section, newText: input.new_text, reason: input.reason, status: 'pending' };
@@ -351,7 +351,7 @@ export async function approveStep(
   const step = getStep(n);
   let notice: { notice?: string } = {};
   if (model && !skipCheck && step.kind !== 'srd') {
-    let prompt = `NEW DRAFT (step ${n}: ${step.title})\n${draft}\n\nAPPROVED FILES AND ESTABLISHED WIKI\n${buildContext(n, draft, true)}`;
+    let prompt = `NEW DRAFT (${step.title})\n${draft}\n\nAPPROVED FILES AND ESTABLISHED WIKI\n${buildContext(n, draft, true)}`;
     let system = COHERENCE_SYSTEM;
     if (step.kind === 'session') {
       const linked = linkedPages(draft);
@@ -359,6 +359,7 @@ export async function approveStep(
       system += `\n\n${PLAN_COHERENCE}`;
       if (linked.cut) notice = { notice: 'The check read only part of the linked pages (up to 30, 4,000 characters each).' };
     }
+    if (step.id === 'truths') system += `\n\n${TRUTHS_COHERENCE}`;
     const issues = (await model.checkCoherence(system, prompt)).map(toInconsistency);
     if (issues.length) {
       // Read after the check: the conversation may have moved on meanwhile
@@ -397,7 +398,7 @@ const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
 const CONTEXT_BETA = 'context-management-2025-06-27';
 
-// 'setup' for the nine steps (one-off, quality first), 'prep' for preparations and
+// 'setup' for the Studio's steps (one-off, quality first), 'prep' for preparations and
 // interludes between sessions (frequent, speed first), 'ingest' for session ingests
 export type StudioMode = 'setup' | 'prep' | 'ingest';
 

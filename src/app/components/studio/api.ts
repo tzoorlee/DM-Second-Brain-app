@@ -7,6 +7,8 @@ export type { Inconsistency, StepState, StudioEvent };
 
 export interface StepSummary {
   n: number;
+  // The number shown: `n` is the step's id
+  position: number;
   id: string;
   title: string;
   kind: 'worldbible' | 'file' | 'worldbuilding' | 'srd' | 'summary' | 'inherited';

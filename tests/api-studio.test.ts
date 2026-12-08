@@ -60,7 +60,8 @@ describe('Studio API', () => {
   it('GET /api/studio describes the steps and the AI', async () => {
     const body = await (await getStudio()).json();
     expect(body).toMatchObject({ aiAvailable: true, model: 'fake-model', hasSessions: false, published: true, rulesEdition: 'x' });
-    expect(body.steps).toHaveLength(9);
+    expect(body.steps).toHaveLength(10);
+    expect(body.steps.at(-1)).toMatchObject({ n: 9, id: 'summary', position: 10 });
     expect(body.steps[0]).toMatchObject({ n: 1, id: 'basics', status: 'todo' });
     expect(body.ingestCommand).toBe(`cd '${root}' && claude "design ingest of raw/worldbuilding"`);
   });
@@ -118,6 +119,13 @@ describe('Studio API', () => {
     expect(body).toEqual({ targetStep: 5 });
     expect(loadStep(5).inconsistencies[0]).toMatchObject({ problem: 'p', status: 'open' });
     expect(loadStep(7).inconsistencies[0].status).toBe('fixed');
+  });
+
+  it('fix finds the step that owns the truths', async () => {
+    await putStep(put({ draft: '## Campaign Truths\n- The sea is dying.\n' }), ctx(10));
+    await approve(req({ skipCheck: true }), ctx(10));
+    saveStep({ ...loadStep(4), inconsistencies: [{ id: 'i', file: 'raw/world-bible.md', quote: 'The sea is dying.', problem: 'p', proposedFix: 'f', severity: 'error', status: 'open' }] });
+    expect(await (await fix(req({ inconsistencyId: 'i' }), ctx(4))).json()).toEqual({ targetStep: 10 });
   });
 
   it('fix cannot target the wiki', async () => {

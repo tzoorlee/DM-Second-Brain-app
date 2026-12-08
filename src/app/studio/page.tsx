@@ -86,7 +86,7 @@ export default function StudioPage() {
 
   const item = overview.items.find(i => i.n === current);
   const info = item
-    ? { n: item.n, title: item.title, kind: item.kind }
+    ? { n: item.n, position: 0, title: item.title, kind: item.kind }
     : overview.steps.find(s => s.n === current) ?? overview.steps[0];
   const fileLabel = item
     ? item.file
@@ -103,7 +103,7 @@ export default function StudioPage() {
       <DraftPanel
         key={step.n}
         step={step}
-        title={item ? `${ITEM_TITLES[item.kind]}: ${item.title}` : current === 0 ? info.title : `${current}. ${info.title}`}
+        title={item ? `${ITEM_TITLES[item.kind]}: ${item.title}` : current === 0 ? info.title : `${info.position}. ${info.title}`}
         fileLabel={fileLabel}
         readOnly={readOnly}
         ingestCommand={item && item.status !== 'draft' ? item.ingestCommand ?? undefined : undefined}

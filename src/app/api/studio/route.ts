@@ -5,7 +5,7 @@ import { loadStep } from '../../utils/studio-state';
 import fs from 'fs';
 import path from 'path';
 import { inheritedFrom } from '../../utils/studio-inherited';
-import { campaignHasSessions, studioSteps, WORLD_BIBLE } from '../../utils/studio-steps';
+import { campaignHasSessions, stepNumber, studioSteps, WORLD_BIBLE } from '../../utils/studio-steps';
 import { getField } from '../../utils/worldbible';
 import { getCampaignRoot } from '../../utils/vault';
 import { studioError } from './common';
@@ -42,7 +42,7 @@ export async function GET() {
         : null,
       steps: studioSteps().map(step => {
         const state = loadStep(step.n);
-        return { n: step.n, id: step.id, title: step.title, kind: step.kind, status: state.status, usage: state.usage };
+        return { n: step.n, position: stepNumber(step.n), id: step.id, title: step.title, kind: step.kind, status: state.status, usage: state.usage };
       }),
     });
   } catch (error) {

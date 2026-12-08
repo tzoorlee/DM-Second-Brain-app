@@ -10,7 +10,7 @@ function stepFor(file: string, quote: string, current: number): number | null {
   if (file === 'raw/house-rules.md') return 5;
   if (file === 'raw/worldbuilding/starting-point.md') return 8;
   if (file.startsWith('raw/worldbuilding/')) return 7;
-  if (file === 'raw/world-bible.md') return [1, 2, 3, 4].find(n => quote && readStepContent(n).includes(quote)) ?? 1;
+  if (file === 'raw/world-bible.md') return [1, 2, 3, 4, 10].find(n => quote && readStepContent(n).includes(quote)) ?? 1;
   return null;
 }
 
