@@ -123,6 +123,7 @@ export default function IngestChat({ session, view, aiAvailable, terminalCommand
   return (
     <section className="studio-chat" aria-label="Chat">
       <div className="studio-messages" aria-live="polite">
+        {session.note && <div className="studio-issue warning" role="status">{session.note}</div>}
         {view.sourceChanged && (
           <div className="studio-issue warning" role="alert">
             The material changed after this ingest started. Discard and start again so the agent reads the new version.

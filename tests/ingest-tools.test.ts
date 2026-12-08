@@ -220,6 +220,18 @@ describe('Ingest tools', () => {
       expect(hide()).toEqual([false, false, false]);
     });
 
+    it('lets a hidden page with broken YAML be repaired and stay hidden', () => {
+      write('wiki/npcs/spy.md', '---\ntype: npc\nname: Vex: the spy\npg_known: false\n---\n\n# Vex\n');
+      runTool(s, 'read_page', { path: 'npcs/spy.md' });
+      expect(put('npcs/spy.md', npc('name: "Vex: the spy"\npg_known: false')).isError).toBeUndefined();
+    });
+
+    it('checks the entries added by rewriting the log', () => {
+      const old = runTool(s, 'read_page', { path: 'log.md' }).content;
+      expect(put('log.md', `${old}\n## [d | session-03] ingest — oops\n`).isError).toBe(true);
+      expect(put('log.md', `${old}\n## [d | session-03] interlude — F (raw/interludes/2026-01-01-fire.md)\n`).isError).toBeUndefined();
+    });
+
     it('logs only interlude lines that name the file', () => {
       const log = (line: string) => !!runTool(s, 'append_log', { line }).isError;
       expect(log('## [1492 | session-03] ingest — Fire (raw/interludes/2026-01-01-fire.md)')).toBe(true);

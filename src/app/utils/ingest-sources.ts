@@ -99,17 +99,22 @@ const RENAME = 'rename it YYYY-MM-DD-<slug>.md';
 // An interlude's in-world date and the session it follows, or what to fix in its file
 export function interludeInfo(id: string): { date: string; after: number } | { problem: string } {
   let data: Record<string, unknown>;
+  let raw: string;
   try {
     // With options, or gray-matter would cache a failed parse as an empty one
-    data = matter(fs.readFileSync(path.join(getCampaignRoot(), interludeFile(id)), 'utf-8'), {}).data;
+    ({ data, matter: raw } = matter(fs.readFileSync(path.join(getCampaignRoot(), interludeFile(id)), 'utf-8'), {}));
   } catch {
     return { problem: 'its frontmatter can\'t be read' };
   }
-  const raw = data.date_in_world;
-  // Unquoted, YAML reads 1492-06-03 as a date
-  const date = raw instanceof Date ? raw.toISOString().slice(0, 10) : String(raw ?? '').trim();
+  // Unquoted, YAML turns 014 into 12 and 1492-13-02 into another day: take them as written
+  const field = (name: string) => {
+    const value = data[name];
+    if (typeof value === 'string') return value.trim();
+    return value == null ? '' : (new RegExp(`^${name}\\s*:\\s*([^#\\r\\n]*)`, 'm').exec(raw)?.[1].trim() ?? '');
+  };
+  const date = field('date_in_world');
   if (!date) return { problem: 'add date_in_world to its frontmatter' };
-  const after = Number(/^(?:session-)?(\d+)$/i.exec(String(data.after_session ?? '').trim())?.[1] ?? 0);
+  const after = Number(/^(?:session-)?(\d+)$/i.exec(field('after_session'))?.[1] ?? 0);
   if (!after) return { problem: 'add after_session: session-NN to its frontmatter' };
   return { date, after };
 }
@@ -153,17 +158,20 @@ export function latestIngestedSession(): number {
 }
 
 // "## [<date> | session-14] interlude — …" names the session it follows, which may not be
-// ingested itself
-const INTERLUDE_LINE = /^##\s*\[[^\]]*\]\s*interlude\s*([—–-]|.*raw\/interludes\/)/i;
+// ingested itself. The file a line names decides; the type may be translated.
+function logsSession(line: string, id: string): boolean {
+  if (line.includes(sessionFile(id))) return true;
+  if (!line.includes(`| ${id}]`)) return false;
+  if (line.includes(`${INTERLUDES}/`)) return /\]\s*\**ingest\b/i.test(line);
+  return !/\]\s*\**interlude\**\s*[—–-]/i.test(line);
+}
 
 // The log line of each kind: "## [<date> | session-NN] ingest — …" (older lines name the
 // file), "## [design] design — … (raw/worldbuilding/<file>)" for a dated file, and for the
 // initial design any design line that names no dated file
 function isLogged(log: string, id: string): boolean {
   const kind = kindOf(id);
-  if (kind === 'session') {
-    return log.split('\n').some(l => (l.includes(`| ${id}]`) || l.includes(sessionFile(id))) && !INTERLUDE_LINE.test(l));
-  }
+  if (kind === 'session') return log.split('\n').some(l => logsSession(l, id));
   if (kind === 'interlude') return log.includes(interludeFile(id));
   if (kind === 'design') return log.includes(designFile(id));
   return log
@@ -219,6 +227,14 @@ export function listSources(): SourceInfo[] {
   wb.invalid.forEach((f, i) =>
     sources.push({ id: `design-invalid-${i}`, kind: 'design', title: f, files: [`${WORLDBUILDING}/${f}`], status: 'invalid-name', note: `${WORLDBUILDING}/${f} can't be ingested: ${RENAME}.` }),
   );
+  // Its file was renamed or deleted: still listed, or nothing else could start
+  if (open && !sources.some(s => s.id === open)) {
+    const files = sourceFiles(open);
+    sources.push({
+      id: open, kind: kindOf(open), title: open, files, status: 'in-progress',
+      note: `${files[0] ?? 'The material'} was renamed or deleted: put it back, or discard this ingest.`,
+    });
+  }
   return sources;
 }
 

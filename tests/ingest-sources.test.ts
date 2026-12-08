@@ -243,6 +243,34 @@ describe('Ingest sources', () => {
       expect(canStart('session-04')).toEqual({ ok: true });
     });
 
+    it('tells an interlude line from a session line by the file it names', () => {
+      const ingested = (line: string) => {
+        log(line);
+        return isSourceIngested('session-03');
+      };
+      for (const line of [
+        '## [d | session-03] interludio — F (raw/interludes/2026-01-01-f.md)',
+        '- [d | session-03] interlude — F (raw/interludes/2026-01-01-f.md)',
+        '## [d | session-03] **interlude** — F',
+      ]) expect(ingested(line)).toBe(false);
+      for (const line of [
+        '## [d | session-03] interlude — Night (raw/sessions/session-03.md)',
+        '## [d | session-03] ingest — after raw/interludes/2026-01-01-f.md',
+      ]) expect(ingested(line)).toBe(true);
+    });
+
+    it('reads numbers and dates as written, not as YAML converts them', () => {
+      interlude('2026-01-01-a', '014', '1492-13-02');
+      expect(interludeInfo('interlude-2026-01-01-a')).toEqual({ date: '1492-13-02', after: 14 });
+      interlude('2026-01-01-b', '"session-14"  # last played', '0045-01-02 # spring');
+      expect(interludeInfo('interlude-2026-01-01-b')).toEqual({ date: '0045-01-02', after: 14 });
+    });
+
+    it('keeps an open ingest in the list when its file is renamed or deleted', () => {
+      setPhase('interlude-2026-01-01-gone', 'review');
+      expect(interludes()).toMatchObject([{ id: 'interlude-2026-01-01-gone', status: 'in-progress', note: expect.stringContaining('renamed or deleted') }]);
+    });
+
     it('names its fallback log line and terminal command', () => {
       interlude('2026-01-02-b', 'session-14', '1492-06-03');
       const id = 'interlude-2026-01-02-b';

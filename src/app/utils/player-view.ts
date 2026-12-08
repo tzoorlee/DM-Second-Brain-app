@@ -6,6 +6,15 @@ import { isPlayerVisible, splitDmSecrets } from './wiki';
 // What players can read of a page, to tell the DM when an ingest changes it. Players get
 // the frontmatter too: "status: dead" gives a death away as much as a sentence does.
 
+export function isReadable(content: string): boolean {
+  try {
+    matter(content, {});
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // null when players can't open the page. A page that can't be parsed counts as visible.
 export function playerView(path: string, content: string | null): string | null {
   if (content === null || path === 'index.md' || path === 'log.md') return null;

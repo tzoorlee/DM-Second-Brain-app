@@ -4,7 +4,7 @@ import matter from 'gray-matter';
 import type Anthropic from '@anthropic-ai/sdk';
 import { kindOf, sourceFiles } from './ingest-sources';
 import { Change, IngestPhase, IngestState, isWikiPath, readReal, readStaged, readWikiPage, stageMove, stagePage } from './ingest-state';
-import { originalOf, playerView } from './player-view';
+import { isReadable, originalOf, playerView } from './player-view';
 import { searchEntities } from './search';
 import { isDmSecretsHeading } from './secrets';
 import { getCampaignRoot } from './vault';
@@ -131,7 +131,7 @@ function pageProblem(p: string, content: string): string | null {
   if (p !== 'index.md' && p !== 'log.md') {
     let data: Record<string, unknown>;
     try {
-      data = matter(content).data;
+      data = matter(content, {}).data;
     } catch (e) {
       return `The frontmatter is not valid YAML: ${e instanceof Error ? e.message.split('\n')[0] : e}`;
     }
@@ -147,7 +147,7 @@ function pageProblem(p: string, content: string): string | null {
 
 // New pages from design are prepared and first seen in design (template DESIGN INGEST)
 function designFieldsMissing(content: string): string | null {
-  const data = matter(content).data;
+  const data = matter(content, {}).data;
   const missing = [
     data.canon_status !== 'prepared' ? 'canon_status: prepared' : '',
     data.first_seen !== 'design' ? 'first_seen: design' : '',
@@ -158,7 +158,7 @@ function designFieldsMissing(content: string): string | null {
 // New pages from an interlude are history, and say whether the PCs know them (template
 // INTERLUDE INGEST). Only a real boolean: the app would show a page with pg_known: "false".
 function interludeFieldsMissing(content: string): string | null {
-  const data = matter(content).data;
+  const data = matter(content, {}).data;
   const missing = [
     data.canon_status !== 'established' ? 'canon_status: established' : '',
     typeof data.pg_known !== 'boolean' ? 'pg_known: true or false, without quotes' : '',
@@ -170,11 +170,21 @@ function interludeFieldsMissing(content: string): string | null {
 function hidesPublicPage(s: IngestState, from: string, to: string, content: string | null): string | null {
   if (kindOf(s.id) !== 'interlude') return null;
   const before = originalOf(s, from);
+  // Players never get a page that can't be parsed: repairing it may keep it hidden
+  if (before.content !== null && !isReadable(before.content)) return null;
   if (playerView(before.path, before.content) === null || playerView(to, content) !== null) return null;
   return `The players can already see ${before.path}: an interlude never hides it. Leave it public and write hidden facts under "## Secrets (DM only)".`;
 }
 
 const INTERLUDE_LOG = /^## \[[^\]]*\]\s*interlude\s*[—–-]/;
+
+// In an interlude ingest, another kind of entry could make a session look ingested
+function wrongInterludeEntry(s: IngestState, lines: string[]): string | null {
+  if (kindOf(s.id) !== 'interlude') return null;
+  const [file] = sourceFiles(s.id);
+  if (lines.every(l => INTERLUDE_LOG.test(l) && l.includes(file))) return null;
+  return `This entry must be "## [<date_in_world> | <after_session>] interlude — <title> (${file})".`;
+}
 
 export function runTool(s: IngestState, name: string, input: Record<string, string>): ToolOutcome {
   if (!toolsFor(s.phase).some(t => t.name === name)) return error(`Unknown tool ${name}.`);
@@ -203,6 +213,11 @@ export function runTool(s: IngestState, name: string, input: Record<string, stri
           const missing = interludeFieldsMissing(input.content);
           if (missing) return error(`A page created by an interlude ingest needs ${missing} in its frontmatter.`);
         }
+        if (input.path === 'log.md') {
+          const old = (readReal('log.md') ?? '').split(/\r?\n/);
+          const wrong = wrongInterludeEntry(s, input.content.split(/\r?\n/).filter(l => l.startsWith('## [') && !old.includes(l)));
+          if (wrong) return error(wrong);
+        }
         const hides = isPage && hidesPublicPage(s, input.path, input.path, input.content);
         if (hides) return error(hides);
         if (isPage && kindOf(s.id).startsWith('design') && isNew) {
@@ -224,9 +239,8 @@ export function runTool(s: IngestState, name: string, input: Record<string, stri
       }
       case 'append_log': {
         if (!input.line.startsWith('## [')) return error('A log entry starts with "## [": "## [<in-world date> | session-NN] ingest — <title>" for a session, "## [design] design — <title> (raw/worldbuilding/…)" for design, "## [<date_in_world> | <after_session>] interlude — <title> (raw/interludes/…)" for an interlude.');
-        if (kindOf(s.id) === 'interlude' && (!INTERLUDE_LOG.test(input.line) || !input.line.includes(sourceFiles(s.id)[0]))) {
-          return error(`This entry must be "## [<date_in_world> | <after_session>] interlude — <title> (${sourceFiles(s.id)[0]})".`);
-        }
+        const wrong = wrongInterludeEntry(s, [input.line]);
+        if (wrong) return error(wrong);
         // Read like a page, so apply sees a hand edit of the real log as a conflict
         const log = readWikiPage(s, 'log.md') ?? '# Log\n';
         return { content: 'Added to the staged log.', staged: stagePage(s, 'log.md', `${log.replace(/\n*$/, '\n\n')}${input.line.trim()}\n`) };

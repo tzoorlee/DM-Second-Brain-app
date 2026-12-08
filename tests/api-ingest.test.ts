@@ -246,4 +246,13 @@ describe('Ingest API', () => {
     await events(await chat(json('POST', { proceed: true }), ctx(id)));
     expect(await (await getIngest(json('GET'), ctx(id))).json()).toMatchObject({ phase: 'review', publicChanges: ['npcs/a.md'] });
   });
+
+  it('still opens, and can discard, an ingest whose file is gone', async () => {
+    await events(await start(json('POST', {}), ctx(ID)));
+    fs.rmSync(path.join(root, 'raw', 'sessions', `${ID}.md`));
+    expect((await overview().then(r => r.json())).sources.map((s: { id: string }) => s.id)).toContain(ID);
+    expect((await source(json('GET'), ctx(ID))).status).toBe(200);
+    expect((await discard(json('POST', {}), ctx(ID))).status).toBe(200);
+    expect((await source(json('GET'), ctx(ID))).status).toBe(404);
+  });
 });
