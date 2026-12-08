@@ -7,6 +7,12 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.15.2] - 2026-12-08
+
+### Fixed
+
+- An interlude drafted from a front gets a short title from the AI instead of the whole sign. Without one, the app shortens the sign.
+
 ## [0.15.1] - 2026-12-08
 
 ### Changed

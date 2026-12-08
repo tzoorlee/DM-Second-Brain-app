@@ -48,7 +48,9 @@ export interface FrontMove {
   // stopped: the party ended the front
   kind: 'off-screen' | 'in-play' | 'stopped';
   reason: string;
-  // Text for the interlude; '' unless off-screen
+  // Title and text for the interlude; '' unless off-screen. Suggestions saved before
+  // 0.15.2 have no title.
+  title?: string;
   interlude: string;
 }
 
@@ -476,6 +478,7 @@ const MovesSchema = z.object({
       front: z.string(),
       kind: z.enum(['off-screen', 'in-play', 'stopped']),
       reason: z.string(),
+      title: z.string(),
       interlude: z.string(),
     }),
   ),

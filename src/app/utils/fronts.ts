@@ -186,15 +186,28 @@ export function dismissSuggestion(id: string): void {
   saveState({ ...state, suggestions: state.suggestions.filter(s => s.id !== id) });
 }
 
+const MAX_TITLE = 60;
+
+// Signs can be whole sentences: a title keeps the first part, or as many words as fit
+function shortTitle(text: string): string {
+  const clean = text.replace(/\s+/g, ' ').trim().replace(/[.,;:]+$/, '');
+  if (clean.length <= MAX_TITLE) return clean;
+  const first = clean.split(/[.;:] /)[0];
+  // A very short first part is more likely an abbreviation ("St. ")
+  if (first.length >= 15 && first.length <= MAX_TITLE) return first;
+  const cut = clean.slice(0, MAX_TITLE);
+  return `${cut.slice(0, cut.lastIndexOf(' ') > 0 ? cut.lastIndexOf(' ') : MAX_TITLE - 1).replace(/[.,;:]+$/, '')}…`;
+}
+
 // A sign that came true off-screen becomes an interlude for the DM to finish: only what
 // is written in raw/ is history. The others are already told by the recap.
 export function acceptSuggestion(id: string, dateInWorld = ''): { item: number | null } {
-  const { front, sign, kind, interlude } = pending(id);
+  const { front, sign, kind, title: given, interlude } = pending(id);
   let item: number | null = null;
   if (kind === 'off-screen') {
     const afterSession = latestSession() ?? undefined;
     // File names need Latin letters or numbers
-    const title = campaignIdFromName(sign!) ? sign! : `Interlude after ${afterSession}`;
+    const title = [given ?? '', sign!].map(shortTitle).find(campaignIdFromName) ?? `Interlude after ${afterSession}`;
     // First, because it refuses an empty date: then nothing has changed
     item = createItem('interlude', title, { dateInWorld, afterSession }).n;
     saveStep({ ...loadStep(item), status: 'in-progress', draft: `${readStepContent(item)}${interlude.trim() || sign}\n` });
