@@ -55,8 +55,12 @@ interface SpotProps {
 function Spot({ at, editing, selected, className, title, children, onMoving, onDrop, onSelect }: SpotProps) {
   // dx and dy: from the point on the map to where the mouse took the label
   const drag = useRef<{ x: number; y: number; dx: number; dy: number; moved: boolean } | null>(null);
-  // Saved once, when the arrow is released
   const nudged = useRef(false);
+  // Saved once, when the arrow is released or the pin loses the focus
+  const saveNudge = () => {
+    if (nudged.current) onDrop(at);
+    nudged.current = false;
+  };
   return (
     <button
       type="button"
@@ -90,16 +94,13 @@ function Spot({ at, editing, selected, className, title, children, onMoving, onD
       }}
       onKeyDown={e => {
         const by = ARROWS[e.key];
-        if (!editing || !by) return;
+        if (!editing || !by || e.metaKey || e.ctrlKey || e.altKey) return;
         e.preventDefault();
         nudged.current = true;
         onMoving({ x: nudge(at.x, by[0]), y: nudge(at.y, by[1]) });
       }}
-      onKeyUp={e => {
-        if (!nudged.current || !ARROWS[e.key]) return;
-        nudged.current = false;
-        onDrop(at);
-      }}
+      onKeyUp={e => ARROWS[e.key] && saveNudge()}
+      onBlur={saveNudge}
       onClick={e => {
         e.stopPropagation();
         onSelect();
@@ -119,22 +120,31 @@ export default function MapView({ map, mode, party, selected, editing, point, on
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(1);
   const zoomRef = useRef(1);
+  const anchor = useRef<{ x: number; y: number; fx: number; fy: number; time: number } | null>(null);
   // Where the mouse went down on the map, and whether it moved since: then it's not a click
   const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const panned = useRef(false);
   // A pin being moved, shown here until its new position is saved
   const [moving, setMoving] = useState<{ key: string; at: Point } | null>(null);
 
-  const zoomBy = (factor: number, px?: number, py?: number) => {
-    const el = boxRef.current;
-    if (!el) return;
-    const next = clampZoom(zoomRef.current * factor);
-    const ratio = next / zoomRef.current;
-    const { scrollLeft, scrollTop } = el;
-    zoomRef.current = next;
-    flushSync(() => setZoom(next));
-    el.scrollLeft = scrollAfterZoom(scrollLeft, px ?? el.clientWidth / 2, ratio);
-    el.scrollTop = scrollAfterZoom(scrollTop, py ?? el.clientHeight / 2, ratio);
+  // Around a point of the window, or the middle of the box
+  const zoomBy = (factor: number, pointer?: { x: number; y: number }) => {
+    const [el, sheet] = [boxRef.current, sheetRef.current];
+    if (!el || !sheet?.offsetWidth) return;
+    const box = el.getBoundingClientRect();
+    const { x, y } = pointer ?? { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    const before = sheet.getBoundingClientRect();
+    // A pinch is many small steps. They all aim at its first point: while the map is smaller
+    // than the box it can't scroll there yet.
+    const last = anchor.current;
+    const same = last && Date.now() - last.time < 300 && Math.hypot(last.x - x, last.y - y) < 3;
+    const [fx, fy] = same ? [last.fx, last.fy] : [(x - before.left) / before.width, (y - before.top) / before.height];
+    anchor.current = { x, y, fx, fy, time: Date.now() };
+    zoomRef.current = clampZoom(zoomRef.current * factor);
+    flushSync(() => setZoom(zoomRef.current));
+    const after = sheet.getBoundingClientRect();
+    el.scrollLeft += scrollAfterZoom(x, fx, { start: after.left, size: after.width });
+    el.scrollTop += scrollAfterZoom(y, fy, { start: after.top, size: after.height });
   };
 
   useEffect(() => {
@@ -145,8 +155,7 @@ export default function MapView({ map, mode, party, selected, editing, point, on
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey) return;
       e.preventDefault();
-      const r = el.getBoundingClientRect();
-      zoomBy(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
+      zoomBy(Math.exp(-e.deltaY * 0.01), { x: e.clientX, y: e.clientY });
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => {

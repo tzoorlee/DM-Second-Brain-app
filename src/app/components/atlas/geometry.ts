@@ -10,8 +10,10 @@ export const fitWidth = (box: Size, image: Size) => (image.w && image.h ? Math.m
 
 export const clampZoom = (zoom: number) => Math.min(8, Math.max(1, zoom));
 
-// Where to scroll so that the point under the pointer stays there
-export const scrollAfterZoom = (scroll: number, pointer: number, factor: number) => (scroll + pointer) * factor - pointer;
+// How far to scroll so that a point of the zoomed map, as a fraction of its size, is under
+// the pointer
+export const scrollAfterZoom = (pointer: number, fraction: number, map: { start: number; size: number }) =>
+  map.start + fraction * map.size - pointer;
 
 const round = (percent: number) => Math.round(Math.min(100, Math.max(0, percent)) * 10) / 10;
 
@@ -20,7 +22,7 @@ export const toPercent = (client: number, start: number, size: number) => round(
 export const nudge = (percent: number, by: number) => round(percent + by);
 
 // Pages are named in the atlas by their file name, as in wikilinks
-export const slugOf = (relativePath: string) => relativePath.split('/').pop()!.replace(/\.md$/, '').toLowerCase();
+export const slugOf = (relativePath: string) => relativePath.split('/').pop()!.replace(/\.md$/, '').normalize('NFC').toLowerCase();
 
 const PLACE_TYPES = ['region', 'city', 'location', 'dungeon'];
 

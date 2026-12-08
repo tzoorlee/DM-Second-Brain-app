@@ -18,25 +18,31 @@ const FILE = `${DIR}/atlas.json`;
 
 export type ImageVersion = 'dm' | 'players';
 
+// Accented file names come in two Unicode forms, depending on the disk
+const toSlug = (name: string) => name.normalize('NFC').toLowerCase();
+
 const percent = z.number().min(0).max(100);
 // Checked when read too: the file can be edited by hand, and names become paths
 const imageName = z.string().regex(/^[a-z0-9]+(-players)?\.(png|jpg|webp)$/);
+
+const slug = z.string().transform(toSlug);
 
 const MapSchema = z.object({
   id: z.string().regex(/^[a-z0-9]+$/),
   name: z.string(),
   // The wiki page this is the map of, by file name without .md; null for the whole world
-  place: z.string().nullable(),
+  place: slug.nullable(),
   image: imageName,
   // What players see instead of `image`
   playersImage: imageName.nullable(),
   shown: z.boolean(),
-  pins: z.array(z.object({ page: z.string(), x: percent, y: percent })),
-});
+  pins: z.array(z.object({ page: slug, x: percent, y: percent })),
+  // Two maps with one file would change each other's picture
+}).refine(m => m.image.startsWith(`${m.id}.`) && (m.playersImage?.startsWith(`${m.id}-players.`) ?? true));
 
 const AtlasSchema = z.object({
   version: z.literal(1),
-  maps: z.array(MapSchema),
+  maps: z.array(MapSchema).refine(maps => new Set(maps.map(m => m.id)).size === maps.length),
   party: z.object({ map: z.string(), x: percent, y: percent }).nullable(),
 });
 
@@ -88,17 +94,15 @@ function readAtlas(): Atlas {
 
 const saveAtlas = (atlas: Atlas) => writeFileAtomic(resolveInCampaign(FILE), JSON.stringify(atlas, null, 2) + '\n');
 
-const slugOf = (relativePath: string) => path.basename(relativePath, '.md').toLowerCase();
+const slugOf = (relativePath: string) => toSlug(path.basename(relativePath, '.md'));
 
 // The wiki as one mode sees it. Pages are found by file name only: a title could lead to
-// another page after a rename.
+// another page after a rename. If several pages share a name, one hidden hides them all.
 function wikiFor(mode: SearchMode) {
   const bySlug = new Map<string, EntitySummary>(searchEntities('', 'dm').map(e => [slugOf(e.relativePath), e]));
   const known = new Set(searchEntities('', 'player').map(e => e.relativePath));
-  const isPublic = (slug: string) => {
-    const page = bySlug.get(slug);
-    return page !== undefined && known.has(page.relativePath);
-  };
+  const hidden = new Set(searchEntities('', 'dm').filter(e => !known.has(e.relativePath)).map(e => slugOf(e.relativePath)));
+  const isPublic = (slug: string) => bySlug.has(slug) && !hidden.has(slug);
   return {
     find: (slug: string) => bySlug.get(slug),
     isPublic,
@@ -177,7 +181,7 @@ function cleanName(name: string): string {
 }
 
 function existingPage(page: string): string {
-  const slug = page.toLowerCase();
+  const slug = toSlug(page);
   if (!wikiFor('dm').find(slug)) throw new CampaignError('That page is not in the wiki.', 404);
   return slug;
 }
@@ -256,7 +260,7 @@ export function deleteMap(id: string): void {
 export function setPin(id: string, page: string, x: number, y: number): void {
   const { atlas, map } = open(id);
   checkPosition(x, y);
-  const pin = map.pins.find(p => p.page === page.toLowerCase());
+  const pin = map.pins.find(p => p.page === toSlug(page));
   if (pin) Object.assign(pin, { x, y });
   else map.pins.push({ page: existingPage(page), x, y });
   saveAtlas(atlas);
@@ -264,7 +268,7 @@ export function setPin(id: string, page: string, x: number, y: number): void {
 
 export function removePin(id: string, page: string): void {
   const { atlas, map } = open(id);
-  map.pins = map.pins.filter(p => p.page !== page);
+  map.pins = map.pins.filter(p => p.page !== toSlug(page));
   saveAtlas(atlas);
 }
 

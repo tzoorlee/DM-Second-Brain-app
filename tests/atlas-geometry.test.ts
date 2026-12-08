@@ -14,9 +14,9 @@ describe('atlas geometry', () => {
   });
 
   it('keeps the point under the pointer still', () => {
-    // 100 scrolled + 50 in view = 150 on the map; twice as large it is at 300
-    expect(scrollAfterZoom(100, 50, 2)).toBe(250);
-    expect(scrollAfterZoom(250, 50, 0.5)).toBe(100);
+    // The pointer at 300 is on the middle of the map, which now runs from 100 to 700
+    expect(scrollAfterZoom(300, 0.5, { start: 100, size: 600 })).toBe(100);
+    expect(scrollAfterZoom(400, 0.5, { start: 100, size: 600 })).toBe(0);
   });
 
   it('turns a point into a percentage inside the map', () => {

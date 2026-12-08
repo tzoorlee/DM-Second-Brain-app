@@ -43,6 +43,8 @@ describe('latestEvent', () => {
   it('takes the event of the latest session, in any order', () => {
     expect(latestEvent('## History / Chronology\n- 1492 (session 3): three\n- 1492 (session-05): five\n  and more\n- 1492 (session 4): four\n\n## Links\n- (session 9)')).toBe('1492 (session-05): five\nand more');
     expect(latestEvent('## History / Chronology\n- once\n- later')).toBe('later');
+    expect(latestEvent('## History / Chronology\n- a (session12)\n- b (session9)')).toBe('a (session12)');
+    expect(latestEvent('## History / Chronology\n### Before\n- a\n\n### Now\n- b\n\n### Later')).toBe('b');
     expect(latestEvent('## History / Chronology\n- a (session 2)\n- b (session 2)')).toBe('b (session 2)');
   });
 

@@ -44,6 +44,7 @@ function Atlas() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const requests = useRef(latestRequest());
+  const edits = useRef<{ last: Promise<unknown>; waiting: number }>({ last: Promise.resolve(), waiting: 0 });
 
   const ready = vault?.ok === true;
   const wiki = useWiki(ready);
@@ -70,29 +71,58 @@ function Atlas() {
   }, []);
 
   // A late answer is dropped if the mode changed meanwhile: DM maps must not show in Player Safe
-  const load = async (request: (mode: SecretsMode) => Promise<AtlasView>) => {
+  const read = async () => {
     const isLatest = requests.current.next();
     const asking = readMode();
     const current = () => isLatest() && asking === readMode();
     try {
-      const atlas = await request(asking);
-      if (current()) {
-        setAnswer({ mode: asking, atlas });
-        setError('');
-      }
-      return current();
+      const atlas = await atlasApi.read(asking);
+      if (current()) setAnswer({ mode: asking, atlas });
     } catch (err) {
       if (current()) setError((err as Error).message);
-      return false;
     }
+  };
+
+  // The DM's changes run one at a time, so the last answer is the whole truth. True when
+  // the change was saved and DM view is still on.
+  const edit = (request: () => Promise<AtlasView | null>): Promise<boolean> => {
+    const queue = edits.current;
+    // The error of one change stays while the others after it are saved
+    if (!queue.waiting) setError('');
+    queue.waiting++;
+    setBusy(true);
+    const run = async () => {
+      const isLatest = requests.current.next();
+      try {
+        const atlas = await request();
+        if (readMode() !== 'dm') return false;
+        if (atlas && isLatest()) setAnswer({ mode: 'dm', atlas });
+        // Something was read meanwhile, perhaps before this change
+        else await read();
+        return true;
+      } catch (err) {
+        if (readMode() === 'dm') {
+          setError((err as Error).message);
+          if (!isLatest()) await read();
+        }
+        return false;
+      } finally {
+        queue.waiting--;
+        if (!queue.waiting) setBusy(false);
+      }
+    };
+    const result = queue.last.then(run);
+    queue.last = result;
+    return result;
   };
 
   useEffect(() => {
     if (!ready) return;
-    const read = async () => {
-      await load(atlasApi.read);
+    const init = async () => {
+      await read();
     };
-    read();
+    init();
+     
   }, [ready, mode]);
 
   if (!vault) return null;
@@ -128,13 +158,10 @@ function Atlas() {
     wiki.setMode(next);
   };
 
-  // Changes are the DM's: each answers with the DM's atlas
-  const change = async (action: AtlasAction) => {
-    setBusy(true);
-    const done = await load(() => atlasApi.change(action));
-    setBusy(false);
-    return done;
-  };
+  const change = (action: AtlasAction) => edit(() => atlasApi.change(action));
+
+  // Uploads can take a while: nothing of the DM's is asked for if Player Safe is on by then
+  const readAsDm = async () => (readMode() === 'dm' ? atlasApi.read('dm') : null);
 
   const place = async (key: string, at: Point) => {
     if (!map) return;
@@ -152,26 +179,22 @@ function Atlas() {
 
   const create = async (name: string, page: string | null, file: File | null) => {
     if (!file) return;
-    setBusy(true);
     let id = '';
-    const done = await load(async () => {
+    const done = await edit(async () => {
       ({ id } = await atlasApi.create(name, page, file));
-      return atlasApi.read('dm');
+      return readAsDm();
     });
-    setBusy(false);
     if (!done) return;
     setMapId(id);
     show('edit');
   };
 
-  const replaceImage = async (version: ImageVersion, file: File) => {
+  const replaceImage = (version: ImageVersion, file: File) => {
     if (!map) return;
-    setBusy(true);
-    await load(async () => {
+    edit(async () => {
       await atlasApi.replaceImage(map.id, version, file);
-      return atlasApi.read('dm');
+      return readAsDm();
     });
-    setBusy(false);
   };
 
   const select = (pin: PinView) => {

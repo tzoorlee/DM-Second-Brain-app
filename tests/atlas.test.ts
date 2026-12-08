@@ -137,6 +137,45 @@ describe('atlas', () => {
     expect(mapFor('locations/places/vasca-vuota.md', 'player')).toBeNull();
   });
 
+  it('keeps a hidden place hidden when a public page has the same file name', () => {
+    const world = createMap('World', null, PNG);
+    const own = createMap('Lair', 'vasca-vuota', PNG);
+    setPin(world, 'vasca-vuota', 1, 1);
+    updateMap(world, { shown: true });
+    updateMap(own, { shown: true });
+    for (const title of ['A first', 'Z last']) {
+      writePage(root, 'quests/vasca-vuota.md', { type: 'quest' }, `# ${title}`);
+      expect(atlasView('player').maps).toMatchObject([{ id: world, pins: [] }]);
+      expect(readImage(own, 'player', 'players')).toBeNull();
+      expect(mapFor('quests/vasca-vuota.md', 'player')).toBeNull();
+    }
+  });
+
+  it('finds accented file names in either Unicode form', () => {
+    writePage(root, `locations/places/${'città'.normalize('NFD')}.md`, { type: 'location' }, '# C');
+    const id = createMap('x', 'città'.normalize('NFC'), PNG);
+    setPin(id, 'città'.normalize('NFD'), 1, 1);
+    setPin(id, 'città'.normalize('NFC'), 2, 2);
+    expect(only('dm').pins).toMatchObject([{ x: 2, title: 'C' }]);
+  });
+
+  it('reads pins written by hand with capitals', () => {
+    const id = createMap('x', null, PNG);
+    setPin(id, 'carda', 1, 1);
+    fs.writeFileSync(file(), fs.readFileSync(file(), 'utf-8').replace('"carda"', '"Carda"'));
+    setPin(id, 'carda', 2, 2);
+    expect(only('dm').pins).toMatchObject([{ page: 'carda', x: 2, title: 'Carda' }]);
+  });
+
+  it('tells each mode when its own picture changed', () => {
+    const id = createMap('x', null, PNG);
+    setImage(id, 'players', JPG);
+    updateMap(id, { shown: true });
+    fs.utimesSync(path.join(dir(), `${id}-players.jpg`), 1000, 1000);
+    expect(only('player').v).toBe(1000000);
+    expect(only('dm').v).not.toBe(1000000);
+  });
+
   it('shows the party flag only on a map the mode can see', () => {
     const id = createMap('World', null, PNG);
     setParty({ map: id, x: 5, y: 6 });
@@ -193,7 +232,7 @@ describe('atlas', () => {
   it('never overwrites an atlas.json it cannot read', () => {
     const id = createMap('x', null, PNG);
     const good = fs.readFileSync(file(), 'utf-8');
-    for (const bad of ['{ broken', '{"version":2}', good.replace(`${id}.png`, '../../.env.local')]) {
+    for (const bad of ['{ broken', '{"version":2}', good.replace(`${id}.png`, '../../.env.local'), good.replace(`"id": "${id}"`, '"id": "copy"'), JSON.stringify({ ...JSON.parse(good), maps: [...JSON.parse(good).maps, ...JSON.parse(good).maps] })]) {
       fs.writeFileSync(file(), bad);
       expect(() => atlasView('dm')).toThrow('output/maps/atlas.json');
       expect(status(() => atlasView('player'))).toBe(500);

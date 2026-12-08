@@ -36,7 +36,7 @@ export function cardSections(body: string): CardSection[] {
   return isDmSecretsHeading(first) && !isEmpty(text) ? [...kept, { heading: first.slice(2).trim(), text, secret: true }] : kept;
 }
 
-const sessionOf = (text: string) => Number(/\bsess\w*[ -]?(\d+)/i.exec(text)?.[1] ?? 0);
+const sessionOf = (text: string) => Number(/\bsess[a-z]*[ -]?(\d+)/i.exec(text)?.[1] ?? 0);
 
 // The latest thing that happened: from a page's chronology, one bullet per event, or from a
 // history page, one "## [date | session-NN]" per event. Markdown, or null.
@@ -44,7 +44,7 @@ export function latestEvent(text: string): string | null {
   const all = sections(text);
   const chronology = all.find(s => s.heading === CHRONOLOGY);
   const events = chronology
-    ? chronology.text.split(/^(?=[-*] )/m).map(e => e.trim()).filter(e => /^[-*] /.test(e) && !isEmpty(e))
+    ? chronology.text.split(/^(?=[-*] )/m).map(e => e.replace(/\n#{3,} [\s\S]*/, '').trim()).filter(e => /^[-*] /.test(e) && !isEmpty(e))
         .map(e => ({ when: e, text: e.slice(2).replace(/\n\s+/g, '\n') }))
     : all.filter(s => /^\[.*\]/.test(s.heading) && !isEmpty(s.text))
         .map(s => ({ when: s.heading, text: `**${s.heading.replace(/^\[(.*?)\]/, '$1')}**\n${s.text}` }));
