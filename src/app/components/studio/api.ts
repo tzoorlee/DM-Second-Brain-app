@@ -57,7 +57,7 @@ export const studioApi = {
   step: (n: number) => fetch(`/api/studio/steps/${n}`, { cache: 'no-store' }).then(r => json<StepWithDraft>(r)),
   update: (n: number, body: Record<string, unknown>) => send(`/api/studio/steps/${n}`, 'PUT', body).then(r => json<StepWithDraft>(r)),
   approve: (n: number, skipCheck = false) =>
-    send(`/api/studio/steps/${n}/approve`, 'POST', { skipCheck }).then(r => json<{ written?: string[]; issues?: Inconsistency[] }>(r)),
+    send(`/api/studio/steps/${n}/approve`, 'POST', { skipCheck }).then(r => json<{ written?: string[]; issues?: Inconsistency[]; notice?: string }>(r)),
   fix: (n: number, inconsistencyId: string) => send(`/api/studio/steps/${n}/fix`, 'POST', { inconsistencyId }).then(r => json<{ targetStep: number | null }>(r)),
   srd: (edition: string) => send('/api/studio/srd', 'POST', { edition }).then(r => json<{ files: number }>(r)),
   createItem: (body: { kind: 'prepare' | 'interlude'; title: string; dateInWorld?: string; afterSession?: string }) =>

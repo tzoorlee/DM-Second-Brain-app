@@ -4,8 +4,11 @@ import path from 'path';
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
+import { briefText, buildBrief } from './brief';
+import { linkedPages, PLAN_TOOLS, runPlanTool } from './plan-tools';
 import { getEntity, searchEntities } from './search';
-import { COHERENCE_SYSTEM, ITEM_BRIEFS, STEP_BRIEFS, STUDIO_ROLE } from './studio-prompts';
+import { readRecap, recapNumbers } from './session-plan';
+import { COHERENCE_SYSTEM, ITEM_BRIEFS, PLAN_COHERENCE, STEP_BRIEFS, STUDIO_ROLE } from './studio-prompts';
 import { inheritedContext } from './studio-inherited';
 import { Inconsistency, loadStep, Proposal, saveStep, StepState } from './studio-state';
 import { campaignHasSessions, getStep, readStepContent, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent } from './studio-steps';
@@ -46,6 +49,8 @@ export interface StudioModel {
 
 export type StudioEvent =
   | { type: 'text'; text: string }
+  // A page or recap the AI read while planning a session
+  | { type: 'read'; label: string }
   | { type: 'proposal'; proposal: Proposal }
   | { type: 'inconsistency'; inconsistency: Inconsistency }
   | { type: 'done'; usage: StepState['usage'] }
@@ -110,14 +115,16 @@ function worldType(): 'homebrew' | 'published' {
   return /^(Published|Mixed)/i.test(world) ? 'published' : 'homebrew';
 }
 
+const ITEM_NAMES = { prepare: 'Prepare', interlude: 'Interlude', session: 'Session plan' };
+
 export function buildSystem(n: number): TextBlockParam[] {
   const step = getStep(n);
-  const item = step.kind === 'prepare' || step.kind === 'interlude';
-  const brief = item ? ITEM_BRIEFS[step.kind as 'prepare' | 'interlude'] : STEP_BRIEFS[n];
+  const itemKind = step.kind === 'prepare' || step.kind === 'interlude' || step.kind === 'session' ? step.kind : null;
+  const brief = itemKind ? ITEM_BRIEFS[itemKind] : STEP_BRIEFS[n];
   const owned = ownedSections(n);
   const lines = [
-    item
-      ? `Current task: ${step.kind === 'prepare' ? 'Prepare' : 'Interlude'} — "${step.title}" (${step.file}).`
+    itemKind
+      ? `Current task: ${ITEM_NAMES[itemKind]} — "${step.title}" (${step.file}).`
       : n === 0
         ? `Current step: Inherited world (before step 1) — ${step.file}.`
         : `Current step: ${n} of 9 — ${step.title}.`,
@@ -181,7 +188,12 @@ export function buildContext(n: number, message: string, replacing = false): str
     const files = fs.readdirSync(setting, { recursive: true }).map(String).filter(f => f.endsWith('.md') && f !== 'README.md');
     if (files.length) parts.push(`### raw/setting/ (reference files, ask the DM before using them)\n${files.map(f => `- ${f}`).join('\n')}`);
   }
-  if (campaignHasSessions()) {
+  if (step.kind === 'session') {
+    // The brief and the recaps stand in for the pages matched on words: the AI reads the rest itself
+    parts.push(briefText(buildBrief(replacing ? message : loadStep(n).draft ?? readStepContent(n))));
+    add('wiki/index.md', readIfExists('wiki/index.md'));
+    for (const s of recapNumbers().slice(-2)) add(`Recap of session ${s}`, readRecap(s) ?? '');
+  } else if (campaignHasSessions()) {
     add('wiki/index.md', readIfExists('wiki/index.md'));
     let hits = searchEntities(message, 'dm');
     if (hits.length === 0) {
@@ -207,7 +219,9 @@ export async function runChatTurn(n: number, message: string, model: StudioModel
   const state = loadStep(n);
   const draft = state.draft ?? readStepContent(n);
   const owned = ownedSections(n);
-  const tools = owned !== null && owned.length === 0 ? [] : STUDIO_TOOLS;
+  const planning = getStep(n).kind === 'session';
+  const tools = owned !== null && owned.length === 0 ? [] : planning ? [...STUDIO_TOOLS, ...PLAN_TOOLS] : STUDIO_TOOLS;
+  const maxRounds = planning ? 16 : 8;
   const turn: MessageParam = {
     role: 'user',
     content: [
@@ -224,8 +238,8 @@ export async function runChatTurn(n: number, message: string, model: StudioModel
   const usage = { ...state.usage };
 
   try {
-    for (let round = 0; round < 8; round++) {
-      const reply = await model.streamTurn({ system: buildSystem(n), messages: sent, tools }, text => emit({ type: 'text', text }));
+    for (let round = 0; round < maxRounds; round++) {
+      const reply = await model.streamTurn({ system: buildSystem(n), messages: sent, tools, ...(planning ? { contextEditing: true } : {}) }, text => emit({ type: 'text', text }));
       usage.input += reply.usage.input_tokens;
       usage.output += reply.usage.output_tokens;
       usage.cacheRead += reply.usage.cache_read_input_tokens ?? 0;
@@ -248,6 +262,12 @@ export async function runChatTurn(n: number, message: string, model: StudioModel
       for (const block of reply.content) {
         if (block.type !== 'tool_use') continue;
         const input = block.input as Record<string, string>;
+        const read = planning ? runPlanTool(block.name, input) : null;
+        if (read) {
+          if (read.label) emit({ type: 'read', label: read.label });
+          results.push({ type: 'tool_result', tool_use_id: block.id, content: read.content, ...(read.isError ? { is_error: true } : {}) });
+          continue;
+        }
         if (block.name === 'propose_edit') {
           if (owned !== null && !owned.includes(input.section)) {
             results.push({ type: 'tool_result', tool_use_id: block.id, is_error: true, content: `Step ${n} can only edit: ${owned.join(', ')}.` });
@@ -269,6 +289,7 @@ export async function runChatTurn(n: number, message: string, model: StudioModel
       const toolTurn: MessageParam = { role: 'user', content: results };
       sent.push(toolTurn);
       saved.push(toolTurn);
+      if (round === maxRounds - 1) emit({ type: 'error', message: `Stopped after ${maxRounds} rounds. Send "continue" to go on.` });
     }
   } catch (error) {
     emit({ type: 'error', message: error instanceof Error ? error.message : 'The AI request failed.' });
@@ -314,16 +335,24 @@ export async function approveStep(
   draft: string,
   model: StudioModel | null,
   skipCheck: boolean,
-): Promise<{ written: string[] } | { issues: Inconsistency[] }> {
+): Promise<{ written: string[]; notice?: string } | { issues: Inconsistency[]; notice?: string }> {
   const step = getStep(n);
+  let notice: { notice?: string } = {};
   if (model && !skipCheck && step.kind !== 'srd') {
-    const prompt = `NEW DRAFT (step ${n}: ${step.title})\n${draft}\n\nAPPROVED FILES AND ESTABLISHED WIKI\n${buildContext(n, draft, true)}`;
-    const issues = (await model.checkCoherence(COHERENCE_SYSTEM, prompt)).map(toInconsistency);
+    let prompt = `NEW DRAFT (step ${n}: ${step.title})\n${draft}\n\nAPPROVED FILES AND ESTABLISHED WIKI\n${buildContext(n, draft, true)}`;
+    let system = COHERENCE_SYSTEM;
+    if (step.kind === 'session') {
+      const linked = linkedPages(draft);
+      prompt += `\n\n${linked.text}`;
+      system += `\n\n${PLAN_COHERENCE}`;
+      if (linked.cut) notice = { notice: 'The check read only part of the linked pages (up to 30, 4,000 characters each).' };
+    }
+    const issues = (await model.checkCoherence(system, prompt)).map(toInconsistency);
     if (issues.length) {
       // Read after the check: the conversation may have moved on meanwhile
       const current = loadStep(n);
       saveStep({ ...current, draft, inconsistencies: [...current.inconsistencies.filter(i => i.status !== 'open'), ...issues] });
-      return { issues };
+      return { issues, ...notice };
     }
   }
   const state = loadStep(n);
@@ -335,7 +364,7 @@ export async function approveStep(
     proposals: state.proposals.map(p => (p.status === 'pending' ? { ...p, status: 'rejected' } : p)),
     inconsistencies: state.inconsistencies.map(i => (i.status === 'open' ? { ...i, status: 'kept' } : i)),
   });
-  return { written };
+  return { written, ...notice };
 }
 
 const IssueSchema = z.object({
