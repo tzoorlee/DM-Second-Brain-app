@@ -90,7 +90,7 @@ export const STUDIO_TOOLS: Tool[] = [
 // any section (null) for whole-file steps. Steps without a draft own nothing.
 export function ownedSections(n: number): string[] | null {
   const step = getStep(n);
-  if (step.kind === 'worldbible') return step.headings!;
+  if (step.kind === 'worldbible' || step.kind === 'session') return step.headings!;
   if (step.kind === 'worldbuilding') return [...WORLDBUILDING_TOPICS];
   if (step.kind === 'file' || step.kind === 'prepare' || step.kind === 'interlude' || step.kind === 'inherited') return null;
   return [];

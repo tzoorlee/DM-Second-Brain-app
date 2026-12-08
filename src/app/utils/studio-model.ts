@@ -11,7 +11,7 @@ export function getStudioModel(mode: StudioMode = 'setup'): StudioModel {
 }
 
 // Preparations and interludes use the 'prep' model, the nine steps the 'setup' one
-export const modelForStep = (n: number) => getStudioModel(['prepare', 'interlude'].includes(getStep(n).kind) ? 'prep' : 'setup');
+export const modelForStep = (n: number) => getStudioModel(['prepare', 'interlude', 'session'].includes(getStep(n).kind) ? 'prep' : 'setup');
 
 export function setStudioModel(next: StudioModel | null) {
   override = next;

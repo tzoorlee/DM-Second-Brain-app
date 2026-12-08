@@ -12,15 +12,17 @@ export interface StepSummary {
   usage: StepState['usage'];
 }
 
-// A preparation or interlude (numbered from 101)
+// A preparation, interlude or session plan (numbered from 101)
 export interface ItemSummary {
   n: number;
-  kind: 'prepare' | 'interlude';
+  kind: 'prepare' | 'interlude' | 'session';
   title: string;
   file: string;
-  status: 'draft' | 'written' | 'ingested';
+  session?: number;
+  status: 'draft' | 'written' | 'ingested' | 'played';
   usage: StepState['usage'];
-  ingestCommand: string;
+  // null for a session plan, which is never ingested
+  ingestCommand: string | null;
 }
 
 // Answer of GET /api/studio

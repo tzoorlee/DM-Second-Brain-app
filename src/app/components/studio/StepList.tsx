@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ItemSummary, StepSummary, studioApi } from './api';
 
 const MARK = { todo: '○', 'in-progress': '●', approved: '✓' } as const;
-const ITEM_STATUS = { draft: 'draft', written: 'written — ready to ingest', ingested: 'ingested ✓' } as const;
+const ITEM_STATUS = { draft: 'draft', written: 'written — ready to ingest', ingested: 'ingested ✓', played: 'played' } as const;
 
 interface StepListProps {
   steps: StepSummary[];

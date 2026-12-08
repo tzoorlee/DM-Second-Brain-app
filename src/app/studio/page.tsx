@@ -93,7 +93,7 @@ export default function StudioPage() {
         title={item ? `${item.kind === 'prepare' ? 'Prepare' : 'Interlude'}: ${item.title}` : current === 0 ? info.title : `${current}. ${info.title}`}
         fileLabel={fileLabel}
         readOnly={readOnly}
-        ingestCommand={item && item.status !== 'draft' ? item.ingestCommand : undefined}
+        ingestCommand={item && item.status !== 'draft' ? item.ingestCommand ?? undefined : undefined}
         onChanged={() => refresh()}
       />
     );

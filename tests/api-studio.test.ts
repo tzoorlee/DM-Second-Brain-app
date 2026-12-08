@@ -175,4 +175,12 @@ describe('Studio API', () => {
     delete process.env.VAULT_PATH;
     expect((await getStudio()).status).toBe(409);
   });
+
+  it('opens the next session plan before the first session', async () => {
+    const res = await createItemRoute(req({ kind: 'session' }));
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ n: 101 });
+    const overview = await (await getStudio()).json();
+    expect(overview.items).toMatchObject([{ n: 101, kind: 'session', session: 1, status: 'draft', ingestCommand: null }]);
+  });
 });
