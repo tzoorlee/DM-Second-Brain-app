@@ -2,7 +2,8 @@
 
 Date: 2026-12-08 · Target: app 0.17.0 (places) and 0.18.0 (regions) · Template unchanged
 (vault format 1) · Status: approved by the DM on
-2026-12-09
+2026-12-09; stage 1 released. Regions drawn by the app instead of Azgaar: decided by the DM the
+same day, after the trial below
 
 ## Intent
 
@@ -30,9 +31,10 @@ the wiki: draw it from there, to get a sense of the places and tell them better.
 
 ## Decided with the DM
 
-- Azgaar draws the regions, Watabou the single places.
+- The app draws the regions, in the style the DM chose ("B, watercolour"). Watabou draws the
+  single places.
 - Start from our own world, not from a random one.
-- A home-made generator for every environment stays on the to-do list (see the end).
+- A home-made generator for the other environments stays on the to-do list (see the end).
 
 ## What the generators can do
 
@@ -61,13 +63,17 @@ Checked on 2026-12-08 in their code, and each tried live with invented names.
 
 | Region maps | Trade-off |
 |---|---|
-| **A. Drive a fixed copy of Azgaar with our data (proposed)** | **Our places, our coast; its look needs tuning; about 30 MB to download once** |
+| A. Drive a fixed copy of Azgaar with our data | Our places, our coast; 34 MB to download; seconds for each drawing |
 | B. Link to Watabou Realm | Lovely at once, but not our world |
-| C. Draw it ourselves | Full control and small, but months to look as good |
+| **C. Draw it ourselves, with Azgaar's MIT symbols (chosen)** | **120 KB, instant, so the DM corrects the map itself; no computed coasts, rivers or whole worlds** |
 | D. Import maps made by hand in Azgaar | Simple, but the DM does all the work |
 
 A was tried on 2026-12-08: sea to the south, a mountain range with a pass, a village, an inn
 and a city at given points, and a road that found the pass by itself.
+
+On 2026-12-09 the same region was drawn both ways. With A we already decided land, places and
+roads, and Azgaar added little more than the symbols. C looked as good, took about 10 ms, and
+could draw what is special here: salt pans, the wreck, the white road.
 
 ## Stage 1: places (0.17.0)
 
@@ -102,48 +108,50 @@ Then export the picture there and drop it here.
 
 **+ Map** gets a second choice, **From the wiki**.
 
-1. **The geography.** The DM picks a region or the whole world. The AI reads its places and
-   proposes: the size in km, the climate, the land (sea, lakes, rivers, mountains, hills,
-   woods, marshes, deserts as simple shapes), where each place is, with a short reason
-   ("a day's walk from Vetralba, beyond the hills"), and the roads.
-2. **The DM corrects it** on a plain sketch: drag places and shapes, read the reasons, add or
-   remove a road, or tell the AI what to change. What the wiki doesn't say is marked as a
-   guess. Nothing is drawn before the DM approves.
-3. **Azgaar draws it** inside the app, without its windows. The DM sees the result and can
-   try another seed: coast and hills change in detail, places don't move.
-4. **Saved in the Atlas**: one picture for the DM, one for players, and the pins. The picture
-   has no names: the pins carry them, so a name changes with the wiki.
+1. **The AI proposes a geography.** The DM picks a region or the whole world. The AI reads the
+   world bible and the pages of the places, and answers with: the width in km, the ground
+   (temperate, dry, cold), the land (sea, lake, mountains, hills, wood, marsh, desert, salt
+   flat, salt pans, snow) as rough outlines, the places with a mark (city, village, inn,
+   tower, castle, ruin, temple, cave, camp, wreck, none), roads, paths and rivers. Each has a
+   short reason, and is marked as a guess when the wiki doesn't say it. Places inside a city
+   stay off the map.
+2. **The DM corrects the map itself.** It is drawn at once, and again at every change: drag a
+   place and its roads follow; drag a shape or its points; change a kind or a mark; add,
+   remove, undo; another seed for the details; or tell the AI what to change. Without an API
+   key the DM starts from an empty land and the list of places.
+3. **Saved in the Atlas** when the DM says so: one picture for the DM, one for players, and
+   the pins. The pictures have no names: the pins carry them, so a name follows the wiki.
 
-Later, **Update from the wiki** on that map places only what is new. Places already there
-move only if the DM drags them.
+Later, **Edit the land** opens the same editor, and **Add what is new** asks the AI only for
+places that are not there yet. It never moves what is on the map. A pin the DM moved by hand
+in the meantime wins over the old position.
 
-**What players see.** Their picture is drawn from a geography with no hidden places, no roads
-to them and no land shapes tied to a hidden page. `atlas.ts` makes that list, with the same
-check as the pins. A new picture leaves the map DM only, as today. When a place on the map
-becomes known or hidden, the Atlas tells the DM that the players' picture is out of date.
+**How it is drawn.** A function turns the geography and a seed into an SVG: rough outlines are
+rounded, then every line is bent by the same noise, so that coasts look natural and shapes
+that touch stay together. Symbols are scattered inside their outline, not too close to each
+other, away from roads, rivers and places. Each shape has its own random numbers, so changing
+one leaves the others alone. The browser turns the SVG into the pictures. Nothing leaves this
+computer but the AI request.
 
-**The copy of Azgaar.** A fixed version, built by us without its statistics and offline
-worker, published as a release file with its licence. The app downloads it the first time,
-checks its SHA-256 and serves it from this computer. So the names of the world stay here,
-the same seed keeps giving the same map, and the app's repository stays small.
+**What players see.** Their picture is drawn from a geography without hidden places, without
+roads, paths or rivers tied to a hidden page or leading to a hidden place, and without land
+tied to a hidden page. `atlas.ts` makes it, with the same check as the pins. Saving leaves
+the map DM only, as every new picture. When a place on the map becomes known or hidden, the
+Atlas tells the DM that the players' picture is out of date, and redraws it on request.
 
-**Files.** `output/maps/geography.json`, one entry per generated map. The AI may read that
-file, only to add places; it still never reads `atlas.json` or the pictures, and an ingest
+**Files.** `output/maps/<map id>.json`, one for each drawn map, deleted with it. The AI may
+read it, only in this editor; it still never reads `atlas.json` or the pictures, and an ingest
 reads none of them. `AGENTS.md` will say so.
 
-## First step of stage 2: does it look good?
-
-Before building the rest, a throwaway trial tunes Azgaar for a small region: gentle hills
-instead of snowy peaks, larger icons, woods, marshes, rivers where we want them, and one of
-its styles. The DM looks at two or three versions of the same region. If none is good enough
-we stop and choose again between B, C and D, with stage 1 already useful.
+**Symbols.** The hills, mountains and trees come from Azgaar's Fantasy Map Generator (MIT):
+its notice goes in `THIRD-PARTY.md`. Buildings, wreck and salt pans are ours.
 
 ## Errors
 
 - No API key, or the AI fails: stage 1 works by hand; stage 2 says what is missing.
 - The AI names a page that doesn't exist, or a place outside the map: dropped, and listed.
-- A place falls in the sea: moved to the nearest land on the sketch, and marked.
-- Azgaar's download or drawing fails: the geography is kept, and the DM can retry.
+- A place falls in the water: the editor marks it, and the DM decides.
+- The geography file can't be read: the map and its pins still work, only the editor says so.
 
 ## Testing
 
@@ -156,13 +164,12 @@ we stop and choose again between B, C and D, with stage 1 already useful.
 
 ## Left to the builder
 
-Component names, the exact shape format, how the sketch is drawn, and how Azgaar's page is
-driven, as long as it stays on this computer.
+Component names, the colours and sizes of symbols, and how the editor's handles look.
 
 ## To do later: our own generator
 
-Wanted by the DM for every environment: cities, villages, inns and houses, caves, dungeons,
-and in the end regions. Watabou picks districts and rooms at random; the wiki already knows
+Wanted by the DM for every environment: cities, villages, inns and houses, caves and
+dungeons. The regions of stage 2 are its first piece. Watabou picks districts and rooms at random; the wiki already knows
 them. Ours would put the square, the guild's palace and the inn of the wiki where they belong,
 with the campaign's names and the pins already there, all on this computer.
 
