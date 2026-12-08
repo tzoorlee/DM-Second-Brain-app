@@ -60,7 +60,9 @@ describe('What players see', () => {
     const page = (front: string, body: string) => `---\ntype: npc\n${front}\n---\n\n# X\n\n${body}\n`;
     const cases: Record<string, [string | null, string, string | undefined]> = {
       'npcs/met.md': [page('pg_known: false', 'a'), page('pg_known: true', 'a'), 'Players will now see this page'],
-      'npcs/out.md': [page('a: 1', `x${secret}`), page('a: 1', 'x\n\nA spy.\n\n## Secrets (DM only)\n\n- Old.'), 'Text left its Secrets'],
+      'npcs/out.md': [page('a: 1', `x${secret}`), page('a: 1', 'x\n\nA spy.\n\n## Secrets (DM only)\n\n- Old.'), 'A secret is now public'],
+      'npcs/told.md': [page('a: 1', 'x\n\n## Secrets (DM only)\n\n- He never looks into [[glass|mirrors]] and covered those of the tower.'), page('a: 1', 'x\n\nHe had covered all mirrors of the tower.'), 'A secret is now public'],
+      'npcs/reworded.md': [page('a: 1', 'Crane keeps the tower.\n\n## Secrets (DM only)\n\n- Crane of the tower knows about her debt and could use it.\n- (none for now)'), page('a: 1', 'Crane keeps the tower. He works the salt pans. (none for now)\n\n## Secrets (DM only)\n\n- Where Crane lives now is not settled.'), undefined],
       'npcs/dead.md': [page('status: alive', 'a'), page('status: dead', 'a'), 'Status: alive → dead'],
       'npcs/hidden.md': [page('pg_known: true', 'a'), page('pg_known: false', 'a'), 'Players will no longer see this page'],
       'npcs/routine.md': [page('status: alive', `a${secret}`), page('status: alive', `a b${secret}\n- More.`), undefined],

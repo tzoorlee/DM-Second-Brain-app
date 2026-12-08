@@ -8,9 +8,9 @@ import { briefText, buildBrief } from './brief';
 import { linkedPages, PLAN_TOOLS, runPlanTool } from './plan-tools';
 import { getEntity, searchEntities } from './search';
 import { readRecap, recapNumbers } from './session-plan';
-import { COHERENCE_SYSTEM, FRONTS_RULE, ITEM_BRIEFS, KEPT_RULE, PLAN_COHERENCE, STEP_BRIEFS, STUDIO_ROLE, TRUTHS_COHERENCE } from './studio-prompts';
+import { COHERENCE_SYSTEM, FRONTS_COHERENCE, FRONTS_RULE, ITEM_BRIEFS, KEPT_RULE, PLAN_COHERENCE, STEP_BRIEFS, STUDIO_ROLE, TRUTHS_COHERENCE } from './studio-prompts';
 import { beforeFrontsSaved } from './fronts';
-import { parseFronts } from './fronts-format';
+import { keepFrontMarks, parseFronts } from './fronts-format';
 import { inheritedContext } from './studio-inherited';
 import { Inconsistency, listSteps, loadStep, Proposal, saveStep, StepState } from './studio-state';
 import { campaignHasSessions, FRONTS_FILE, getStep, keepsMarks, readStepContent, stepNumber, STUDIO_STEPS, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent } from './studio-steps';
@@ -291,7 +291,7 @@ const withoutThinking = (messages: MessageParam[]): MessageParam[] =>
 // The state is saved only when the exchange completes, so a failure leaves the step as it was.
 export async function runChatTurn(n: number, message: string, model: StudioModel, emit: (e: StudioEvent) => void): Promise<StepState> {
   const state = loadStep(n);
-  const draft = state.draft ?? readStepContent(n);
+  const draft = asSaved(n, state.draft ?? readStepContent(n));
   const owned = ownedSections(n);
   const planning = getStep(n).kind === 'session';
   const tools = owned !== null && owned.length === 0 ? [] : planning ? [...STUDIO_TOOLS, ...PLAN_TOOLS] : STUDIO_TOOLS;
@@ -404,6 +404,10 @@ function toInconsistency(issue: IssueInput): Inconsistency {
   };
 }
 
+// Fronts get the ticks and stops made meanwhile in + Session, as they will be saved
+const asSaved = (n: number, draft: string) =>
+  getStep(n).kind === 'fronts' ? keepFrontMarks(draft, readStepContent(n), loadStep(n).draftBase) : draft;
+
 // Writes an approved draft. With a model, a coherence check runs first: errors are returned
 // and nothing is written until the DM resolves them or skips the check. Warnings alone
 // don't stop the save: they come back with it and stay open in the chat.
@@ -418,7 +422,7 @@ export async function approveStep(
   let warnings: Inconsistency[] = [];
   const checking = model !== null && !skipCheck && step.kind !== 'srd';
   if (checking) {
-    let prompt = `NEW DRAFT (${step.title})\n${draft}\n\nAPPROVED FILES AND ESTABLISHED WIKI\n${buildContext(n, draft, true)}`;
+    let prompt = `NEW DRAFT (${step.title})\n${asSaved(n, draft)}\n\nAPPROVED FILES AND ESTABLISHED WIKI\n${buildContext(n, draft, true)}`;
     let system = COHERENCE_SYSTEM;
     if (step.kind === 'session') {
       const linked = linkedPages(draft);
@@ -427,7 +431,7 @@ export async function approveStep(
       if (linked.cut) notice = { notice: 'The check read only part of the linked pages (up to 30, 4,000 characters each).' };
     }
     // The fronts themselves are left out of their own check, and the rule with them
-    if (step.kind === 'fronts') system += `\n\nThe draft holds the campaign's fronts. ${FRONTS_RULE}`;
+    if (step.kind === 'fronts') system += `\n\nThe draft holds the campaign's fronts. ${FRONTS_RULE} ${FRONTS_COHERENCE}`;
     if (step.id === 'truths') system += `\n\n${TRUTHS_COHERENCE}`;
     const issues = (await model.checkCoherence(system, prompt)).map(toInconsistency);
     if (issues.some(i => i.severity === 'error')) {

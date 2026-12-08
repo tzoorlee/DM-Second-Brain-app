@@ -6,7 +6,7 @@ import { acceptSuggestion, checkFronts, dismissSuggestion, frontsView, setFrontS
 import { approveStep, FrontMove, StudioModel } from '../src/app/utils/studio-ai';
 import { listItems } from '../src/app/utils/studio-items';
 import { FRONTS_RULE } from '../src/app/utils/studio-prompts';
-import { loadStep } from '../src/app/utils/studio-state';
+import { loadStep, saveStep } from '../src/app/utils/studio-state';
 import { isolateEnv, makeCampaign, makeTempDir } from './helpers';
 
 const MD = '# Fronts\n\n## Baron\n- **Goal**: harbour\n- [ ] Boats stop\n- [ ] Fishermen vanish\n\n## Guild\n- [ ] Ledger found\n\n## Cult\n- **Stopped**: session-12\n- [ ] Eclipse\n';
@@ -238,5 +238,20 @@ describe('fronts', () => {
     };
     await approveStep(11, MD, model, false);
     expect(systems[0]).toContain(FRONTS_RULE);
+  });
+
+  it('checks a draft with the fronts stopped meanwhile, so their old signs raise nothing', async () => {
+    // The draft started before the DM stopped the front in + Session
+    saveStep({ ...loadStep(11), draft: MD, draftBase: MD });
+    setFrontStopped('Baron', true);
+    let checked = '';
+    const { model } = fake(() => []);
+    model.checkCoherence = async (_system, prompt) => {
+      checked = prompt.split('APPROVED FILES')[0];
+      return [];
+    };
+    await approveStep(11, `${MD}\n## New\n- [ ] a\n`, model, false);
+    expect(checked).toContain('harbour\n- **Stopped**: session-13');
+    expect(fronts()).toContain('harbour\n- **Stopped**: session-13');
   });
 });

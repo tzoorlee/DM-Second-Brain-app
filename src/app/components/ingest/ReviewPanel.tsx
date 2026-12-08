@@ -168,7 +168,7 @@ export default function ReviewPanel({ view, busy, onChanged, onRequestChanges, o
             </form>
           )}
           {change.note && !asking && <p className="studio-step-usage">Asked: {change.note}</p>}
-          {/^Players will (now )?see|^Text left/.test(view.highlights[change.path] ?? '') && (
+          {/^Players will (now )?see|^A secret/.test(view.highlights[change.path] ?? '') && (
             <p className="ingest-public">{view.highlights[change.path]}: check that the text and fields above &quot;Secrets (DM only)&quot; hold only what their characters know.</p>
           )}
           {page ? <DiffView before={page.before} after={page.after} /> : <p className="studio-step-usage">Loading…</p>}

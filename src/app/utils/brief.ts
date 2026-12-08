@@ -125,7 +125,7 @@ export function briefText(brief: Brief): string {
     ['Open quests', brief.quests.map(q => `${page(q)} [${q.status}${q.lastSession ? `, last moved in session ${q.lastSession}` : ''}${q.stalled ? ', stalled' : ''}]`)],
     ['Secrets not fully revealed', brief.secrets.map(page)],
     ['Prepared but never played', brief.neverPlayed.map(page)],
-    ['Leftover clues from earlier plans (never revealed, so not true yet)', brief.leftovers.filter(c => !c.like).map(c => `- ${c.text} (session ${c.session})`)],
+    ['Leftover clues from earlier plans (never revealed, so not true yet), newest first', brief.leftovers.filter(c => !c.like).map(c => `- ${c.text}`)],
     ['Not in the wiki yet, so the wiki may be behind', brief.warnings.map(w => `- ${w.text}`)],
   ];
   return [

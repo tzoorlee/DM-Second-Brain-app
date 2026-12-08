@@ -7,6 +7,20 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.15.1] - 2026-12-08
+
+### Changed
+
+- The AI suggests an off-screen move for a front the characters left alone for a whole session, even if little time passed in the world.
+
+### Fixed
+
+- **Check first** no longer lists every page whose Secrets were reworded or shortened: only those where a secret is now told in the public text.
+- Stopping a front no longer leaves the Fronts step blocked by contradictions about its old signs, and an overtaken front is only a warning.
+- The AI no longer adds "To decide" lines to a front, which the app read as signs.
+- A leftover clue reused by the AI no longer gets "(session 3)" at its end, which made the app see it as a new clue.
+- In long ingests the agent reads a page again before rewriting it, instead of writing from memory.
+
 ## [0.15.0] - 2026-12-08
 
 ### Added
