@@ -1,7 +1,7 @@
 # Truths and fronts — design
 
 Date: 2026-12-08 · Target: app 0.13.0 · Template unchanged (vault format 1) ·
-Status: waiting for the DM's approval
+Status: approved by the DM on 2026-12-08
 
 ## Intent
 
