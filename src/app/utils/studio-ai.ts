@@ -8,14 +8,14 @@ import { briefText, buildBrief } from './brief';
 import { linkedPages, PLAN_TOOLS, runPlanTool } from './plan-tools';
 import { getEntity, searchEntities } from './search';
 import { readRecap, recapNumbers } from './session-plan';
-import { COHERENCE_SYSTEM, FRONTS_RULE, ITEM_BRIEFS, PLAN_COHERENCE, STEP_BRIEFS, STUDIO_ROLE, TRUTHS_COHERENCE } from './studio-prompts';
+import { COHERENCE_SYSTEM, FRONTS_RULE, ITEM_BRIEFS, KEPT_RULE, PLAN_COHERENCE, STEP_BRIEFS, STUDIO_ROLE, TRUTHS_COHERENCE } from './studio-prompts';
 import { beforeFrontsSaved } from './fronts';
 import { parseFronts } from './fronts-format';
 import { inheritedContext } from './studio-inherited';
-import { Inconsistency, loadStep, Proposal, saveStep, StepState } from './studio-state';
+import { Inconsistency, listSteps, loadStep, Proposal, saveStep, StepState } from './studio-state';
 import { campaignHasSessions, FRONTS_FILE, getStep, keepsMarks, readStepContent, stepNumber, STUDIO_STEPS, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent } from './studio-steps';
 import { getCampaignRoot } from './vault';
-import { getField, replaceSections } from './worldbible';
+import { getField, getSections, replaceSections } from './worldbible';
 
 type BetaMessage = Anthropic.Beta.Messages.BetaMessage;
 type MessageParam = Anthropic.Beta.Messages.BetaMessageParam;
@@ -97,7 +97,7 @@ export const STUDIO_TOOLS: Tool[] = [
         quote: { type: 'string', description: 'A short exact quote of the conflicting text.' },
         problem: { type: 'string', description: 'The contradiction in one sentence.' },
         proposed_fix: { type: 'string', description: 'A fix the DM could accept.' },
-        severity: { type: 'string', enum: ['error', 'warning'], description: '"warning" for published lore, "error" otherwise.' },
+        severity: { type: 'string', enum: ['error', 'warning'], description: '"error" when both cannot be true, "warning" for published lore and minor tensions.' },
       },
       required: ['file', 'quote', 'problem', 'proposed_fix', 'severity'],
       additionalProperties: false,
@@ -124,8 +124,26 @@ const readIfExists = (rel: string) => {
   return fs.existsSync(abs) ? fs.readFileSync(abs, 'utf-8') : '';
 };
 
+// The world bible, with the basics as the DM has them now: the next steps follow them (the
+// language above all) even before step 1 is approved
+function worldBible(): string {
+  const bible = readIfExists(WORLD_BIBLE);
+  const { draft } = loadStep(1);
+  if (draft === null) return bible;
+  const present = getStep(1).headings!.filter(h => getSections(draft, [h])[h].trim());
+  return replaceSections(bible, getSections(draft, present));
+}
+
+const MAX_KEPT = 40;
+
+// What the DM saw and chose to keep, in any step, so it is not reported again
+function keptIssues(): string {
+  const kept = listSteps().flatMap(s => s.inconsistencies.filter(i => i.status === 'kept')).slice(-MAX_KEPT);
+  return kept.length ? `### ${KEPT_RULE}\n${kept.map(i => `- ${i.problem} (${i.file}: "${i.quote}")`).join('\n')}` : '';
+}
+
 function worldType(): 'homebrew' | 'published' {
-  const world = getField(readIfExists(WORLD_BIBLE), 'Setting', 'World') ?? '';
+  const world = getField(worldBible(), 'Setting', 'World') ?? '';
   return /^(Published|Mixed)/i.test(world) ? 'published' : 'homebrew';
 }
 
@@ -174,7 +192,7 @@ export function buildContext(n: number, message: string, replacing = false): str
   const add = (rel: string, text: string) => text.trim() && parts.push(`### ${rel}\n${text.trim()}`);
   const step = getStep(n);
   const own = ownedSections(n);
-  const bible = readIfExists(WORLD_BIBLE);
+  const bible = worldBible();
   add(
     WORLD_BIBLE,
     replacing && own?.length && step.kind === 'worldbible'
@@ -234,6 +252,8 @@ export function buildContext(n: number, message: string, replacing = false): str
       if (page) add(`wiki/${hit.relativePath}`, page.body.slice(0, MAX_PAGE_CHARS));
     }
   }
+  const kept = keptIssues();
+  if (kept) parts.push(kept);
   return parts.join('\n\n') || '(the campaign files are still empty)';
 }
 
@@ -366,17 +386,20 @@ function toInconsistency(issue: IssueInput): Inconsistency {
   };
 }
 
-// Writes an approved draft. With a model, a coherence check runs first; open issues
-// are returned and nothing is written until the DM resolves them or skips the check.
+// Writes an approved draft. With a model, a coherence check runs first: errors are returned
+// and nothing is written until the DM resolves them or skips the check. Warnings alone
+// don't stop the save: they come back with it and stay open in the chat.
 export async function approveStep(
   n: number,
   draft: string,
   model: StudioModel | null,
   skipCheck: boolean,
-): Promise<{ written: string[]; notice?: string } | { issues: Inconsistency[]; notice?: string }> {
+): Promise<{ written: string[]; issues?: Inconsistency[]; notice?: string } | { issues: Inconsistency[]; notice?: string }> {
   const step = getStep(n);
   let notice: { notice?: string } = {};
-  if (model && !skipCheck && step.kind !== 'srd') {
+  let warnings: Inconsistency[] = [];
+  const checking = model !== null && !skipCheck && step.kind !== 'srd';
+  if (checking) {
     let prompt = `NEW DRAFT (${step.title})\n${draft}\n\nAPPROVED FILES AND ESTABLISHED WIKI\n${buildContext(n, draft, true)}`;
     let system = COHERENCE_SYSTEM;
     if (step.kind === 'session') {
@@ -389,13 +412,14 @@ export async function approveStep(
     if (step.kind === 'fronts') system += `\n\nThe draft holds the campaign's fronts. ${FRONTS_RULE}`;
     if (step.id === 'truths') system += `\n\n${TRUTHS_COHERENCE}`;
     const issues = (await model.checkCoherence(system, prompt)).map(toInconsistency);
-    if (issues.length) {
+    if (issues.some(i => i.severity === 'error')) {
       // Read after the check: the conversation may have moved on meanwhile
       const current = loadStep(n);
       const draftBase = current.draft === null && keepsMarks(step.kind) ? draft : current.draftBase;
       saveStep({ ...current, draft, draftBase, inconsistencies: [...current.inconsistencies.filter(i => i.status !== 'open'), ...issues] });
       return { issues, ...notice };
     }
+    warnings = issues;
   }
   const state = loadStep(n);
   if (step.kind === 'fronts') beforeFrontsSaved();
@@ -406,9 +430,10 @@ export async function approveStep(
     draft: null,
     draftBase: undefined,
     proposals: state.proposals.map(p => (p.status === 'pending' ? { ...p, status: 'rejected' } : p)),
-    inconsistencies: state.inconsistencies.map(i => (i.status === 'open' ? { ...i, status: 'kept' } : i)),
+    // Open before a check that no longer finds them: fixed. Without a check, the DM keeps them.
+    inconsistencies: [...state.inconsistencies.map(i => (i.status === 'open' ? { ...i, status: checking ? ('fixed' as const) : ('kept' as const) } : i)), ...warnings],
   });
-  return { written, ...notice };
+  return { written, ...(warnings.length ? { issues: warnings } : {}), ...notice };
 }
 
 const IssueSchema = z.object({

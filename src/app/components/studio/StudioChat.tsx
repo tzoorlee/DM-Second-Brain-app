@@ -113,7 +113,7 @@ export default function StudioChat({ step, aiAvailable, published, onChanged, on
         {reads.length > 0 && <p className="studio-reads">Read: {reads.join(', ')}</p>}
         {open.map(issue => (
           <div key={issue.id} className={`studio-issue ${issue.severity}`} role="alert">
-            <strong>{issue.severity === 'warning' ? 'Published lore' : 'Inconsistency'}</strong> · <code>{issue.file}</code>
+            <strong>{issue.severity === 'warning' ? 'To check' : 'Inconsistency'}</strong> · <code>{issue.file}</code>
             <p>{issue.problem}</p>
             {issue.quote && <blockquote>{issue.quote}</blockquote>}
             <p className="studio-issue-fix">Proposed fix: {issue.proposedFix}</p>

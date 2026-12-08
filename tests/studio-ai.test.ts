@@ -170,6 +170,39 @@ describe('Studio AI', () => {
     expect(fs.readFileSync(path.join(root, 'raw', 'world-bible.md'), 'utf-8')).toContain('- Hard consonants.');
   });
 
+  it('a warning does not stop the save, and stays open for the DM', async () => {
+    const issue: IssueInput = { file: 'draft', quote: 'x', problem: 'p', proposed_fix: 'f', severity: 'warning' };
+    const draft = '## Naming Conventions\n- Hard consonants.\n';
+    const res = await approveStep(4, draft, new FakeModel([], [issue]), false);
+    expect(res).toMatchObject({ written: ['raw/world-bible.md'], issues: [{ problem: 'p' }] });
+    expect(loadStep(4)).toMatchObject({ status: 'approved', inconsistencies: [{ problem: 'p', status: 'open' }] });
+    // Together with an error it does stop
+    expect(await approveStep(4, draft, new FakeModel([], [issue, { ...issue, severity: 'error' }]), false)).not.toHaveProperty('written');
+  });
+
+  it('tells the AI what the DM decided to keep, in every step, but not what was fixed', async () => {
+    const issue: IssueInput = { file: 'draft', quote: 'x', problem: 'XKEPT', proposed_fix: 'f', severity: 'error' };
+    const draft = '## Naming Conventions\n- Hard consonants.\n';
+    await approveStep(4, draft, new FakeModel([], [issue]), false);
+    expect(buildContext(2, 'x')).not.toContain('XKEPT');
+    await approveStep(4, draft, null, true);
+    expect(buildContext(2, 'x')).toContain('XKEPT');
+    // Found, then gone at the next check: fixed
+    await approveStep(4, draft, new FakeModel([], [{ ...issue, problem: 'XFIXED' }]), false);
+    await approveStep(4, draft, new FakeModel([], []), false);
+    expect(loadStep(4).inconsistencies.map(i => i.status)).toEqual(['kept', 'fixed']);
+    expect(buildContext(2, 'x')).not.toContain('XFIXED');
+  });
+
+  it('sees the basics before they are approved', () => {
+    saveStep({ ...loadStep(1), draft: '## Campaign\n- **Name**: Test\n- **Output language**: Italiano\n\n## Setting\n- **World**: Published: Eberron\n' });
+    const context = buildContext(2, 'ciao');
+    expect(context).toContain('**Output language**: Italiano');
+    expect(context).toContain('- (tone)');
+    expect(buildSystem(2).map(b => b.text).join('\n')).toContain('Published setting:');
+    expect(fs.readFileSync(path.join(root, 'raw', 'world-bible.md'), 'utf-8')).toBe(BIBLE);
+  });
+
   it('the approval check does not compare a step with the old text of its own sections', async () => {
     const model = new FakeModel([], []);
     await approveStep(4, '## Naming Conventions\n- Hard consonants.\n', model, false);

@@ -145,12 +145,19 @@ function pageProblem(p: string, content: string): string | null {
   return null;
 }
 
-// New pages from design are prepared and first seen in design (template DESIGN INGEST)
+// What design plans for play: the players learn of it at the table
+const PLANNED_TYPES = ['event', 'adventure', 'quest'];
+
+// New pages from design are prepared and first seen in design (template DESIGN INGEST), and
+// say whether the PCs know them: without pg_known the app would show them to the players
 function designFieldsMissing(content: string): string | null {
   const data = matter(content, {}).data;
   const missing = [
     data.canon_status !== 'prepared' ? 'canon_status: prepared' : '',
     data.first_seen !== 'design' ? 'first_seen: design' : '',
+    PLANNED_TYPES.includes(String(data.type).toLowerCase())
+      ? data.pg_known !== false ? 'pg_known: false (the players learn of it in play)' : ''
+      : typeof data.pg_known !== 'boolean' ? 'pg_known: true or false, without quotes' : '',
   ].filter(Boolean);
   return missing.length ? missing.join(' and ') : null;
 }

@@ -33,7 +33,7 @@ describe('What players see', () => {
     expect(playerView('npcs/a.md', md('status: alive', '# Hilda\n\nA spy.'))).not.toBe(before);
   });
 
-  it('lists the pages of an interlude where it changes', () => {
+  it('lists the pages of an interlude or design ingest where it changes', () => {
     fs.mkdirSync(path.join(root, 'raw/interludes'), { recursive: true });
     fs.writeFileSync(path.join(root, 'raw/interludes/2026-01-01-fire.md'), '# Fire');
     const names = ['public', 'secretly', 'hidden', 'moving'];
@@ -51,6 +51,7 @@ describe('What players see', () => {
       return publicChanges(s).sort();
     };
     expect(stage('interlude-2026-01-01-fire')).toEqual(['npcs/hidden.md', 'npcs/new-public.md', 'npcs/public.md']);
+    expect(stage('design-initial')).toEqual(['npcs/hidden.md', 'npcs/new-public.md', 'npcs/public.md']);
     expect(stage('session-01')).toEqual([]);
   });
 });

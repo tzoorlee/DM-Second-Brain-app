@@ -136,17 +136,46 @@ export function addClue(markdown: string, text: string): string {
   return replaceSections(normalizeHeadings(markdown), { [CLUES]: `${body ? `${body}\n` : ''}${clueLine({ text, mark: 'open' })}\n\n` });
 }
 
+export interface LeftoverClue {
+  session: number;
+  text: string;
+  // A later clue that seems to say the same in other words; session null: in the draft
+  like?: { session: number | null; text: string; mark: ClueMark };
+}
+
+// The words that carry a clue's meaning: no accents, links, short words or endings
+const wordsOf = (text: string) =>
+  new Set(
+    (text.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
+      .filter(w => w.length > 3)
+      .map(w => w.slice(0, 5)),
+  );
+
+// Tuned on real plans: rewordings share over 90% of the shorter clue's words, different
+// clues about the same thing up to 67%
+function sameInOtherWords(a: string, b: string): boolean {
+  const [x, y] = [wordsOf(a), wordsOf(b)];
+  const shared = [...x].filter(w => y.has(w)).length;
+  return shared >= 4 && shared / Math.min(x.size, y.size) >= 0.8;
+}
+
 // Clues never revealed nor discarded. The latest plan with a given text decides for it,
 // and clues already in the draft being written are left out. Newest session first.
-export function leftoverClues(plans: { session: number; markdown: string }[], draft = ''): { session: number; text: string }[] {
-  const seen = new Set(cluesOf(draft).map(c => c.text));
-  const left: { session: number; text: string }[] = [];
+// A clue reworded later is only pointed out: the DM decides, so nothing open gets lost.
+export function leftoverClues(plans: { session: number; markdown: string }[], draft = ''): LeftoverClue[] {
+  const later: NonNullable<LeftoverClue['like']>[] = cluesOf(draft).map(c => ({ session: null, ...c }));
+  const seen = new Set(later.map(c => c.text));
+  const left: LeftoverClue[] = [];
   for (const { session, markdown } of [...plans].sort((a, b) => b.session - a.session)) {
-    for (const { text, mark } of cluesOf(markdown)) {
+    const clues = cluesOf(markdown);
+    for (const { text, mark } of clues) {
       if (seen.has(text)) continue;
       seen.add(text);
-      if (mark === 'open') left.push({ session, text });
+      if (mark !== 'open') continue;
+      const like = later.find(c => sameInOtherWords(c.text, text));
+      left.push({ session, text, ...(like ? { like } : {}) });
     }
+    later.push(...clues.map(c => ({ session, ...c })));
   }
   return left;
 }

@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { frontsView, FrontsView } from './fronts';
 import { listSources } from './ingest-sources';
-import { leftoverClues } from './plan-format';
+import { leftoverClues, type LeftoverClue } from './plan-format';
 import { earlierPlans, nextSessionNumber, readRecap, recapNumbers } from './session-plan';
 import { getCampaignRoot } from './vault';
 import { Entity, getAllEntities, splitDmSecrets } from './wiki';
@@ -29,7 +29,7 @@ export interface Brief {
   quests: (BriefPage & { status: string; lastSession: number | null; stalled: boolean })[];
   secrets: BriefPage[];
   neverPlayed: BriefPage[];
-  leftovers: { session: number; text: string }[];
+  leftovers: LeftoverClue[];
   warnings: { text: string; ingestId?: string }[];
 }
 
@@ -125,7 +125,7 @@ export function briefText(brief: Brief): string {
     ['Open quests', brief.quests.map(q => `${page(q)} [${q.status}${q.lastSession ? `, last moved in session ${q.lastSession}` : ''}${q.stalled ? ', stalled' : ''}]`)],
     ['Secrets not fully revealed', brief.secrets.map(page)],
     ['Prepared but never played', brief.neverPlayed.map(page)],
-    ['Leftover clues from earlier plans (never revealed, so not true yet)', brief.leftovers.map(c => `- ${c.text} (session ${c.session})`)],
+    ['Leftover clues from earlier plans (never revealed, so not true yet)', brief.leftovers.filter(c => !c.like).map(c => `- ${c.text} (session ${c.session})`)],
     ['Not in the wiki yet, so the wiki may be behind', brief.warnings.map(w => `- ${w.text}`)],
   ];
   return [

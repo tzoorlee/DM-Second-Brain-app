@@ -167,7 +167,7 @@ describe('Ingest tools', () => {
       expect(bad1).toMatchObject({ isError: true, content: expect.stringContaining('canon_status: prepared') });
       const bad2 = runTool(d, 'write_page', { path: 'npcs/old-varga.md', content: designPage('canon_status: prepared\n') });
       expect(bad2).toMatchObject({ isError: true, content: expect.stringContaining('first_seen: design') });
-      expect(runTool(d, 'write_page', { path: 'npcs/old-varga.md', content: designPage('canon_status: prepared\nfirst_seen: design\n') }).staged?.kind).toBe('new');
+      expect(runTool(d, 'write_page', { path: 'npcs/old-varga.md', content: designPage('canon_status: prepared\nfirst_seen: design\npg_known: false\n') }).staged?.kind).toBe('new');
       // rewriting the new page keeps the rule
       expect(runTool(d, 'write_page', { path: 'npcs/old-varga.md', content: designPage('canon_status: established\nfirst_seen: design\n') }).isError).toBe(true);
       // an existing established page can still be updated
@@ -179,6 +179,20 @@ describe('Ingest tools', () => {
       s.phase = 'working';
       expect(runTool(s, 'write_page', { path: 'npcs/old-varga.md', content: designPage('canon_status: established\n') }).isError).toBeFalsy();
     });
+  });
+
+  it('keeps what a design ingest plans away from the players', () => {
+    write('raw/worldbuilding/regions.md', '# Regions\n');
+    const d = newIngest('design-initial');
+    d.phase = 'working';
+    const put = (type: string, known: string) =>
+      runTool(d, 'write_page', { path: `x/${type}.md`, content: `---\ntype: ${type}\ncanon_status: prepared\nfirst_seen: design\n${known}\n---\n\n# X\n` });
+    for (const known of ['', 'pg_known: "false"']) expect(put('npc', known)).toMatchObject({ isError: true, content: expect.stringContaining('pg_known') });
+    for (const known of ['pg_known: true', 'pg_known: false']) expect(put('npc', known).isError).toBeFalsy();
+    for (const type of ['event', 'adventure', 'quest']) {
+      expect(put(type, 'pg_known: true')).toMatchObject({ isError: true, content: expect.stringContaining('pg_known: false') });
+      expect(put(type, 'pg_known: false').isError).toBeFalsy();
+    }
   });
 
   describe('in an interlude ingest', () => {

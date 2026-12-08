@@ -10,6 +10,7 @@ How the app differs from a terminal:
 - You change files only through the tools. Nothing you write reaches the wiki directly: every page is staged, and the DM reviews each change (as a diff) before the app applies it.
 - Paths are relative to wiki/ and use lowercase slugs, like characters/npcs/hilda.md. Read a page before rewriting it, and always write the whole page, frontmatter included.
 - DM-only text goes under exactly "## Secrets (DM only)", or the app can't hide it from players.
+- The text outside that section is read by the players. It holds only what the PCs know or could see, never plans, future scenes, what an NPC might do, style guidance, or notes to the DM (questions for the players, things to decide). When you rewrite a page that has such text outside the section, move it there.
 - Update index.md with write_page and add the log entry with append_log, as CLAUDE.md asks, in the format the first message gives. A session's entry always contains "| session-NN]" with its number; a design entry starts "## [design] design —"; an interlude entry has type "interlude" and names its file.
 
 The ingest has two phases:
@@ -51,7 +52,9 @@ export function startMessage(source: SourceInfo, plan?: string | null): string {
     const file = source.files[0];
     return `Ingest ${file}. Start with the discussion: who appeared, what changed, which threads moved.
 
-The log entry for this session must contain "| ${source.id}]", e.g. "## [<in-world date> | ${source.id}] ingest — <title>".${plan ? `\n\n${PLAN_REFERENCE}\n\n<session_plan>\n${plan}\n</session_plan>` : ''}`;
+The log entry for this session must contain "| ${source.id}]", e.g. "## [<in-world date> | ${source.id}] ingest — <title>".
+
+When the PCs met something whose page has pg_known: false, make the page public (secrets/ pages excepted), and first move to its "## Secrets (DM only)" everything they did not learn.${plan ? `\n\n${PLAN_REFERENCE}\n\n<session_plan>\n${plan}\n</session_plan>` : ''}`;
   }
   if (source.kind === 'interlude') return interludeMessage(source);
   const where = source.kind === 'design' ? source.files[0] : 'raw/worldbuilding/';
@@ -59,11 +62,13 @@ The log entry for this session must contain "| ${source.id}]", e.g. "## [<in-wor
 
 Rules for this design ingest:
 - Every page you create is born with canon_status: prepared and first_seen: design (the app refuses new pages without them).
+- Every new page says pg_known: true or false (the app refuses it otherwise). Use true only for the PCs and for what any ordinary person of the starting area knows, such as the campaign hook and truths in the world-bible; when in doubt, false. Events, adventures and quests are always false. A page becomes public when the PCs meet it in a session.
+- A page with pg_known: true never links to a hidden page outside its Secrets.
 - Do not date events as having happened: this is design, not history.
 - Do not write any part that contradicts an established page: list it in the discussion and again in the finish summary.
 - The log entry is exactly "## [design] design — <title> (${where})".
 
-In the discussion: the pages you will create or touch, the contradictions with established pages, then only real questions.`;
+In the discussion: the pages you will create or touch, which new ones the players will see, the contradictions with established pages, then only real questions.`;
 }
 export const PROCEED_MESSAGE = 'Proceed: make all the changes now, then call finish.';
 export const CONTINUE_MESSAGE = 'Continue where you left off.';
