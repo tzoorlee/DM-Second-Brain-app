@@ -1,7 +1,7 @@
 # Atlas: maps and pins — design
 
 Date: 2026-12-08 · Target: app 0.16.0 · Template unchanged (vault format 1) ·
-Status: waiting for the DM's approval
+Status: approved by the DM on 2026-12-08
 
 ## Intent
 
@@ -47,7 +47,7 @@ better. A map is the way into the wiki: click a place, read what matters, narrat
   place goes under the map.
 - The header has the way back, the list of maps, the DM view / Player Safe switch shared with
   the rest of the app and, in DM view, **+ Map** and **Edit**.
-- Zoom in, zoom out and fit; a zoomed map scrolls.
+- Zoom in, zoom out and fit, or pinch on the trackpad around the pointer; drag to move.
 - A pin whose place has a map of its own looks different, and the card has **Open its map**.
   **Up** goes back to a map that has a pin for this place.
 - **Party**: one flag per campaign, put on a map by the DM. Nothing else moves it.
@@ -85,6 +85,8 @@ card open that page in the same place, and the map stays.
 - A new map is **DM only**. **Show to players** is a choice for each map.
 - The app can't hide what is drawn in an image, and says so next to that choice. A second
   image **for players** can be added: Player Safe then uses only that one.
+- Replacing an image the players can see, or removing their version, makes the map DM only
+  again: a new picture is never shown by surprise.
 - In Player Safe a map appears only if it is shown and the page it belongs to is visible to
   players. Its pins appear only if their pages are. The Party flag appears on those maps only.
 - The server applies these rules: hidden maps, pins, names and images are never sent, and a
