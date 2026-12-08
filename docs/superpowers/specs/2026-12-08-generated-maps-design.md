@@ -1,7 +1,8 @@
 # Maps generated from the world — design
 
 Date: 2026-12-08 · Target: app 0.17.0 (places) and 0.18.0 (regions) · Template unchanged
-(vault format 1) · Status: waiting for the DM's approval
+(vault format 1) · Status: approved by the DM on
+2026-12-09
 
 ## Intent
 
@@ -31,6 +32,7 @@ the wiki: draw it from there, to get a sense of the places and tell them better.
 
 - Azgaar draws the regions, Watabou the single places.
 - Start from our own world, not from a random one.
+- A home-made generator for every environment stays on the to-do list (see the end).
 
 ## What the generators can do
 
@@ -88,8 +90,8 @@ Then export the picture there and drop it here.
   from the table above. Nothing is asked without the click. Without an API key the panel
   works by hand.
 - **Open in Watabou** opens a new tab. The link carries the place's name and the choices, and
-  nothing else from the wiki. The panel says so, and the name can be cleared: useful for a
-  secret place. Then the generator invents a title.
+  nothing else from the wiki. The panel says so, and the name can be cleared: for a page
+  the players don't know it starts empty. Then the generator invents a title.
 - The dropped picture becomes the place's map in the Atlas, DM only as always. A place that
   already has a map gets its picture replaced after a confirmation.
 - The choices and the seed are kept with the map in `atlas.json`, to open it again later.
@@ -156,3 +158,21 @@ we stop and choose again between B, C and D, with stage 1 already useful.
 
 Component names, the exact shape format, how the sketch is drawn, and how Azgaar's page is
 driven, as long as it stays on this computer.
+
+## To do later: our own generator
+
+Wanted by the DM for every environment: cities, villages, inns and houses, caves, dungeons,
+and in the end regions. Watabou picks districts and rooms at random; the wiki already knows
+them. Ours would put the square, the guild's palace and the inn of the wiki where they belong,
+with the campaign's names and the pins already there, all on this computer.
+
+One environment at a time, each with its own design, after the first two stages have been
+used at the table. Cities come first: they gain the most.
+
+Ideas worth knowing, from a reading of TownGeneratorOS (Watabou's city generator of 2019):
+divide instead of draw; districts as cells around points, dense in the middle; walls as the
+outline of the inner ones; gates where two districts meet; streets as the shortest way from
+gate to square along the borders; each kind of district rates the free cells and takes the
+best; blocks cut in two until they are houses; start again when the result is bad. **Its
+licence is GPL-3 and this app is MIT: write ours from the ideas, never copy or translate its
+code.**
