@@ -108,7 +108,8 @@ describe('Where we left off', () => {
     write('output/session-14-plan.md', addClue(emptyPlan(14), 'the seal was fake'));
     writePage(root, 'quests/active/old.md', { type: 'quest', status: 'active', last_updated: 'session-2' }, '# Find Ilda');
     const text = briefText(buildBrief());
-    expect(text).toContain('the seal was fake');
+    // Nothing after the clue: the AI would copy it into the plan
+    expect(text).toContain('- the seal was fake\n');
     expect(text).toMatch(/Find Ilda.*stalled/);
   });
 

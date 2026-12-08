@@ -1,6 +1,7 @@
 import matter from 'gray-matter';
 import { kindOf } from './ingest-sources';
 import { IngestState, readReal, readStaged } from './ingest-state';
+import { wordsOf } from './plan-format';
 import { isPlayerVisible, splitDmSecrets } from './wiki';
 
 // What players can read of a page, to tell the DM when an ingest changes it. Players get
@@ -48,11 +49,28 @@ export function publicChanges(s: IngestState): string[] {
     .map(c => c.path);
 }
 
-const secretLines = (content: string) =>
-  splitDmSecrets(matter(content, {}).content).dmBody.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+const parts = (content: string) => splitDmSecrets(matter(content, {}).content);
+
+// True when the public text now tells a line of the old Secrets, in the same words or in
+// others. The agent also rewords and drops secrets at every ingest: those don't count.
+// Tuned on a real session: told secrets share 33% of their words or more with the new
+// public text, the others up to 25%.
+function secretTold(before: string, after: string): boolean {
+  const [old, now] = [parts(before).publicBody, parts(after).publicBody];
+  const known = wordsOf(old);
+  const added = new Set([...wordsOf(now)].filter(w => !known.has(w)));
+  const lines = parts(before).dmBody.split('\n').map(l => l.replace(/^\s*[-*+]\s+/, '').trim());
+  // "(none for now)" is a placeholder
+  return lines.filter(l => l && !l.startsWith('#') && !/^\(.*\)$/.test(l)).some(line => {
+    if (now.includes(line) && !old.includes(line)) return true;
+    const words = [...wordsOf(line)];
+    const told = words.filter(w => added.has(w)).length;
+    return told >= 3 && told / words.length >= 0.3;
+  });
+}
 
 // In a session ingest most pages just record the recap. These are the ones to check:
-// pages that open or close to players, text that left their Secrets, a new status.
+// pages that open or close to players, secrets now told in public, a new status.
 function sessionHighlight(s: IngestState, path: string): string {
   const before = originalOf(s, path);
   const after = readStaged(s, path);
@@ -60,11 +78,10 @@ function sessionHighlight(s: IngestState, path: string): string {
   if (!isReadable(before.content) || !isReadable(after)) return '';
   const was = playerView(before.path, before.content) !== null;
   const is = playerView(path, after) !== null;
-  const kept = new Set(secretLines(after));
   const status = [before.content, after].map(c => String(matter(c, {}).data.status ?? '').trim());
   return [
     was === is ? '' : is ? 'Players will now see this page' : 'Players will no longer see this page',
-    was && is && secretLines(before.content).some(l => !kept.has(l)) ? 'Text left its Secrets' : '',
+    was && is && secretTold(before.content, after) ? 'A secret is now public' : '',
     status[0] && status[1] && status[0] !== status[1] ? `Status: ${status[0]} → ${status[1]}` : '',
   ].filter(Boolean).join(' · ');
 }

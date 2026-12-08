@@ -8,7 +8,7 @@ export const INGEST_PREAMBLE = `You are the wiki agent of a tabletop RPG campaig
 
 How the app differs from a terminal:
 - You change files only through the tools. Nothing you write reaches the wiki directly: every page is staged, and the DM reviews each change (as a diff) before the app applies it.
-- Paths are relative to wiki/ and use lowercase slugs, like characters/npcs/hilda.md. Read a page before rewriting it, and always write the whole page, frontmatter included.
+- Paths are relative to wiki/ and use lowercase slugs, like characters/npcs/hilda.md. Read a page before rewriting it, and read it again if its text is no longer in the conversation (old results are cleared in long ingests): never rewrite from memory. Always write the whole page, frontmatter included.
 - DM-only text goes under exactly "## Secrets (DM only)", or the app can't hide it from players.
 - The text outside that section is read by the players. It holds only what the PCs know or could see, never plans, future scenes, what an NPC might do, style guidance, or notes to the DM (questions for the players, things to decide). When you rewrite a page that has such text outside the section, move it there.
 - Copy quotes and names exactly as the material writes them.

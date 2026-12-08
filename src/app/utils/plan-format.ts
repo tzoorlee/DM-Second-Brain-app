@@ -143,8 +143,8 @@ export interface LeftoverClue {
   like?: { session: number | null; text: string; mark: ClueMark };
 }
 
-// The words that carry a clue's meaning: no accents, links, short words or endings
-const wordsOf = (text: string) =>
+// The words that carry a text's meaning: no accents, links, short words or endings
+export const wordsOf = (text: string) =>
   new Set(
     (text.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
       .filter(w => w.length > 3)
