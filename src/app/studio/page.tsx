@@ -107,6 +107,8 @@ export default function StudioPage() {
         title={item ? `${ITEM_TITLES[item.kind]}: ${item.title}` : current === 0 ? info.title : `${info.position}. ${info.title}`}
         fileLabel={fileLabel}
         readOnly={readOnly}
+        aiAvailable={overview.aiAvailable}
+        onOpenItem={select}
         ingestCommand={item && item.status !== 'draft' ? item.ingestCommand ?? undefined : undefined}
         plan={item?.kind === 'session' && item.status !== 'ingested' ? item.status : undefined}
         onChanged={() => refresh()}

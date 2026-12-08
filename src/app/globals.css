@@ -1795,3 +1795,65 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   font-size: 13px;
   color: var(--warning);
 }
+
+.brief ul.fronts {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.front.stopped,
+.front.complete {
+  color: var(--text-secondary);
+}
+
+.front-head,
+.front-actions,
+.front-suggestion form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.front-head button {
+  margin-left: auto;
+}
+
+.front button:not(.link-button) {
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+.front-sign {
+  display: flex;
+  gap: 8px;
+  padding: 3px 0;
+  cursor: pointer;
+}
+
+.front-sign input {
+  flex: none;
+  width: auto;
+  margin-top: 3px;
+}
+
+.front-suggestion {
+  margin-top: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--warning);
+  border-radius: 8px;
+  display: grid;
+  gap: 6px;
+}
+
+.front-note,
+.front-reminder {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.front-reminder {
+  color: var(--warning);
+}

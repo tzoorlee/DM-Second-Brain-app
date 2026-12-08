@@ -8,10 +8,14 @@ import EntitySheet from '../EntitySheet';
 import { useWiki } from '../useWiki';
 import WikiMarkdown from '../WikiMarkdown';
 import { studioApi } from './api';
+import FrontsGroup from './FrontsGroup';
 
 interface BriefPanelProps {
   draft: string;
+  aiAvailable: boolean;
   onReuse: (clue: string) => void;
+  onOpenItem: (n: number) => void;
+  onChanged: () => void;
 }
 
 function Group({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
@@ -25,7 +29,7 @@ function Group({ title, count, children }: { title: string; count?: number; chil
 }
 
 // "Where we left off", above the draft of the next session's plan
-export default function BriefPanel({ draft, onReuse }: BriefPanelProps) {
+export default function BriefPanel({ draft, aiAvailable, onReuse, onOpenItem, onChanged }: BriefPanelProps) {
   const [brief, setBrief] = useState<Brief | null>(null);
   const [error, setError] = useState('');
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -83,6 +87,7 @@ export default function BriefPanel({ draft, onReuse }: BriefPanelProps) {
           ))}
         </ul>
       )}
+      <FrontsGroup view={brief.fronts} aiAvailable={aiAvailable} onOpenItem={onOpenItem} onChanged={onChanged} />
       {brief.lastRecap && (
         <Group title={`Session ${brief.lastRecap.session}: ${brief.lastRecap.title}`}>{markdown(brief.lastRecap.text)}</Group>
       )}
