@@ -4,7 +4,6 @@ import { frontsView, FrontsView } from './fronts';
 import { listSources } from './ingest-sources';
 import { leftoverClues } from './plan-format';
 import { earlierPlans, nextSessionNumber, readRecap, recapNumbers } from './session-plan';
-import { isIngested } from './studio-steps';
 import { getCampaignRoot } from './vault';
 import { Entity, getAllEntities, splitDmSecrets } from './wiki';
 import { getSections } from './worldbible';
@@ -31,7 +30,7 @@ export interface Brief {
   secrets: BriefPage[];
   neverPlayed: BriefPage[];
   leftovers: { session: number; text: string }[];
-  warnings: { text: string; ingestId?: string; command?: string }[];
+  warnings: { text: string; ingestId?: string }[];
 }
 
 const STALLED_AFTER = 3;
@@ -96,24 +95,9 @@ function lastRecap(): Brief['lastRecap'] {
 }
 
 function warnings(): Brief['warnings'] {
-  const root = getCampaignRoot();
-  const sources = listSources()
+  return listSources()
     .filter(s => s.status !== 'ingested')
-    .map(s =>
-      s.status === 'invalid-name'
-        ? { text: `${s.files[0]} can't be ingested: rename it YYYY-MM-DD-<slug>.md.` }
-        : { text: `${s.title} is not in the wiki yet.`, ingestId: s.id },
-    );
-  const dir = path.join(root, 'raw', 'interludes');
-  const interludes = (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [])
-    .filter(f => f.endsWith('.md') && f !== 'README.md')
-    .map(f => `raw/interludes/${f}`)
-    .filter(file => !isIngested(file))
-    .map(file => ({
-      text: `${file} is not in the wiki yet.`,
-      command: `cd '${root.replace(/'/g, `'\\''`)}' && claude "interlude ingest of ${file}"`,
-    }));
-  return [...sources, ...interludes];
+    .map(s => (s.status === 'invalid-name' ? { text: s.note! } : { text: `${s.title} is not in the wiki yet.`, ingestId: s.id }));
 }
 
 export function buildBrief(draft = ''): Brief {

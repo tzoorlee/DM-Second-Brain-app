@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { canStart, fallbackLogLine, isSourceId, isSourceIngested, listSources, openIngest, terminalCommand } from '../src/app/utils/ingest-sources';
+import { canStart, fallbackLogLine, interludeInfo, isSourceId, isSourceIngested, latestIngestedSession, listSources, openIngest, terminalCommand } from '../src/app/utils/ingest-sources';
 import { isolateEnv, makeCampaign, makeTempDir } from './helpers';
 
 let root: string;
@@ -139,6 +139,117 @@ describe('Ingest sources', () => {
       expect(terminalCommand('design-initial')).toBe('claude "design ingest of raw/worldbuilding"');
       expect(terminalCommand('design-2026-10-05-the-old-mill')).toBe('claude "design ingest of raw/worldbuilding/2026-10-05-the-old-mill.md"');
       expect(terminalCommand('session-04')).toBe('claude "ingest raw/sessions/session-04.md"');
+    });
+  });
+
+  describe('interludes', () => {
+    const interlude = (name: string, after: string, date = '"1492-06-03"') =>
+      write(`raw/interludes/${name}.md`, `---\ndate_in_world: ${date}\nafter_session: ${after}\n---\n\n# The ${name.slice(11)}\n`);
+    const log = (...lines: string[]) => write('wiki/log.md', `# Log\n\n${lines.join('\n')}\n`);
+    const session = (n: string) => `## [x | session-${n}] ingest — s`;
+    const interludes = () => listSources().filter(s => s.kind === 'interlude');
+    beforeEach(() => setPhase('session-03', 'discarded'));
+
+    it("an interlude's log line does not make its session ingested", () => {
+      interlude('2026-01-01-fire', 'session-03');
+      log('## [1492 | session-03] interlude — Fire (raw/interludes/2026-01-01-fire.md)');
+      expect(isSourceIngested('session-03')).toBe(false);
+      expect(isSourceIngested('interlude-2026-01-01-fire')).toBe(true);
+      log('## [1492 | session-03] Interlude at the inn');
+      expect(isSourceIngested('session-03')).toBe(true);
+    });
+
+    it('lists them between sessions and design, by session then date', () => {
+      write('raw/interludes/README.md', 'readme');
+      write('raw/worldbuilding/regions.md', '# r');
+      interlude('2026-01-03-fire', 'session-02');
+      interlude('2026-01-05-fog-10', 'session-03');
+      interlude('2026-01-05-fog-2', 'session-03');
+      interlude('2026-01-01-late', 'session-04');
+      expect(listSources().slice(5).map(s => s.id)).toEqual([
+        'interlude-2026-01-03-fire', 'interlude-2026-01-05-fog-2', 'interlude-2026-01-05-fog-10', 'interlude-2026-01-01-late', 'design-initial',
+      ]);
+      expect(interludes()[0]).toEqual({
+        id: 'interlude-2026-01-03-fire', kind: 'interlude', title: 'The fire (after session 2)', files: ['raw/interludes/2026-01-03-fire.md'], status: 'not-ingested',
+      });
+      expect(isSourceId('interlude-2026-01-03-fire')).toBe(true);
+      for (const id of ['interlude-invalid-0', 'interlude-../x', 'interlude-fire']) expect(isSourceId(id)).toBe(false);
+    });
+
+    it('reads frontmatter written by hand', () => {
+      for (const after of ['14', 'session-14', 'session-014']) {
+        interlude('2026-01-01-a', after, '1492-06-03');
+        expect(interludeInfo('interlude-2026-01-01-a')).toEqual({ date: '1492-06-03', after: 14 });
+      }
+    });
+
+    it('says what to fix, and blocks nothing else', () => {
+      log(...['01', '02', '03', '04', '10'].map(session));
+      write('raw/interludes/Bad Name.md', '# x');
+      write('raw/interludes/2026-01-01-nodate.md', '---\nafter_session: session-01\n---\n');
+      interlude('2026-01-01-zero', 'session-0');
+      interlude('2026-01-01-typo', 'the last one');
+      write('raw/interludes/2026-01-01-yaml.md', '---\na: [\n---\n');
+      interlude('2026-01-02-good', 'session-03');
+      const notes = () => Object.fromEntries(interludes().filter(s => s.status === 'invalid-name').map(s => [s.files[0].slice(15), s.note]));
+      expect(notes()).toEqual({
+        'Bad Name.md': expect.stringContaining('rename it YYYY-MM-DD-<slug>.md'),
+        '2026-01-01-nodate.md': expect.stringContaining('add date_in_world'),
+        '2026-01-01-zero.md': expect.stringContaining('add after_session: session-NN'),
+        '2026-01-01-typo.md': expect.stringContaining('add after_session: session-NN'),
+        '2026-01-01-yaml.md': expect.stringContaining('frontmatter'),
+      });
+      expect(notes()).toEqual(notes());
+      expect(canStart('interlude-2026-01-01-nodate')).toMatchObject({ ok: false, reason: expect.stringContaining('date_in_world') });
+      expect(canStart('interlude-2026-01-02-good')).toEqual({ ok: true });
+    });
+
+    it('never asks to fix a file already ingested, and keeps an open ingest reachable', () => {
+      write('raw/interludes/Old Fire.md', '# x');
+      write('raw/interludes/2026-01-01-old.md', '# x');
+      write('raw/interludes/2026-01-02-open.md', '# x');
+      log('## [x] interlude (raw/interludes/Old Fire.md)', '## [x] interlude (raw/interludes/2026-01-01-old.md)');
+      setPhase('interlude-2026-01-02-open', 'review');
+      expect(interludes().map(s => [s.id, s.status])).toEqual([
+        ['interlude-2026-01-01-old', 'ingested'], ['interlude-2026-01-02-open', 'in-progress'],
+      ]);
+    });
+
+    it('waits for the sessions before it and for earlier interludes', () => {
+      interlude('2026-01-02-b', 'session-04');
+      log(session('01'), session('02'), session('03'));
+      expect(canStart('interlude-2026-01-02-b')).toEqual({ ok: false, reason: 'ingest session-04 first' });
+      log(session('01'), session('02'), session('03'), session('04'));
+      expect(canStart('interlude-2026-01-02-b')).toEqual({ ok: true });
+      expect(latestIngestedSession()).toBe(4);
+      interlude('2026-01-09-a', 'session-02');
+      expect(canStart('interlude-2026-01-02-b')).toEqual({ ok: false, reason: 'ingest interlude-2026-01-09-a first' });
+      expect(canStart('interlude-2026-01-09-a')).toEqual({ ok: true });
+    });
+
+    it('waits for a recap not saved yet', () => {
+      log(...['01', '02', '03', '04', '10'].map(session));
+      interlude('2026-01-02-b', 'session-11');
+      expect(canStart('interlude-2026-01-02-b')).toEqual({ ok: false, reason: 'save the recap of session 11 first' });
+    });
+
+    it('never blocks a session, only notes it', () => {
+      log(session('01'), session('02'));
+      interlude('2026-01-02-b', 'session-03');
+      const note = (id: string) => listSources().find(s => s.id === id)!.note;
+      expect(note('session-03')).toBeUndefined();
+      expect(note('session-04')).toContain('The b (after session 3)');
+      log(session('01'), session('02'), session('03'));
+      expect(canStart('session-04')).toEqual({ ok: true });
+    });
+
+    it('names its fallback log line and terminal command', () => {
+      interlude('2026-01-02-b', 'session-14', '1492-06-03');
+      const id = 'interlude-2026-01-02-b';
+      expect(fallbackLogLine(id)).toBe('## [1492-06-03 | session-14] interlude — applied from the app (raw/interludes/2026-01-02-b.md)');
+      expect(terminalCommand(id)).toBe('claude "interlude ingest of raw/interludes/2026-01-02-b.md"');
+      write('raw/interludes/2026-01-02-b.md', '# x');
+      expect(fallbackLogLine(id)).toContain('## [unknown date | unknown session] interlude —');
     });
   });
 });
