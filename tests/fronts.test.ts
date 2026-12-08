@@ -5,6 +5,7 @@ import { briefText, buildBrief } from '../src/app/utils/brief';
 import { acceptSuggestion, checkFronts, dismissSuggestion, frontsView, setFrontStopped, setSign } from '../src/app/utils/fronts';
 import { approveStep, FrontMove, StudioModel } from '../src/app/utils/studio-ai';
 import { listItems } from '../src/app/utils/studio-items';
+import { FRONTS_RULE } from '../src/app/utils/studio-prompts';
 import { loadStep } from '../src/app/utils/studio-state';
 import { isolateEnv, makeCampaign, makeTempDir } from './helpers';
 
@@ -197,5 +198,45 @@ describe('fronts', () => {
     expect(status(() => dismissSuggestion('x'))).toBe(404);
     setFrontStopped('Baron', true);
     expect(frontsView().fronts[0]).toMatchObject({ state: 'stopped', stoppedSession: 13 });
+  });
+
+  it('does not compare new fronts with sessions played while none was active', async () => {
+    await approveStep(11, MD.replace(/\[ \]/g, '[x]'), null, true);
+    write('output/fronts.md', MD.replace(/\[ \]/g, '[x]'));
+    recap(14);
+    await approveStep(11, '# Fronts\n\n## New arc\n- [ ] a\n', null, true);
+    expect(frontsView().due).toBe(false);
+    recap(15);
+    expect(frontsView().due).toBe(true);
+  });
+
+  it('the same when the step was first approved empty, or the file is edited by hand', async () => {
+    write('output/fronts.md', '# Fronts\n');
+    recap(14);
+    await approveStep(11, MD, null, true);
+    expect(frontsView().due).toBe(false);
+    setFrontStopped('Baron', true);
+    setFrontStopped('Guild', true);
+    recap(15);
+    expect(frontsView().due).toBe(false);
+    setFrontStopped('Baron', false);
+    expect(frontsView().due).toBe(false);
+  });
+
+  it('keeps a due check due when the fronts are edited', async () => {
+    recap(14);
+    await approveStep(11, MD.replace('harbour', 'sea'), null, true);
+    expect(frontsView().due).toBe(true);
+  });
+
+  it('tells the check of the fronts step that signs are plans', async () => {
+    const systems: string[] = [];
+    const { model } = fake(() => []);
+    model.checkCoherence = async s => {
+      systems.push(s);
+      return [];
+    };
+    await approveStep(11, MD, model, false);
+    expect(systems[0]).toContain(FRONTS_RULE);
   });
 });

@@ -21,13 +21,14 @@ export interface Front {
 export const EMPTY_FRONTS = '# Fronts\n\n';
 
 // "- **Goal**: text", or "- **Goal:** text"
-const LABEL = /^\s*[-*+]\s+\*\*([^*]+?):?\*\*:?\s*(.*?)\s*$/;
+const LABEL = /^\s*[-*+]\s+\*\*([^*]+?)(?::\*\*|\*\*\s*:)\s*(.*?)\s*$/;
 const SIGN = /^(\s*)(?:[-*+]|\d+[.)])\s+(?:\[([ xX])\]\s+)?(\S.*?)\s*$/;
 const NOT_TEXT = /^\s*(#|<!--|-{3,}\s*$|\*{3,}\s*$|[-*+]\s*$|[-*+]\s+\[[ xX]?\]\s*$)/;
 const SESSION = /\s*\(session-(\d+)\)$/;
 
 // A sign with the lines it takes (from, up to but not including to)
 interface PlacedSign extends Sign {
+  indent: string;
   from: number;
   to: number;
 }
@@ -74,12 +75,13 @@ function place(lines: string[]): PlacedFront[] {
     }
     const m = SIGN.exec(line);
     if (m) {
-      // A nested list under a sign is the DM's notes
-      if (m[1].length >= 2 && front.signs.length) {
+      // A list nested under a sign is the DM's notes
+      const last = front.signs.at(-1);
+      if (last && m[1].length >= last.indent.length + 2) {
         item = null;
         return;
       }
-      const sign: PlacedSign = { ...toSign(m[3], m[2]?.toLowerCase() === 'x'), from: i, to: i + 1 };
+      const sign: PlacedSign = { ...toSign(m[3], m[2]?.toLowerCase() === 'x'), indent: m[1], from: i, to: i + 1 };
       front.signs.push(sign);
       item = { raw: m[3], sign };
     } else if (item) {
@@ -109,7 +111,7 @@ function editLines(markdown: string, edit: (lines: string[]) => void): string {
   return lines.join(markdown.includes('\r\n') ? '\r\n' : '\n');
 }
 
-const replaceSign = (lines: string[], at: PlacedSign, sign: Sign) => lines.splice(at.from, at.to - at.from, signLine(sign));
+const replaceSign = (lines: string[], at: PlacedSign, sign: Sign) => lines.splice(at.from, at.to - at.from, at.indent + signLine(sign));
 
 function replaceStopped(lines: string[], front: PlacedFront, line: string | null) {
   if (front.stoppedAt !== null) lines.splice(front.stoppedAt, 1, ...(line === null ? [] : [line]));
@@ -140,28 +142,53 @@ export function setStopped(markdown: string, front: string, stopped: boolean, se
   return found ? next : null;
 }
 
+// Takes marks and Stopped lines from another version of the file, for the fronts and
+// signs with the same text. `takeSign` and `takeStopped` say when the other one wins.
+function takeMarks(
+  markdown: string,
+  from: string,
+  takeSign: (sign: Sign, other: Sign, front: string) => boolean,
+  takeStopped: (front: Front, other: Front) => boolean,
+): string {
+  const fromLines = from.split(/\r?\n/);
+  const others = place(fromLines);
+  return editLines(markdown, lines => {
+    // From the last line up, so earlier positions stay valid
+    for (const front of place(lines).reverse()) {
+      const other = others.find(f => f.name === front.name);
+      if (!other) continue;
+      for (const sign of [...front.signs].reverse()) {
+        const mark = other.signs.find(s => s.text === sign.text);
+        if (mark && !sameMark(mark, sign) && takeSign(sign, mark, front.name)) replaceSign(lines, sign, mark);
+      }
+      // Found again: a sign written on two lines may have become one
+      if (other.stopped !== front.stopped && takeStopped(front, other)) {
+        replaceStopped(lines, place(lines).find(f => f.at === front.at)!, other.stopped ? fromLines[other.stoppedAt!] : null);
+      }
+    }
+  });
+}
+
+const sameMark = (a: Sign, b: Sign) => a.done === b.done && a.session === b.session;
+
 // Signs ticked and fronts stopped in + Session stay so when an older draft is saved over
 // the file. What the DM changed in the draft itself, compared with the text it started
 // from (`base`), wins over the file.
 export function keepFrontMarks(draft: string, onDisk: string, base = ''): string {
-  const diskLines = onDisk.split(/\r?\n/);
-  const disk = place(diskLines);
   const start = parseFronts(base);
-  return editLines(draft, lines => {
-    // From the last line up, so earlier positions stay valid
-    for (const front of place(lines).reverse()) {
-      const saved = disk.find(f => f.name === front.name);
-      if (!saved) continue;
-      const before = start.find(f => f.name === front.name);
-      for (const sign of [...front.signs].reverse()) {
-        const mark = saved.signs.find(s => s.text === sign.text);
-        const old = before?.signs.find(s => s.text === sign.text);
-        if (!mark || (old && old.done !== sign.done)) continue;
-        if (mark.done !== sign.done || mark.session !== sign.session) replaceSign(lines, sign, mark);
-      }
-      const changed = before && before.stopped !== front.stopped;
-      // Found again: a sign written on two lines may have become one
-      if (!changed && saved.stopped !== front.stopped) replaceStopped(lines, place(lines).find(f => f.at === front.at)!, saved.stopped ? diskLines[saved.stoppedAt!] : null);
-    }
-  });
+  const before = (name: string) => start.find(f => f.name === name);
+  return takeMarks(
+    draft,
+    onDisk,
+    (sign, _mark, front) => {
+      const old = before(front)?.signs.find(s => s.text === sign.text);
+      return !old || sameMark(old, sign);
+    },
+    front => (before(front.name)?.stopped ?? front.stopped) === front.stopped,
+  );
 }
+
+// An accepted AI proposal may add marks, never remove one: it may be older than the
+// latest ticks, or have left them out
+export const carryFrontMarks = (next: string, before: string): string =>
+  takeMarks(next, before, (_sign, mark) => mark.done, (_front, other) => other.stopped);

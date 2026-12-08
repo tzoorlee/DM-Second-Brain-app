@@ -74,4 +74,19 @@ describe('fronts file', () => {
     const draft = setStopped(markSign(MD, BARON, 'Fishing boats stop going out', false, 0)!, 'The Guild', false, 0)!;
     expect(keepFrontMarks(draft, MD, MD)).toBe(draft);
   });
+
+  it('reads an indented list of signs, and keeps its indent', () => {
+    const md = '## A\n- **Signs**:\n  - [ ] one\n  - [ ] two\n    - a note\n  - [ ] three\n';
+    expect(parseFronts(md)[0].signs.map(s => s.text)).toEqual(['one', 'two', 'three']);
+    expect(markSign(md, 'A', 'one', true, 3)).toBe(md.replace('- [ ] one', '- [x] one (session-03)'));
+  });
+
+  it('reads a sign that starts in bold', () => {
+    expect(parseFronts('## A\n- **Boats** stop going out\n')[0].signs).toMatchObject([{ text: '**Boats** stop going out' }]);
+  });
+
+  it('keeps a session number the DM corrected', () => {
+    const draft = MD.replace('(session-13)', '(session-12)');
+    expect(keepFrontMarks(draft, MD, MD)).toBe(draft);
+  });
 });

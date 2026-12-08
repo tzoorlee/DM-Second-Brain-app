@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { carryFrontMarks } from '../../../../utils/fronts-format';
 import { applyProposal } from '../../../../utils/studio-ai';
 import { loadStep, saveStep, StepState } from '../../../../utils/studio-state';
 import { normalizeHeadings } from '../../../../utils/plan-format';
@@ -48,7 +49,10 @@ export async function PUT(request: Request, { params }: Context) {
       const proposal = state.proposals.find(p => p.id === body.proposalId);
       if (!proposal || !['accepted', 'rejected'].includes(body.proposalStatus as string)) throw new BadRequest('Unknown proposal or status.');
       proposal.status = body.proposalStatus as 'accepted' | 'rejected';
-      if (proposal.status === 'accepted') state.draft = applyProposal(state.draft, proposal.section, proposal.newText);
+      if (proposal.status === 'accepted') {
+        const next = applyProposal(state.draft, proposal.section, proposal.newText);
+        state.draft = kind === 'fronts' ? carryFrontMarks(next, state.draft) : next;
+      }
     }
     if (typeof body.inconsistencyId === 'string') {
       const issue = state.inconsistencies.find(i => i.id === body.inconsistencyId);

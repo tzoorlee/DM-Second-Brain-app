@@ -9,7 +9,7 @@ import { linkedPages, PLAN_TOOLS, runPlanTool } from './plan-tools';
 import { getEntity, searchEntities } from './search';
 import { readRecap, recapNumbers } from './session-plan';
 import { COHERENCE_SYSTEM, FRONTS_RULE, ITEM_BRIEFS, PLAN_COHERENCE, STEP_BRIEFS, STUDIO_ROLE, TRUTHS_COHERENCE } from './studio-prompts';
-import { startFronts } from './fronts';
+import { beforeFrontsSaved } from './fronts';
 import { parseFronts } from './fronts-format';
 import { inheritedContext } from './studio-inherited';
 import { Inconsistency, loadStep, Proposal, saveStep, StepState } from './studio-state';
@@ -385,6 +385,8 @@ export async function approveStep(
       system += `\n\n${PLAN_COHERENCE}`;
       if (linked.cut) notice = { notice: 'The check read only part of the linked pages (up to 30, 4,000 characters each).' };
     }
+    // The fronts themselves are left out of their own check, and the rule with them
+    if (step.kind === 'fronts') system += `\n\nThe draft holds the campaign's fronts. ${FRONTS_RULE}`;
     if (step.id === 'truths') system += `\n\n${TRUTHS_COHERENCE}`;
     const issues = (await model.checkCoherence(system, prompt)).map(toInconsistency);
     if (issues.length) {
@@ -396,8 +398,8 @@ export async function approveStep(
     }
   }
   const state = loadStep(n);
+  if (step.kind === 'fronts') beforeFrontsSaved();
   const written = writeStepContent(n, draft, state.draftBase);
-  if (step.kind === 'fronts') startFronts();
   saveStep({
     ...state,
     status: 'approved',

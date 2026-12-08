@@ -76,6 +76,22 @@ export function startFronts(): FrontsState {
   return fresh;
 }
 
+const hasActive = (fronts: Front[]) => fronts.some(f => f.state === 'active');
+
+// Sessions played while no front was active have nothing to say about later ones
+function catchUp(): FrontsState {
+  const state = startFronts();
+  if (state.checked >= latest()) return state;
+  const next = { ...state, checked: latest() };
+  saveState(next);
+  return next;
+}
+
+// Before the Fronts step writes its file
+export function beforeFrontsSaved(): void {
+  if (!hasActive(parseFronts(readRel(FRONTS_FILE)))) catchUp();
+}
+
 const nextSign = (front: Front) => front.signs.find(s => !s.done)?.text ?? null;
 
 // Still about the fronts as they are now: the DM may have edited the file since
@@ -87,7 +103,7 @@ const stillValid = (s: Suggestion, fronts: Front[]) => {
 export function frontsView(): FrontsView {
   const fronts = parseFronts(readRel(FRONTS_FILE));
   if (!fronts.length) return { fronts, suggestions: [], reminders: [], due: false, skipped: 0 };
-  const state = startFronts();
+  const state = hasActive(fronts) ? startFronts() : catchUp();
   const items = listItems();
   return {
     fronts,
@@ -97,7 +113,7 @@ export function frontsView(): FrontsView {
       const sign = fronts.find(f => f.name === r.front)?.signs.find(s => s.text === r.sign);
       return item && itemStatus(item) === 'draft' && sign?.done;
     }),
-    due: fronts.some(f => f.state === 'active') && latest() > state.checked,
+    due: hasActive(fronts) && latest() > state.checked,
     skipped: state.skipped,
   };
 }

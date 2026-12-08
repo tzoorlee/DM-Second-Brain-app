@@ -258,4 +258,16 @@ describe('Studio API', () => {
     await approve(req({ skipCheck: true }), ctx(11));
     expect(fs.readFileSync(file, 'utf-8')).toBe('# Fronts\n\n## Baron\n- **Goal**: g\n- [x] a (session-01)\n- [ ] b\n');
   });
+
+  it('an accepted proposal never unticks a sign or resumes a front', async () => {
+    const text = '# Fronts\n\n## Baron\n- **Stopped**: session-02\n- [x] a (session-01)\n- [ ] b\n';
+    await putStep(put({ draft: text }), ctx(11));
+    await approve(req({ skipCheck: true }), ctx(11));
+    saveStep({ ...loadStep(11), proposals: [{ id: 'p', section: 'Baron', newText: '- **Goal**: g\n- [ ] a\n- [x] b\n- [ ] c', reason: '', status: 'pending' }] });
+    await putStep(put({ proposalId: 'p', proposalStatus: 'accepted' }), ctx(11));
+    await approve(req({ skipCheck: true }), ctx(11));
+    expect(fs.readFileSync(path.join(root, 'output', 'fronts.md'), 'utf-8').trim()).toBe(
+      '# Fronts\n\n## Baron\n- **Goal**: g\n- **Stopped**: session-02\n- [x] a (session-01)\n- [x] b\n- [ ] c',
+    );
+  });
 });
