@@ -15,7 +15,7 @@ straight into your campaign's `raw/sessions/`.
 
 ## Getting started
 
-You need Node.js 20 or newer and [pnpm](https://pnpm.io).
+You need Node.js 20.9 or newer (22.12 or newer to run the tests) and [pnpm](https://pnpm.io).
 
 ```bash
 git clone https://github.com/tzoorlee/DM-Second-Brain-app.git
@@ -28,6 +28,9 @@ pnpm dev
 
 Open [http://localhost:3000](http://localhost:3000). If the settings are missing or wrong,
 the app shows a setup screen that explains what to fix.
+
+If port 3000 is taken, run `pnpm dev -p 3100`. Keep to the same port: the browser stores
+unsaved session notes separately for each address.
 
 ### Campaigns folder
 
@@ -140,13 +143,13 @@ ingest. After the agent has ingested one, it is read-only: start a new one to ad
 
 **AI credentials**: set `ANTHROPIC_API_KEY` in `.env.local`, or run `ant auth login`. With a
 user-level key (`sk-ant-usr…`), also set `ANTHROPIC_WORKSPACE_ID` to the workspace to use. The
-nine steps use `claude-opus-5-5` (`STUDIO_MODEL`); Prepare and Interlude use the faster
-`claude-sonnet-5-5` (`STUDIO_PREP_MODEL`). Each message costs a few cents
+nine steps use `claude-opus-5-5` (`STUDIO_MODEL`); Session, Prepare and Interlude use the
+faster `claude-sonnet-5-5` (`STUDIO_PREP_MODEL`). Each message costs a few cents
 on your Anthropic account; the Studio shows the tokens each step used. Without credentials
 the Studio still works: you write the drafts by hand.
 
 **Privacy**: your campaign files and the conversation are sent to Anthropic to answer each
-message. Drafts and conversations are saved in the campaign's `.dm-second-brain/` folder;
+message. For a session plan that includes recaps and wiki pages, DM secrets too. Drafts and conversations are saved in the campaign's `.dm-second-brain/` folder;
 the agent ignores it.
 
 ## Ingest: sessions and design
@@ -209,14 +212,15 @@ to Anthropic. Without credentials the page shows the terminal command instead.
 - **Player Safe** mode for sharing your screen. It hides `secrets/` pages, entities with
   `pg_known: false`, and DM-only sections. Those are `## Secrets (DM only)`, or any
   level-2 heading that names the DM or GM, such as `## Segreti (solo DM)`. Each runs to
-  the end of its page. The server enforces the same rules, not only the screen. The mode lasts for the browser
-  tab, through reloads.
+  the end of its page. The server enforces the same rules, not only the screen.
+  The mode lasts for the browser tab, through reloads.
 - **Session note taker** with `[[` autocompletion at the cursor and a draft kept in the
   browser. Ctrl/Cmd+S saves the recap as the next `raw/sessions/session-NN.md`.
+- **Session plan** and **At the table**: see [below](#session-plan-and-the-table).
 - `_template-*.md` starters, `index.md` and `log.md` are not listed.
 
-> The app acts as **you, the DM**: it writes your session notes into `raw/sessions/`, and
-> wiki pages only when you apply an ingest you reviewed (see [Ingest](#ingest-sessions-and-design)).
+> The app acts as **you, the DM**: it writes your session notes and the Studio texts you
+> approve into `raw/`, session plans into `output/`, and wiki pages only when you apply an ingest you reviewed (see [Ingest](#ingest-sessions-and-design)).
 
 ## Session plan and the table
 

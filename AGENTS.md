@@ -17,3 +17,11 @@ The app opens a vault set by `VAULT_PATH`, or one picked in `CAMPAIGNS_DIR`. It 
 handles every change in the new format, above all how DM secrets are marked.
 `TEMPLATE_RELEASE`, next to it, is the template release new campaigns are made from:
 its vault format must be in that list, so raise them together.
+
+Session plans (`output/session-NN-plan.md`) are DM-only and not canon: `/api/plan` answers
+only with `mode=dm`, and unrevealed clues never reach the session ingest. Their English
+headings (`PLAN_HEADINGS` in `src/app/utils/plan-format.ts`) are a file format: renaming
+one breaks the plans already saved in campaigns.
+
+Before a pull request, run `pnpm test`, `pnpm lint` and `pnpm build`. The tests use a fake
+model, so try changes to the AI conversation with the real one, over more than one message.
