@@ -32,6 +32,7 @@ describe('createCampaign', () => {
     const index = fs.readFileSync(path.join(dir, 'la-valle', 'wiki', 'index.md'), 'utf-8');
     expect(index.startsWith('# La Valle — Index\n')).toBe(true);
     expect(index).toContain('body');
+    expect(fs.readFileSync(path.join(dir, 'la-valle', 'raw', 'world-bible.md'), 'utf-8')).toContain('- **Name**: La Valle\n');
     expect(fs.existsSync(path.join(dir, 'la-valle', 'README.md'))).toBe(false);
     expect(readActiveCampaignId()).toBe('la-valle');
     expect(leftovers(dir)).toEqual([]);

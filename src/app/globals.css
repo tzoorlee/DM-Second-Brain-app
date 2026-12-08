@@ -1018,6 +1018,34 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   font-size: 14px;
 }
 
+.studio-bubble.ai:has(.markdown) {
+  white-space: normal;
+}
+
+:is(.studio-bubble, .ingest-summary) .markdown {
+  font-size: inherit;
+}
+
+:is(.studio-bubble, .ingest-summary) .markdown :is(h1, h2, h3, h4, p, li) {
+  font-size: inherit;
+  margin-top: 0;
+  margin-bottom: 6px;
+}
+
+:is(.studio-bubble, .ingest-summary) .markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.studio-hint {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.studio-hint ul {
+  padding: 6px 0 0 18px;
+}
+
 .studio-bubble.dm {
   align-self: flex-end;
   background: rgba(147, 51, 234, 0.18);
@@ -1074,8 +1102,18 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   border-top: 1px solid var(--border-color);
 }
 
+/* The token count goes on its own line, under the message */
+.studio-send {
+  flex-wrap: wrap;
+}
+
+.studio-send > .studio-step-usage {
+  flex-basis: 100%;
+}
+
 .studio-send textarea {
   flex: 1;
+  min-width: 0;
   resize: none;
 }
 
@@ -1401,7 +1439,17 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   font-size: 13px;
   line-height: 1.5;
   color: var(--text-secondary);
-  white-space: pre-wrap;
+  flex-shrink: 0;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.ingest-changes summary,
+.front summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-secondary);
+  padding: 4px 0;
 }
 
 .ingest-changes h3 {
@@ -1803,6 +1851,7 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
 }
 
 .brief ul.fronts {
+  margin-top: 12px;
   list-style: none;
   padding: 0;
   display: grid;
@@ -1827,7 +1876,7 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   margin-left: auto;
 }
 
-.front button:not(.link-button) {
+:is(.front, .front-suggestion) button:not(.link-button) {
   padding: 2px 10px;
   font-size: 12px;
 }

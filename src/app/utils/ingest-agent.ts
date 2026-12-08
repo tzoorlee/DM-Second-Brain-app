@@ -8,7 +8,7 @@ import { Change, IngestPhase, IngestState, loadIngest, newIngest, resolveForInge
 import { runTool, toolsFor } from './ingest-tools';
 import { planForIngest } from './plan-format';
 import { readPlan } from './session-plan';
-import { StudioModel } from './studio-ai';
+import { spacedText, StudioModel } from './studio-ai';
 import { writeFileAtomic } from './studio-steps';
 import { getCampaignRoot, TEMPLATE_RELEASE, TEMPLATE_REPO } from './vault';
 
@@ -89,15 +89,15 @@ export const isRunning = (id: string) => running.has(id);
 // the history up to the last complete round; the failed reply is dropped.
 async function exchange(s: IngestState, model: StudioModel, emit: Emit): Promise<void> {
   const system = await ingestSystem();
+  const speech = spacedText(text => emit({ type: 'text', text }));
   try {
     for (let round = 0; ; round++) {
       if (round === MAX_ROUNDS) {
         emit({ type: 'error', message: `The agent used ${MAX_ROUNDS} rounds without finishing. Its work so far is kept: Continue to let it go on.` });
         return;
       }
-      const reply = await model.streamTurn({ system, messages: s.messages, tools: toolsFor(s.phase), contextEditing: true }, text =>
-        emit({ type: 'text', text }),
-      );
+      speech.nextRound();
+      const reply = await model.streamTurn({ system, messages: s.messages, tools: toolsFor(s.phase), contextEditing: true }, speech.onText);
       s.usage.input += reply.usage.input_tokens;
       s.usage.output += reply.usage.output_tokens;
       s.usage.cacheRead += reply.usage.cache_read_input_tokens ?? 0;

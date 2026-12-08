@@ -47,3 +47,30 @@ export function publicChanges(s: IngestState): string[] {
     })
     .map(c => c.path);
 }
+
+const secretLines = (content: string) =>
+  splitDmSecrets(matter(content, {}).content).dmBody.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+
+// In a session ingest most pages just record the recap. These are the ones to check:
+// pages that open or close to players, text that left their Secrets, a new status.
+function sessionHighlight(s: IngestState, path: string): string {
+  const before = originalOf(s, path);
+  const after = readStaged(s, path);
+  if (path === 'index.md' || path === 'log.md' || before.content === null || after === null) return '';
+  if (!isReadable(before.content) || !isReadable(after)) return '';
+  const was = playerView(before.path, before.content) !== null;
+  const is = playerView(path, after) !== null;
+  const kept = new Set(secretLines(after));
+  const status = [before.content, after].map(c => String(matter(c, {}).data.status ?? '').trim());
+  return [
+    was === is ? '' : is ? 'Players will now see this page' : 'Players will no longer see this page',
+    was && is && secretLines(before.content).some(l => !kept.has(l)) ? 'Text left its Secrets' : '',
+    status[0] && status[1] && status[0] !== status[1] ? `Status: ${status[0]} → ${status[1]}` : '',
+  ].filter(Boolean).join(' · ');
+}
+
+// The staged pages the DM should check first, with the reason
+export function highlights(s: IngestState): Record<string, string> {
+  if (kindOf(s.id) !== 'session') return Object.fromEntries(publicChanges(s).map(p => [p, 'Players will see this']));
+  return Object.fromEntries(s.changes.map(c => [c.path, sessionHighlight(s, c.path)]).filter(([, why]) => why));
+}

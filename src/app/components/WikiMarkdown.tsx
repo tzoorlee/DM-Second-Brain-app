@@ -22,7 +22,7 @@ interface WikiMarkdownProps extends LinkProps {
 type Block =
   | { kind: 'heading'; level: number; text: string }
   | { kind: 'paragraph'; text: string }
-  | { kind: 'list'; ordered: boolean; items: { text: string; nested: boolean }[] }
+  | { kind: 'list'; ordered: boolean; items: { text: string; nested: boolean; number?: number }[] }
   | { kind: 'quote'; text: string }
   | { kind: 'hr' };
 
@@ -48,7 +48,7 @@ function parseBlocks(markdown: string): Block[] {
 
     const heading = line.match(/^(#{1,6})\s+(.*)$/);
     const bullet = line.match(/^(\s*)[-*+]\s+(.*)$/);
-    const numbered = line.match(/^(\s*)\d+[.)]\s+(.*)$/);
+    const numbered = line.match(/^(\s*)(\d+)[.)]\s+(.*)$/);
 
     if (heading) {
       flush();
@@ -58,9 +58,9 @@ function parseBlocks(markdown: string): Block[] {
       blocks.push({ kind: 'hr' });
     } else if (bullet || numbered) {
       flush();
-      const [, indent, text] = (bullet ?? numbered)!;
       const ordered = !bullet;
-      const item = { text, nested: indent.length >= 2 };
+      const [indent, text] = bullet ? [bullet[1], bullet[2]] : [numbered![1], numbered![3]];
+      const item = { text, nested: indent.length >= 2, ...(ordered ? { number: Number(numbered![2]) } : {}) };
       if (last?.kind === 'list' && (last.ordered === ordered || item.nested)) last.items.push(item);
       else blocks.push({ kind: 'list', ordered, items: [item] });
     } else if (line.startsWith('>')) {
@@ -166,7 +166,12 @@ export default function WikiMarkdown({ body, title, dmMode, ...links }: WikiMark
             return (
               <ListTag key={idx}>
                 {block.items.map((item, itemIdx) => (
-                  <li key={itemIdx} style={item.nested ? { marginLeft: '18px' } : undefined}>
+                  // Numbers as written: bullets inside the list, or text between two parts of it, don't change them
+                  <li
+                    key={itemIdx}
+                    value={item.number}
+                    style={item.nested ? { marginLeft: '18px', listStyleType: item.number === undefined ? 'disc' : 'decimal' } : undefined}
+                  >
                     {renderInline(item.text, links, `${idx}-${itemIdx}-`)}
                   </li>
                 ))}

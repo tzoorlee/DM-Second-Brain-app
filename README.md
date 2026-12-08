@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.14.1-blue)
+![version](https://img.shields.io/badge/version-0.15.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -173,12 +173,14 @@ terminal with `claude "ingest raw/sessions/session-NN.md"`, following the campai
 `CLAUDE.md` and `TEMPLATES.md`, but nothing reaches the wiki until you approve it:
 
 1. **Discuss**: the agent reads the recap and the pages it touches, then lists the key
-   takeaways and asks about anything ambiguous. Answer in the chat; it writes nothing yet.
+   takeaways, any contradiction with the wiki and at most three questions. The rest it settles
+   cautiously, under "Unless you say otherwise". Answer by number; it writes nothing yet.
 2. **Proceed**: the agent makes every change (new and updated pages, moved quests, the
    index and the log). Each page appears as "✎ path" while it works; the changes are kept
    in `.dm-second-brain/ingest/session-NN/staged/`, not in the wiki.
-3. **Review**: the changes are grouped as new, changed, moved, and index & log, each with a
-   line diff against the wiki. Approve or reject each one, or **Ask for changes** with a
+3. **Review**: **Check first** lists the pages that open or close to players, lose text from
+   their Secrets or change status. The others are grouped as new, changed, moved, and index &
+   log. Each has a line diff against the wiki. Approve or reject each one, or **Ask for changes** with a
    note: the agent rewrites only those pages. The app warns when an approved page links to
    a new page you rejected.
 4. **Apply approved** writes the approved pages to `wiki/`. If you edited one of them by

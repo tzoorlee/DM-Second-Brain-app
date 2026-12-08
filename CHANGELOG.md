@@ -7,6 +7,28 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.15.0] - 2026-12-08
+
+### Added
+
+- Session review: **Check first** lists the few pages worth a look (now visible to players, text that left the Secrets, a new status) with the reason; the others are folded.
+- An empty World Studio chat shows questions to start from.
+
+### Changed
+
+- The ingest agent asks at most three questions, after any contradiction with the wiki. It settles the rest cautiously and lists it under "Unless you say otherwise". Its summary is short.
+- "Where we left off" shows each front's next sign, with the goal and the other signs folded, and the suggestions on top.
+- A front's sign is one single fact. After a session the AI suggests ticking it when its heart came true, even if the characters repaired the damage.
+- Formatting is shown in the chats and the ingest summary.
+- Design ingest writes the world's own calendar, when the world describes one.
+
+### Fixed
+
+- The ingest chat's answer field is no longer squeezed by the token count.
+- The name given to a new campaign is filled in Basics.
+- Numbered lists keep the numbers as written.
+- The ingest agent finds the material by its path, and copies quotes exactly.
+
 ## [0.14.1] - 2026-12-08
 
 ### Fixed

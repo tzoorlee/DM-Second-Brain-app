@@ -11,6 +11,7 @@ import {
   TEMPLATE_RELEASE,
   VaultMode,
 } from './vault';
+import { setField } from './worldbible';
 import { copyWorld } from './studio-inherited';
 import { downloadTemplateArchive, extractTemplate } from './template';
 
@@ -199,6 +200,9 @@ export async function createCampaign(
     }
 
     if (source) copyWorld(tmp, { id: source.id, root: path.join(dir, source.id), title: source.title }, trimmed, options.copyHouseRules !== false);
+    const biblePath = path.join(tmp, 'raw', 'world-bible.md');
+    // A copied world already has the new name
+    if (!source && fs.existsSync(biblePath)) fs.writeFileSync(biblePath, setField(fs.readFileSync(biblePath, 'utf-8'), 'Campaign', 'Name', trimmed));
 
     const indexPath = path.join(tmp, 'wiki', 'index.md');
     if (fs.existsSync(indexPath)) {

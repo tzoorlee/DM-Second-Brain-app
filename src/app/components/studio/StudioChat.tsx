@@ -1,12 +1,15 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import ChatText from '../ChatText';
 import { Inconsistency, StepWithDraft, studioApi } from './api';
 
 interface StudioChatProps {
   step: StepWithDraft;
   aiAvailable: boolean;
   published: boolean;
+  // Shown while the conversation is empty
+  questions: string[];
   onChanged: () => void;
   onOpenStep: (n: number) => void;
 }
@@ -29,7 +32,7 @@ function bubblesOf(step: StepWithDraft): Bubble[] {
   return bubbles;
 }
 
-export default function StudioChat({ step, aiAvailable, published, onChanged, onOpenStep }: StudioChatProps) {
+export default function StudioChat({ step, aiAvailable, published, questions, onChanged, onOpenStep }: StudioChatProps) {
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState<Bubble[]>([]);
   const [busy, setBusy] = useState(false);
@@ -105,9 +108,15 @@ export default function StudioChat({ step, aiAvailable, published, onChanged, on
   return (
     <section className="studio-chat" aria-label="Chat">
       <div className="studio-messages" aria-live="polite">
+        {step.messages.length === 0 && !pending.length && questions.length > 0 && (
+          <div className="studio-hint">
+            <p>Write what you have in mind, in your own language. To get started:</p>
+            <ul>{questions.map(q => <li key={q}>{q}</li>)}</ul>
+          </div>
+        )}
         {[...bubblesOf(step), ...pending].map((b, i) => (
           <div key={i} className={`studio-bubble ${b.who}`}>
-            {b.text || (busy && b.who === 'ai' ? '…' : '')}
+            {b.who === 'ai' && b.text ? <ChatText text={b.text} /> : b.text || (busy ? '…' : '')}
           </div>
         ))}
         {reads.length > 0 && <p className="studio-reads">Read: {reads.join(', ')}</p>}

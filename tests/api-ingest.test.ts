@@ -244,7 +244,7 @@ describe('Ingest API', () => {
       [toolUse('finish', { summary: 'done' })],
     ];
     await events(await chat(json('POST', { proceed: true }), ctx(id)));
-    expect(await (await getIngest(json('GET'), ctx(id))).json()).toMatchObject({ phase: 'review', publicChanges: ['npcs/a.md'] });
+    expect(await (await getIngest(json('GET'), ctx(id))).json()).toMatchObject({ phase: 'review', highlights: { 'npcs/a.md': 'Players will see this' } });
   });
 
   it('still opens, and can discard, an ingest whose file is gone', async () => {

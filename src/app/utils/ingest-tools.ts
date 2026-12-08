@@ -78,6 +78,11 @@ function readSource(s: IngestState, file: string): ToolOutcome {
     const lines = files.map(f => `source/${f.slice('raw/worldbuilding/'.length)}`);
     return { content: `The design material: read each file with read_source and the line as it is.\n${lines.join('\n')}` };
   }
+  // The agent often asks for the one file by its path: matched, never resolved
+  const byPath = file.replace(/^source\//, '').replace(/^(?!raw\/)/, 'raw/');
+  if (/^(source|raw)\//.test(file) && kindOf(s.id) !== 'design-initial' && sourceFiles(s.id)[0] === byPath) {
+    return { content: fs.readFileSync(path.join(root, byPath), 'utf-8') };
+  }
   if (file.startsWith('source/')) {
     // Only the files of this source: the path is matched against the list, never resolved
     // "source/<path>" as listed, or with the campaign-relative path an agent may use

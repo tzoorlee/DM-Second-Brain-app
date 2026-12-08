@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import ChatText from '../ChatText';
 import DiffView from './DiffView';
 import { Change, ingestApi, IngestView } from './api';
 
@@ -17,11 +18,10 @@ export function leftOut(changes: Change[]): { pending: string[]; asked: string[]
   return { pending: open.filter(c => !c.note).map(c => c.path), asked: open.filter(c => c.note).map(c => c.path) };
 }
 
-// Where an interlude changes what players see: the pages to check first
-export const publicFirst = (changes: Change[], publicChanges: string[]): Change[] => [
-  ...changes.filter(c => publicChanges.includes(c.path)),
-  ...changes.filter(c => !publicChanges.includes(c.path)),
-];
+export const splitByHighlight = (changes: Change[], highlights: Record<string, string>): { first: Change[]; rest: Change[] } => ({
+  first: changes.filter(c => highlights[c.path]),
+  rest: changes.filter(c => !highlights[c.path]),
+});
 
 const mark = (c: Change) => (c.review === 'approved' ? '✓' : c.review === 'rejected' ? '✗' : c.note ? '✎' : '•');
 
@@ -34,7 +34,8 @@ interface ReviewPanelProps {
 }
 
 export default function ReviewPanel({ view, busy, onChanged, onRequestChanges, onApplied }: ReviewPanelProps) {
-  const [selected, setSelected] = useState<string | null>(publicFirst(view.changes, view.publicChanges)[0]?.path ?? null);
+  const { first, rest } = splitByHighlight(view.changes, view.highlights);
+  const [selected, setSelected] = useState<string | null>((first[0] ?? rest[0])?.path ?? null);
   const [page, setPage] = useState<{ before: string | null; after: string | null } | null>(null);
   const [note, setNote] = useState('');
   const [asking, setAsking] = useState(false);
@@ -104,45 +105,47 @@ export default function ReviewPanel({ view, busy, onChanged, onRequestChanges, o
     }
   };
 
+  const list = (items: Change[]) => (
+    <ul>
+      {items.map(c => (
+        <li key={c.path}>
+          <button
+            type="button"
+            className={`ingest-change ${c.review}${c.path === selected ? ' current' : ''}`}
+            aria-current={c.path === selected ? 'true' : undefined}
+            onClick={() => select(c.path)}
+          >
+            <span aria-hidden="true">{mark(c)}</span> {c.kind === 'moved' ? `${c.from} → ${c.path}` : c.path}
+            {view.highlights[c.path] && <span className="ingest-public">{view.highlights[c.path]}</span>}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
     <section className="studio-draft ingest-review" aria-label="Review">
       <div className="studio-draft-header">
         <h2>Review</h2>
         <span className="studio-draft-file">{approved.length}/{view.changes.length} approved</span>
       </div>
-      {view.summary && <p className="ingest-summary">{view.summary}</p>}
-
-      {view.publicChanges.length > 0 && (
-        <div className="studio-issue warning" role="status">
-          {view.publicChanges.length} page{view.publicChanges.length === 1 ? ' changes' : 's change'} what players see: check {view.publicChanges.length === 1 ? 'it' : 'them'} first.
-        </div>
-      )}
+      {view.summary && <div className="ingest-summary"><ChatText text={view.summary} /></div>}
 
       <div className="ingest-changes">
-        {GROUPS.map(g => {
-          const items = publicFirst(view.changes.filter(g.of), view.publicChanges);
-          if (!items.length) return null;
-          return (
-            <div key={g.title}>
-              <h3>{g.title}</h3>
-              <ul>
-                {items.map(c => (
-                  <li key={c.path}>
-                    <button
-                      type="button"
-                      className={`ingest-change ${c.review}${c.path === selected ? ' current' : ''}`}
-                      aria-current={c.path === selected ? 'true' : undefined}
-                      onClick={() => select(c.path)}
-                    >
-                      <span aria-hidden="true">{mark(c)}</span> {c.kind === 'moved' ? `${c.from} → ${c.path}` : c.path}
-                      {view.publicChanges.includes(c.path) && <span className="ingest-public">Players will see this</span>}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })}
+        {first.length > 0 && (
+          <>
+            <h3>Check first · {first.length}</h3>
+            {list(first)}
+          </>
+        )}
+        {/* With nothing to check first, the whole list is open */}
+        <details open={first.length === 0}>
+          <summary>{first.length ? 'Other changes' : 'Changes'} · {rest.length}</summary>
+          {GROUPS.map(g => {
+            const items = rest.filter(g.of);
+            return items.length > 0 && <div key={g.title}><h3>{g.title}</h3>{list(items)}</div>;
+          })}
+        </details>
       </div>
 
       {change && (
@@ -165,8 +168,8 @@ export default function ReviewPanel({ view, busy, onChanged, onRequestChanges, o
             </form>
           )}
           {change.note && !asking && <p className="studio-step-usage">Asked: {change.note}</p>}
-          {view.publicChanges.includes(change.path) && (
-            <p className="ingest-public">Players will see this: check that the text and fields above &quot;Secrets (DM only)&quot; hold only what their characters know.</p>
+          {/^Players will (now )?see|^Text left/.test(view.highlights[change.path] ?? '') && (
+            <p className="ingest-public">{view.highlights[change.path]}: check that the text and fields above &quot;Secrets (DM only)&quot; hold only what their characters know.</p>
           )}
           {page ? <DiffView before={page.before} after={page.after} /> : <p className="studio-step-usage">Loading…</p>}
         </div>

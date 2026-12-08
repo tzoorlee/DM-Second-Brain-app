@@ -257,6 +257,22 @@ export function buildContext(n: number, message: string, replacing = false): str
   return parts.join('\n\n') || '(the campaign files are still empty)';
 }
 
+// The model may speak, use a tool and speak again: a blank line keeps the two apart
+export function spacedText(onText: (text: string) => void): { nextRound: () => void; onText: (text: string) => void } {
+  let said = false;
+  let gap = false;
+  return {
+    nextRound: () => {
+      gap = said;
+    },
+    onText: text => {
+      onText(gap ? `\n\n${text}` : text);
+      said = true;
+      gap = false;
+    },
+  };
+}
+
 const newId = () => crypto.randomBytes(4).toString('hex');
 
 // The API ties a thinking block to the exact messages before it. The history is kept
@@ -294,10 +310,12 @@ export async function runChatTurn(n: number, message: string, model: StudioModel
   const proposals: Proposal[] = [];
   const inconsistencies: Inconsistency[] = [];
   const usage = { ...state.usage };
+  const speech = spacedText(text => emit({ type: 'text', text }));
 
   try {
     for (let round = 0; round < maxRounds; round++) {
-      const reply = await model.streamTurn({ system: buildSystem(n), messages: sent, tools, ...(planning ? { contextEditing: true } : {}) }, text => emit({ type: 'text', text }));
+      speech.nextRound();
+      const reply = await model.streamTurn({ system: buildSystem(n), messages: sent, tools, ...(planning ? { contextEditing: true } : {}) }, speech.onText);
       usage.input += reply.usage.input_tokens;
       usage.output += reply.usage.output_tokens;
       usage.cacheRead += reply.usage.cache_read_input_tokens ?? 0;

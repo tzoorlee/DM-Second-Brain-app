@@ -7,6 +7,7 @@ import SrdStep from '../components/studio/SrdStep';
 import StepList from '../components/studio/StepList';
 import StudioChat from '../components/studio/StudioChat';
 import SummaryStep from '../components/studio/SummaryStep';
+import { ITEM_BRIEFS, STEP_BRIEFS } from '../utils/studio-prompts';
 import { StepWithDraft, StudioOverview, studioApi } from '../components/studio/api';
 
 type Tab = 'steps' | 'chat' | 'draft';
@@ -146,7 +147,7 @@ export default function StudioPage() {
         {readOnly ? (
           <p className="studio-nochat">{item?.status === 'played' ? 'This session has been played, so its plan is read-only.' : 'The agent already ingested this file, so it is read-only here. To add more, start a new preparation or interlude.'}</p>
         ) : step && info.kind !== 'srd' ? (
-          <StudioChat step={step} aiAvailable={overview.aiAvailable} published={overview.published} onChanged={() => refresh()} onOpenStep={select} />
+          <StudioChat step={step} aiAvailable={overview.aiAvailable} published={overview.published} questions={(item ? ITEM_BRIEFS[item.kind] : STEP_BRIEFS[info.n])?.questions ?? []} onChanged={() => refresh()} onOpenStep={select} />
         ) : (
           <p className="studio-nochat">{info.kind === 'srd' ? 'This step needs no chat: choose on the right.' : ''}</p>
         )}
