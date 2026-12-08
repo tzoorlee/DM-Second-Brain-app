@@ -1,15 +1,15 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import Link from 'next/link';
 import WikiMarkdown from './components/WikiMarkdown';
 import VaultSetup from './components/VaultSetup';
 import CampaignMenu from './components/CampaignMenu';
 import EntityFacts from './components/EntityFacts';
 import EntityRelations from './components/EntityRelations';
+import NotesPanel from './components/NotesPanel';
+import { useSessionNotes } from './components/useSessionNotes';
 import type { EntityLinks } from './utils/links';
 import type { CampaignsInfo } from './utils/campaigns';
-import { getCaretCoordinates } from './utils/caret';
 import { getStatusColor, getTypeColor, TYPE_LABELS } from './utils/types';
 
 interface EntityFrontmatter {
@@ -52,9 +52,6 @@ const distinctValues = (entities: EntitySummary[], field: 'type' | 'status' | 'c
 
 const fileBaseName = (relativePath: string) => relativePath.split('/').pop()?.replace(/\.md$/, '') ?? '';
 
-// Unsaved session notes survive a reload in this browser
-const DRAFT_KEY = 'dm-second-brain:session-draft';
-
 export default function Dashboard() {
   // Every page visible in the current mode (for wikilinks, autocomplete, filter options)
   const [allEntities, setAllEntities] = useState<EntitySummary[]>([]);
@@ -75,40 +72,8 @@ export default function Dashboard() {
   // "Manage campaigns…" or "+ New campaign" shows the campaign list over the dashboard
   const [managing, setManaging] = useState<false | 'list' | 'new'>(false);
 
-  // Note-taking state
-  const [sessionTitle, setSessionTitle] = useState('');
-  const [nextSessionNum, setNextSessionNum] = useState<number>(1);
-  const [sessionNotes, setSessionNotes] = useState('');
-  const [saveStatus, setSaveStatus] = useState<{ type: 'success' | 'error' | null; message: string }>({ type: null, message: '' });
-  // After a recap is saved, the way to turn it into wiki pages
-  const [savedRecap, setSavedRecap] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const draftLoaded = useRef(false);
-
-  // Autocomplete state
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const [suggestions, setSuggestions] = useState<EntitySummary[]>([]);
-  const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(0);
-  const [suggestionTriggerIndex, setSuggestionTriggerIndex] = useState(-1);
-  const [suggestionStyle, setSuggestionStyle] = useState<React.CSSProperties>({});
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const editorRef = useRef<HTMLDivElement>(null);
   // Guards against out-of-order responses while the user is typing
   const searchRequestId = useRef(0);
-
-  const fetchNextSessionNum = async (keepTitle?: string) => {
-    try {
-      const res = await fetch('/api/session');
-      const data = await res.json();
-      if (data.nextSessionNum) {
-        setNextSessionNum(data.nextSessionNum);
-        const padded = String(data.nextSessionNum).padStart(2, '0');
-        setSessionTitle(keepTitle || `Session ${padded} — Untitled`);
-      }
-    } catch (e: unknown) {
-      console.error('Failed to load next session number', e);
-    }
-  };
 
   const mode = dmMode ? 'dm' : 'player';
 
@@ -145,32 +110,9 @@ export default function Dashboard() {
     }
   };
 
-  // Keep the draft in this browser while notes are unsaved
-  useEffect(() => {
-    if (!draftLoaded.current) return;
-    try {
-      if (sessionNotes.trim()) {
-        localStorage.setItem(DRAFT_KEY, JSON.stringify({ title: sessionTitle, notes: sessionNotes }));
-      } else {
-        localStorage.removeItem(DRAFT_KEY);
-      }
-    } catch {
-      // Storage can be unavailable (private window, blocked site data)
-    }
-  }, [sessionTitle, sessionNotes]);
-
-  // Restore any draft, then load next session number and the page list on mount
+  // Check the campaign, then load the page list on mount
   useEffect(() => {
     const init = async () => {
-      let draft: { title?: string; notes?: string } | null = null;
-      try {
-        draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
-      } catch {
-        draft = null;
-      }
-      if (draft?.notes) setSessionNotes(draft.notes);
-      draftLoaded.current = true;
-
       let vaultInfo: VaultInfo;
       try {
         const [vaultRes, campaignsRes] = await Promise.all([fetch('/api/vault'), fetch('/api/campaigns')]);
@@ -182,7 +124,6 @@ export default function Dashboard() {
       setVault(vaultInfo);
       if (!vaultInfo.ok) return;
 
-      await fetchNextSessionNum(draft?.notes ? draft.title : undefined);
       await fetchAllEntities();
     };
     init();
@@ -208,6 +149,12 @@ export default function Dashboard() {
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vault, searchQuery, selectedType, selectedCanon, selectedStatus, dmMode]);
+
+  // A saved recap can come with new pages
+  const notes = useSessionNotes(vault?.ok === true, () => {
+    fetchAllEntities();
+    fetchResults();
+  });
 
   const hasActiveFilters = searchQuery !== '' || selectedType !== 'all' || selectedCanon !== 'all' || selectedStatus !== 'all';
 
@@ -257,146 +204,9 @@ export default function Dashboard() {
     return allEntities.find(e => fileBaseName(e.relativePath) === slug || e.title.toLowerCase() === clean)?.relativePath;
   };
 
-  const handleSaveSession = async () => {
-    if (!sessionNotes.trim()) {
-      setSaveStatus({ type: 'error', message: 'Session notes cannot be empty!' });
-      return;
-    }
-
-    setIsSaving(true);
-    try {
-      const res = await fetch('/api/session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: sessionTitle,
-          content: sessionNotes
-        })
-      });
-      const data = await res.json();
-
-      if (data.success) {
-        setSaveStatus({ type: 'success', message: `Saved successfully as ${data.fileName}!` });
-        setSavedRecap(true);
-        setSessionNotes('');
-        fetchNextSessionNum();
-        // Refresh entities search to make sure any new structural items are visible
-        fetchAllEntities();
-        fetchResults();
-        setTimeout(() => setSaveStatus({ type: null, message: '' }), 5000);
-      } else {
-        setSaveStatus({ type: 'error', message: data.error || 'Failed to save session' });
-      }
-    } catch (e: unknown) {
-      setSaveStatus({ type: 'error', message: (e as Error).message || 'Server error saving session' });
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  // Ctrl/Cmd+S anywhere in the note taker saves the recap
-  const handleNotesKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-      e.preventDefault();
-      if (!isSaving) handleSaveSession();
-    }
-  };
-
-  // Open the suggestion list just below the caret, or above it near the bottom edge
-  const positionSuggestions = (textarea: HTMLTextAreaElement, caretIndex: number) => {
-    const editor = editorRef.current;
-    if (!editor) return;
-    const caret = getCaretCoordinates(textarea, caretIndex);
-    const caretTop = textarea.offsetTop + caret.top - textarea.scrollTop;
-    const left = Math.max(8, Math.min(textarea.offsetLeft + caret.left, editor.clientWidth - 236));
-    const listHeight = 200;
-    if (caretTop + caret.lineHeight + listHeight > textarea.offsetTop + textarea.clientHeight) {
-      setSuggestionStyle({ left, bottom: editor.clientHeight - caretTop + 4 });
-    } else {
-      setSuggestionStyle({ left, top: caretTop + caret.lineHeight + 4 });
-    }
-  };
-
-  // Textarea key listener for autocomplete triggers
-  const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const val = e.target.value;
-    setSessionNotes(val);
-
-    const selectionStart = e.target.selectionStart;
-    const textBeforeCursor = val.slice(0, selectionStart);
-
-    // Look for last occurrences of "[[" to see if cursor is typing a link
-    const lastTrigger = textBeforeCursor.lastIndexOf('[[');
-    const lastClosing = textBeforeCursor.lastIndexOf(']]');
-
-    if (lastTrigger !== -1 && lastTrigger > lastClosing && !textBeforeCursor.slice(lastTrigger).includes('\n')) {
-      const searchStr = textBeforeCursor.slice(lastTrigger + 2).toLowerCase();
-      setSuggestionTriggerIndex(lastTrigger);
-
-      // Titles that start with what was typed come first
-      const filtered = allEntities
-        .filter(ent => ent.title.toLowerCase().includes(searchStr) || ent.relativePath.toLowerCase().includes(searchStr))
-        .sort((a, b) => Number(b.title.toLowerCase().startsWith(searchStr)) - Number(a.title.toLowerCase().startsWith(searchStr)));
-
-      if (filtered.length > 0) {
-        setSuggestions(filtered.slice(0, 8));
-        setShowSuggestions(true);
-        setActiveSuggestionIndex(0);
-        positionSuggestions(e.target, lastTrigger);
-      } else {
-        setShowSuggestions(false);
-      }
-    } else {
-      setShowSuggestions(false);
-    }
-  };
-
-  const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (showSuggestions && suggestions.length > 0) {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setActiveSuggestionIndex(prev => (prev + 1) % suggestions.length);
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setActiveSuggestionIndex(prev => (prev - 1 + suggestions.length) % suggestions.length);
-      } else if (e.key === 'Enter' || e.key === 'Tab') {
-        e.preventDefault();
-        insertSuggestion(suggestions[activeSuggestionIndex]);
-      } else if (e.key === 'Escape') {
-        setShowSuggestions(false);
-      }
-    }
-  };
-
-  const insertSuggestion = (entity: EntitySummary) => {
-    const val = sessionNotes;
-    const cursorPosition = textareaRef.current?.selectionStart || 0;
-
-    // Extract base filename (without path or extension) to link cleanly
-    const baseName = fileBaseName(entity.relativePath) || entity.title;
-
-    const before = val.slice(0, suggestionTriggerIndex);
-    const after = val.slice(cursorPosition);
-    const insertedLink = `[[${baseName}]]`;
-
-    const newText = before + insertedLink + after;
-    setSessionNotes(newText);
-    setShowSuggestions(false);
-
-    // Set cursor focus back and position it after the inserted link
-    setTimeout(() => {
-      if (textareaRef.current) {
-        textareaRef.current.focus();
-        const newCursorPos = suggestionTriggerIndex + insertedLink.length;
-        textareaRef.current.setSelectionRange(newCursorPos, newCursorPos);
-      }
-    }, 0);
-  };
-
   const typeOptions = distinctValues(allEntities, 'type');
   const canonOptions = distinctValues(allEntities, 'canon_status');
   const statusOptions = distinctValues(allEntities, 'status');
-  const wordCount = sessionNotes.trim() ? sessionNotes.trim().split(/\s+/).length : 0;
   const panelClass = (id: PanelId) => `panel glass${activePanel === id ? ' panel-active' : ''}`;
   // A [[slug]] with no shown name displays the page's title
   const titleFor = (relativePath: string) => allEntities.find(e => e.relativePath === relativePath)?.title;
@@ -619,119 +429,8 @@ export default function Dashboard() {
       </section>
 
       {/* COLUMN 3: LIVE NOTE TAKER */}
-      <section className={panelClass('notes')} aria-label="Session note taker" onKeyDown={handleNotesKeyDown}>
-        <div className="panel-header">
-          <h2 style={{ fontSize: '18px', color: '#f87171' }}>✍️ Session Note Taker</h2>
-          <span className="badge" style={{ background: 'rgba(239, 68, 68, 0.12)', color: '#f87171', fontSize: '11px' }}>
-            Next: Session {String(nextSessionNum).padStart(2, '0')}
-          </span>
-        </div>
-        <div className="panel-content" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div>
-            <label htmlFor="session-title" className="field-label">Session Title</label>
-            <input
-              id="session-title"
-              type="text"
-              value={sessionTitle}
-              onChange={(e) => setSessionTitle(e.target.value)}
-              placeholder={`Session ${String(nextSessionNum).padStart(2, '0')} — e.g. Battle of the Crypt`}
-            />
-          </div>
-
-          <div ref={editorRef} style={{ flex: 1, minHeight: '220px', display: 'flex', flexDirection: 'column', position: 'relative' }}>
-            <label htmlFor="session-notes" className="field-label">Raw Recap Notes (Markdown)</label>
-
-            <textarea
-              id="session-notes"
-              ref={textareaRef}
-              value={sessionNotes}
-              onChange={handleTextareaChange}
-              onKeyDown={handleTextareaKeyDown}
-              onBlur={() => setShowSuggestions(false)}
-              onScroll={() => setShowSuggestions(false)}
-              placeholder="Use [[NPC Name]] or [[Location]] to link entities as you write. Autocomplete will pop up as you type '[['."
-              aria-autocomplete="list"
-              aria-controls="wikilink-suggestions"
-              style={{
-                flex: 1,
-                resize: 'none',
-                fontFamily: 'var(--font-mono)',
-                fontSize: '13px',
-                lineHeight: '1.6',
-                padding: '12px'
-              }}
-            />
-
-            {/* Autocomplete suggestions, anchored at the caret */}
-            {showSuggestions && suggestions.length > 0 && (
-              <div id="wikilink-suggestions" role="listbox" className="suggestions" style={suggestionStyle}>
-                {suggestions.map((entity, idx) => (
-                  <div
-                    key={entity.relativePath}
-                    role="option"
-                    aria-selected={idx === activeSuggestionIndex}
-                    className={`suggestion${idx === activeSuggestionIndex ? ' active' : ''}`}
-                    // mousedown, not click: the textarea must keep focus
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      insertSuggestion(entity);
-                    }}
-                    onMouseEnter={() => setActiveSuggestionIndex(idx)}
-                  >
-                    <span style={{ fontWeight: 500 }}>{entity.title}</span>
-                    <span style={{ fontSize: '9px', color: getTypeColor(entity.frontmatter.type), alignSelf: 'center', textTransform: 'uppercase', fontWeight: 700 }}>
-                      {entity.frontmatter.type}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-muted)', marginTop: '6px' }}>
-              <span>{wordCount} {wordCount === 1 ? 'word' : 'words'}{wordCount > 0 && ' · draft kept in this browser'}</span>
-              <span><kbd>[[</kbd> link · <kbd>Ctrl</kbd>+<kbd>S</kbd> save</span>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <button
-              type="button"
-              onClick={handleSaveSession}
-              disabled={isSaving || !sessionNotes.trim()}
-              style={{
-                width: '100%',
-                background: 'linear-gradient(135deg, #a855f7 0%, #9333ea 100%)',
-                color: '#fff',
-                fontWeight: 'bold',
-                padding: '12px',
-                ...(isSaving || !sessionNotes.trim() ? { opacity: 0.5, cursor: 'not-allowed' } : {})
-              }}
-            >
-              {isSaving ? 'Saving…' : '💾 Save Session Recap'}
-            </button>
-
-            {saveStatus.type && (
-              <div
-                className="animate-fade-in"
-                role="status"
-                style={{
-                  fontSize: '12px',
-                  padding: '8px 12px',
-                  borderRadius: '6px',
-                  background: saveStatus.type === 'success' ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                  border: `1px solid ${saveStatus.type === 'success' ? 'var(--success)' : 'var(--danger)'}`,
-                  color: saveStatus.type === 'success' ? 'var(--success)' : 'var(--danger)',
-                  textAlign: 'center'
-                }}
-              >
-                {saveStatus.message}
-              </div>
-            )}
-            {savedRecap && (
-              <Link href="/ingest" className="ingest-now-link">Ingest it now →</Link>
-            )}
-          </div>
-        </div>
+      <section className={panelClass('notes')} aria-label="Session note taker">
+        <NotesPanel notes={notes} entities={allEntities} />
       </section>
     </div>
   );

@@ -1506,3 +1506,17 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
 .studio-step.invalid-name {
   opacity: 0.6;
 }
+
+/* The note taker fills its panel */
+.notes-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.notes-header-side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
