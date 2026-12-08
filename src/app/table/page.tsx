@@ -219,6 +219,7 @@ export default function TablePage() {
             </div>
           )}
         </div>
+        <Link href="/atlas?from=table" className="campaign-studio-link">Atlas</Link>
         <ModeSwitch wiki={{ ...wiki, setMode: changeMode }} />
       </header>
 
@@ -246,7 +247,7 @@ export default function TablePage() {
         {entity && (
           <section className="table-sheet" aria-label="Entity sheet">
             <button type="button" className="secondary table-sheet-close" onClick={close}>Close <kbd>Esc</kbd></button>
-            <EntitySheet wiki={wiki} />
+            <EntitySheet wiki={wiki} from="table" />
           </section>
         )}
       </main>

@@ -114,6 +114,8 @@ export interface EntityPage extends EntitySummary {
   links: EntityLinks;
   // The latest event in its chronology or its history page, as markdown
   lastEvent: string | null;
+  // The map to open for it, added by /api/entity
+  map?: string | null;
 }
 
 // One page for the entity sheet. Only pages the search index knows about can be

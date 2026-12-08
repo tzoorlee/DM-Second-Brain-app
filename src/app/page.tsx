@@ -228,12 +228,13 @@ export default function Dashboard() {
       <section className={panelClass('sheet')} aria-label="Entity sheet">
         <div className="panel-header" style={{ gap: '12px', flexWrap: 'wrap' }}>
           <h2 style={{ fontSize: '18px', color: '#c084fc' }}>🛡️ Entity Sheet</h2>
+          <Link href="/atlas" className="campaign-studio-link" style={{ marginLeft: 'auto' }}>Atlas</Link>
           <ModeSwitch wiki={wiki} />
         </div>
         {!dmMode && <div className="mode-banner">Player Safe · DM secrets are hidden</div>}
         <div className="panel-content" style={{ padding: '24px' }}>
           {selectedEntity ? (
-            <EntitySheet wiki={wiki} />
+            <EntitySheet wiki={wiki} from="dashboard" />
           ) : (
             <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', textAlign: 'center', gap: '8px' }}>
               <span style={{ fontSize: '48px' }} aria-hidden="true">⚔️</span>

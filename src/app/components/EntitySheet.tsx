@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { getStatusColor, getTypeColor } from '../utils/types';
 import EntityFacts from './EntityFacts';
 import EntityRelations from './EntityRelations';
@@ -35,8 +36,9 @@ export function ModeSwitch({ wiki: { mode, setMode } }: { wiki: Wiki }) {
   );
 }
 
-// The open wiki page, on the dashboard, at the table and in the Studio's brief
-export default function EntitySheet({ wiki: { mode, entity, history, back, linkProps } }: { wiki: Wiki }) {
+// The open wiki page, on the dashboard, at the table, in the Atlas and in the Studio's
+// brief. With `from`, a page that is on a map links to it, and the Atlas leads back there.
+export default function EntitySheet({ wiki: { mode, entity, history, back, linkProps }, from }: { wiki: Wiki; from?: 'dashboard' | 'table' }) {
   if (!entity) return null;
   const dmMode = mode === 'dm';
   return (
@@ -72,6 +74,11 @@ export default function EntitySheet({ wiki: { mode, entity, history, back, linkP
           <span className="badge badge-outline" style={{ color: '#f472b6' }} title="pg_known: false">
             Unknown to PCs
           </span>
+        )}
+        {from && entity.map && (
+          <Link href={`/atlas?${new URLSearchParams({ map: entity.map, page: entity.relativePath, from })}`} className="campaign-studio-link">
+            On the map
+          </Link>
         )}
       </div>
 
