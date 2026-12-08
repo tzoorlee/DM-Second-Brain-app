@@ -5,11 +5,12 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import type { AtlasAction } from '../api/atlas/route';
 import { atlasApi } from '../components/atlas/api';
+import DrawPanel from '../components/atlas/DrawPanel';
 import EditPanel from '../components/atlas/EditPanel';
 import MapForm from '../components/atlas/MapForm';
 import MapView, { PARTY, Point } from '../components/atlas/MapView';
 import PlaceCard from '../components/atlas/PlaceCard';
-import { slugOf } from '../components/atlas/geometry';
+import { placesIn, slugOf } from '../components/atlas/geometry';
 import { ModeSwitch } from '../components/EntitySheet';
 import { latestRequest } from '../components/latest-request';
 import { readMode, SecretsMode } from '../components/secrets-mode';
@@ -17,6 +18,7 @@ import { useWiki } from '../components/useWiki';
 import VaultSetup from '../components/VaultSetup';
 import type { AtlasView, ImageVersion, PinView } from '../utils/atlas';
 import type { CampaignsInfo } from '../utils/campaigns';
+import type { Drawing } from '../utils/watabou';
 
 type VaultInfo = { ok: true } | { ok: false; problem: string; message: string };
 
@@ -37,7 +39,7 @@ function Atlas() {
   const [campaigns, setCampaigns] = useState<CampaignsInfo | null>(null);
   const [answer, setAnswer] = useState<{ mode: SecretsMode; atlas: AtlasView } | null>(null);
   const [mapId, setMapId] = useState(asked.map);
-  const [panel, setPanel] = useState<'card' | 'edit' | 'new'>('card');
+  const [panel, setPanel] = useState<'card' | 'edit' | 'new' | 'draw'>('card');
   const [selected, setSelected] = useState<string | null>(null);
   const [placing, setPlacing] = useState<string | null>(null);
   const [point, setPoint] = useState<Point | null>(null);
@@ -122,7 +124,6 @@ function Atlas() {
       await read();
     };
     init();
-     
   }, [ready, mode]);
 
   if (!vault) return null;
@@ -133,6 +134,8 @@ function Atlas() {
   const map = atlas?.maps.find(m => m.id === mapId) ?? atlas?.maps[0] ?? null;
   const editing = dmMode && panel === 'edit' && map !== null;
   const adding = dmMode && panel === 'new';
+  const isPlace = dmMode && entity !== null && placesIn([entity]).length > 0;
+  const placeMap = atlas?.maps.find(m => entity && m.place?.relativePath === entity.relativePath) ?? null;
 
   const resetEditing = () => {
     setPlacing(null);
@@ -197,12 +200,30 @@ function Atlas() {
     });
   };
 
-  const select = (pin: PinView) => {
-    if (editing) setSelected(pin.page);
-    else if (pin.relativePath) wiki.open(pin.relativePath);
+  // The picture a generator drew for the place on the card
+  const savePicture = async (file: File, drawing: Drawing) => {
+    if (!entity) return;
+    let id = placeMap?.id ?? '';
+    const done = await edit(async () => {
+      if (id) await atlasApi.replaceImage(id, 'dm', file, drawing);
+      else ({ id } = await atlasApi.create(entity.title, slugOf(entity.relativePath), file, drawing));
+      return readAsDm();
+    });
+    if (!done) return;
+    setMapId(id);
+    show('card');
   };
 
-  const ownMap = entity && atlas?.maps.find(m => m.id !== map?.id && m.place?.relativePath === entity.relativePath);
+  const select = (pin: PinView) => {
+    if (editing) {
+      setSelected(pin.page);
+    } else if (pin.relativePath) {
+      if (panel === 'draw') show('card');
+      wiki.open(pin.relativePath);
+    }
+  };
+
+  const ownMap = placeMap?.id === map?.id ? null : placeMap;
 
   return (
     <div className="atlas-screen">
@@ -273,8 +294,10 @@ function Atlas() {
               onChange={change}
               onImage={replaceImage}
             />
+          ) : panel === 'draw' && isPlace && atlas ? (
+            <DrawPanel key={entity.relativePath} page={entity} map={placeMap} busy={busy} onPicture={savePicture} onClose={() => show('card')} />
           ) : (
-            <PlaceCard wiki={wiki} onOpenMap={ownMap ? () => openMap(ownMap.id) : undefined} />
+            <PlaceCard wiki={wiki} onOpenMap={ownMap ? () => openMap(ownMap.id) : undefined} onDraw={isPlace ? () => show('draw') : undefined} />
           )}
         </div>
       </aside>

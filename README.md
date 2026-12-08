@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.16.0-blue)
+![version](https://img.shields.io/badge/version-0.17.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -301,6 +301,14 @@ so it follows every ingest. A place with a square mark has a map of its own.
   secret rooms. When a picture the players see is replaced or removed, the map goes back to
   DM only.
 
+**Draw its map**, on a place's card in DM view, opens one of [Watabou's generators](https://watabou.github.io)
+already filled in: city, village, inn or house, cave, dungeon. Make your choices, or let the AI
+suggest them from the place's wiki page; export the picture there as PNG and drop it back in the
+panel. The map keeps its choices and seed, so you can draw it again. Watabou's website receives
+the name in the field, the choices and the seed, nothing else; for a place the players don't know
+the name starts empty. The generators are Watabou's work and free to use: the maps can go in your
+adventures, commercial ones too, but the author asks not to sell the maps themselves. Thank you, Watabou!
+
 Maps are stored in the campaign, in `output/maps/` (`atlas.json` and the pictures). The AI
 and the ingest don't read them, and a new campaign made from this world doesn't get them.
 
@@ -322,6 +330,7 @@ Campaigns are named by their folder name (the *id*), never by a path.
 - `GET /api/plan?mode=dm` returns the next session's plan; any other mode answers 404.
   `POST /api/plan/clue` with `{ "session", "text", "mark" }` marks a clue `open`,
   `revealed` or `discarded`.
+- `POST /api/atlas/suggest` asks the AI how to draw the map of a wiki `page`.
 - `GET /api/atlas` returns the maps and pins for a `mode`; `POST /api/atlas` changes them.
   `/api/atlas/image` reads a map's picture (`GET` with `id`, `mode` and `for`), adds a map
   (`POST`) or replaces a picture (`PUT`), with the raw image as the body. The player-safe

@@ -28,7 +28,9 @@ ingest, and only the DM's answer moves one. Their `**Goal**` and `**Stopped**` l
 file format. A Studio step's `n` is the id of its saved draft: never renumber steps, give a
 new one the next free number.
 
-Maps (`output/maps/`) are read only by the Atlas, never by the AI or an ingest.
+Maps (`output/maps/`) are read only by the Atlas, never by the AI or an ingest:
+map suggestions read the place's wiki page only. Links to Watabou's generators carry no wiki text
+but the name in the field. Never copy or translate code from TownGeneratorOS (GPL-3; this app is MIT).
 `src/app/utils/atlas.ts` alone decides what players see of them: keep every check there.
 
 Before a pull request, run `pnpm test`, `pnpm lint` and `pnpm build`. The tests use a fake

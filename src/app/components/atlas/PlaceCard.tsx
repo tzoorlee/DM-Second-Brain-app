@@ -11,10 +11,12 @@ interface PlaceCardProps {
   wiki: Wiki;
   // Opens the map of the place on the card; absent when it has none, or it is the open one
   onOpenMap?: () => void;
+  // Absent for pages that aren't places, and for players
+  onDraw?: () => void;
 }
 
 // What to tell about a place, read from its wiki page each time
-export default function PlaceCard({ wiki, onOpenMap }: PlaceCardProps) {
+export default function PlaceCard({ wiki, onOpenMap, onDraw }: PlaceCardProps) {
   const { entity, mode, history, back, linkProps } = wiki;
   // The page shown whole
   const [full, setFull] = useState<string | null>(null);
@@ -23,12 +25,14 @@ export default function PlaceCard({ wiki, onOpenMap }: PlaceCardProps) {
   const dmMode = mode === 'dm';
   const sections = cardSections(entity.body).filter(s => dmMode || !s.secret);
   const openMap = onOpenMap && <button type="button" onClick={onOpenMap}>Open its map</button>;
+  const draw = onDraw && <button type="button" className="secondary" onClick={onDraw}>Draw its map</button>;
   if (!sections.length || full === entity.relativePath) {
     return (
       <>
         <div className="atlas-actions">
           {sections.length > 0 && <button type="button" className="secondary" onClick={() => setFull(null)}>Short card</button>}
           {openMap}
+          {draw}
         </div>
         <EntitySheet wiki={wiki} />
       </>
@@ -66,6 +70,7 @@ export default function PlaceCard({ wiki, onOpenMap }: PlaceCardProps) {
       ))}
       <div className="atlas-actions">
         {openMap}
+        {draw}
         <button type="button" className="secondary" onClick={() => setFull(entity.relativePath)}>Full page</button>
       </div>
     </article>

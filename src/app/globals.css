@@ -2197,6 +2197,42 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   color: var(--text-primary);
 }
 
+.atlas-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+}
+
+.atlas-seed {
+  display: flex;
+  gap: 8px;
+}
+
+.atlas-seed input {
+  flex: 1;
+  min-width: 0;
+}
+
+.atlas-open {
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--accent-purple);
+  color: #fff;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.atlas-edit label.atlas-drop {
+  padding: 16px;
+  border: 1px dashed var(--accent-gold);
+  border-radius: 8px;
+}
+
+.atlas-drop.over {
+  background: rgba(234, 179, 8, 0.12);
+}
+
 .atlas-hint {
   font-size: 13px;
   color: var(--text-secondary);
