@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.15.2-blue)
+![version](https://img.shields.io/badge/version-0.16.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -246,7 +246,7 @@ to Anthropic. Without credentials the page shows the terminal command instead.
 - `_template-*.md` starters, `index.md` and `log.md` are not listed.
 
 > The app acts as **you, the DM**: it writes your session notes and the Studio texts you
-> approve into `raw/`, session plans and fronts into `output/`, and wiki pages only when you apply an ingest you reviewed (see [Ingest](#ingest-sessions-interludes-and-design)).
+> approve into `raw/`, session plans, fronts and maps into `output/`, and wiki pages only when you apply an ingest you reviewed (see [Ingest](#ingest-sessions-interludes-and-design)).
 
 ## Session plan and the table
 
@@ -286,6 +286,24 @@ You can also tick signs and stop fronts by hand, with or without AI. Signs not t
 plans: the AI never treats them as facts, and the ingest never sees the fronts. Fronts come
 from *Dungeon World*, by way of *Return of the Lazy Dungeon Master*.
 
+## Atlas
+
+**Atlas** (`/atlas`, linked from the dashboard and the table) shows your maps. Click a pin to
+read, beside the map, what helps you tell that place: its current state, what is notable,
+who is there, the latest event and, in DM view, its secrets. It is all read from the wiki page,
+so it follows every ingest. A place with a square mark has a map of its own.
+
+- **+ Map** adds a PNG, JPEG or WebP picture (up to 30 MB) from any map maker, or a photo of a
+  drawing. **Edit** adds, moves and removes pins, and moves the Party flag.
+- A new map is **for the DM only**. **Show to players** makes it visible in Player Safe, with
+  only the pins of pages the players know. The map of a hidden page stays hidden.
+- The app can't hide what is drawn in a picture: add a **version for players** without the
+  secret rooms. When a picture the players see is replaced or removed, the map goes back to
+  DM only.
+
+Maps are stored in the campaign, in `output/maps/` (`atlas.json` and the pictures). The AI
+and the ingest don't read them, and a new campaign made from this world doesn't get them.
+
 ## API
 
 All endpoints are local and read the open campaign: the one set by `VAULT_PATH`, or the
@@ -304,6 +322,10 @@ Campaigns are named by their folder name (the *id*), never by a path.
 - `GET /api/plan?mode=dm` returns the next session's plan; any other mode answers 404.
   `POST /api/plan/clue` with `{ "session", "text", "mark" }` marks a clue `open`,
   `revealed` or `discarded`.
+- `GET /api/atlas` returns the maps and pins for a `mode`; `POST /api/atlas` changes them.
+  `/api/atlas/image` reads a map's picture (`GET` with `id`, `mode` and `for`), adds a map
+  (`POST`) or replaces a picture (`PUT`), with the raw image as the body. The player-safe
+  default is the same, and hidden maps answer like missing ones.
 - `POST /api/studio/fronts` ticks a sign, stops a front, or answers a suggestion;
   `POST /api/studio/fronts/check` asks the AI for suggestions when there are new recaps.
 - `/api/studio/*`: the World Studio (overview, brief, steps, chat as NDJSON, approve, SRD,

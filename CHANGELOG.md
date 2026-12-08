@@ -7,6 +7,13 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.16.0] - 2026-12-08
+
+### Added
+
+- **Atlas** (`/atlas`): your maps, with pins that open wiki pages beside them. A place shows its current state, what is notable, who is there, the latest event and the secrets, always read from the wiki. Go down from a region to a city and back up, zoom, and move the Party flag.
+- Maps are pictures from any map maker, kept in `output/maps/`. Each is for the DM only until shown to the players, who can have a version of their own.
+
 ## [0.15.2] - 2026-12-08
 
 ### Fixed

@@ -1,6 +1,16 @@
 import { NextResponse } from 'next/server';
+import { mapFor } from '../../utils/atlas';
 import { errorStatus } from '../../utils/vault';
 import { getEntity, SearchMode } from '../../utils/search';
+
+// The map to open for the page. The page is still served when the atlas can't be read.
+function mapOrNull(relPath: string, mode: SearchMode) {
+  try {
+    return mapFor(relPath, mode);
+  } catch {
+    return null;
+  }
+}
 
 export async function GET(request: Request) {
   try {
@@ -19,7 +29,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Entity not found or access denied' }, { status: 404 });
     }
 
-    return NextResponse.json(entity);
+    return NextResponse.json({ ...entity, map: mapOrNull(relPath, mode) });
   } catch (error: unknown) {
     return NextResponse.json({ error: (error as Error).message || 'Failed to retrieve entity' }, { status: errorStatus(error) });
   }

@@ -1,0 +1,46 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { atlasView, deleteMap, removePin, removePlayersImage, setParty, setPin, updateMap } from '../../utils/atlas';
+import { CampaignError } from '../../utils/campaign-error';
+import { BadRequest, readJson, studioError } from '../studio/common';
+
+// The maps and pins one mode may see. Anything other than an explicit DM request is
+// treated as player-safe.
+export async function GET(request: Request) {
+  try {
+    return NextResponse.json(atlasView(new URL(request.url).searchParams.get('mode') === 'dm' ? 'dm' : 'player'));
+  } catch (error) {
+    return studioError(error);
+  }
+}
+
+const id = z.string();
+const Action = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('update'), id, name: z.string().optional(), place: z.string().nullable().optional(), shown: z.boolean().optional() }),
+  z.object({ action: z.literal('pin'), id, page: z.string(), x: z.number(), y: z.number() }),
+  z.object({ action: z.literal('unpin'), id, page: z.string() }),
+  z.object({ action: z.literal('party'), party: z.object({ map: z.string(), x: z.number(), y: z.number() }).nullable() }),
+  z.object({ action: z.literal('remove-players-image'), id }),
+  z.object({ action: z.literal('delete'), id }),
+]);
+export type AtlasAction = z.infer<typeof Action>;
+
+// The DM's changes. Pages and maps are named, never given as paths.
+export async function POST(request: Request) {
+  try {
+    // Other websites can post plain text here, but not JSON
+    if (!request.headers.get('content-type')?.startsWith('application/json')) throw new CampaignError('Send JSON.', 415);
+    const parsed = Action.safeParse(await readJson(request));
+    if (!parsed.success) throw new BadRequest('Unknown change to the atlas.');
+    const a = parsed.data;
+    if (a.action === 'update') updateMap(a.id, a);
+    else if (a.action === 'pin') setPin(a.id, a.page, a.x, a.y);
+    else if (a.action === 'unpin') removePin(a.id, a.page);
+    else if (a.action === 'party') setParty(a.party);
+    else if (a.action === 'remove-players-image') removePlayersImage(a.id);
+    else deleteMap(a.id);
+    return NextResponse.json(atlasView('dm'));
+  } catch (error) {
+    return studioError(error);
+  }
+}

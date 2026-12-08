@@ -28,5 +28,8 @@ ingest, and only the DM's answer moves one. Their `**Goal**` and `**Stopped**` l
 file format. A Studio step's `n` is the id of its saved draft: never renumber steps, give a
 new one the next free number.
 
+Maps (`output/maps/`) are read only by the Atlas, never by the AI or an ingest.
+`src/app/utils/atlas.ts` alone decides what players see of them: keep every check there.
+
 Before a pull request, run `pnpm test`, `pnpm lint` and `pnpm build`. The tests use a fake
 model, so try changes to the AI conversation with the real one, over more than one message.

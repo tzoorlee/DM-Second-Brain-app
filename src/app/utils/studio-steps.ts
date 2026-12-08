@@ -105,7 +105,7 @@ export function isIngested(file: string): boolean {
   return fs.existsSync(log) && fs.readFileSync(log, 'utf-8').includes(file);
 }
 
-// The only files the Studio may write, relative to the campaign root
+// The only files the Studio and the Atlas may write, relative to the campaign root
 const ALLOWED = [
   /^raw\/world-bible\.md$/,
   /^raw\/house-rules\.md$/,
@@ -113,6 +113,7 @@ const ALLOWED = [
   /^raw\/interludes\/[a-z0-9-]+\.md$/,
   /^output\/fronts\.md$/,
   /^output\/session-\d+-plan\.md$/,
+  /^output\/maps\/(atlas\.json|[a-z0-9]+(-players)?\.(png|jpg|webp))$/,
   /^raw\/srd(\/[^/\\]+)+$/,
   /^\.dm-second-brain\/studio\/[a-z0-9-]+\.json$/,
   /^CLAUDE\.md$/,
@@ -126,10 +127,10 @@ export function resolveInCampaign(rel: string): string {
   return path.join(getCampaignRoot(), ...parts);
 }
 
-export function writeFileAtomic(abs: string, text: string) {
+export function writeFileAtomic(abs: string, content: string | Uint8Array) {
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   const tmp = `${abs}.${process.pid}-${Date.now()}.tmp`;
-  fs.writeFileSync(tmp, text);
+  fs.writeFileSync(tmp, content);
   fs.renameSync(tmp, abs);
 }
 

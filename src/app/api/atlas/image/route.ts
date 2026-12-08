@@ -1,0 +1,56 @@
+import { NextResponse } from 'next/server';
+import { createMap, MAX_IMAGE_BYTES, readImage, setImage } from '../../../utils/atlas';
+import { CampaignError } from '../../../utils/campaign-error';
+import { BadRequest, studioError } from '../../studio/common';
+
+const TYPES = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
+
+// A map's picture. Hidden and missing get the same answer.
+export async function GET(request: Request) {
+  try {
+    const params = new URL(request.url).searchParams;
+    const image = readImage(params.get('id') ?? '', params.get('mode') === 'dm' ? 'dm' : 'player', params.get('for') === 'players' ? 'players' : 'dm');
+    if (!image) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    return new Response(image.bytes, {
+      headers: {
+        'Content-Type': TYPES[image.ext],
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Cross-Origin-Resource-Policy': 'same-origin',
+      },
+    });
+  } catch (error) {
+    return studioError(error);
+  }
+}
+
+// The raw picture as the body. Its declared type is required because other websites can't
+// send it without asking first.
+async function readBody(request: Request): Promise<Uint8Array> {
+  if (!Object.values(TYPES).includes(request.headers.get('content-type') ?? '')) throw new CampaignError('Use a PNG, JPEG or WebP image.', 415);
+  if (Number(request.headers.get('content-length')) > MAX_IMAGE_BYTES) throw new CampaignError('The image is over 30 MB: export a smaller one.', 413);
+  return new Uint8Array(await request.arrayBuffer());
+}
+
+// A new map
+export async function POST(request: Request) {
+  try {
+    const params = new URL(request.url).searchParams;
+    return NextResponse.json({ id: createMap(params.get('name') ?? '', params.get('place') || null, await readBody(request)) });
+  } catch (error) {
+    return studioError(error);
+  }
+}
+
+// Another picture for a map, or for its players' version
+export async function PUT(request: Request) {
+  try {
+    const params = new URL(request.url).searchParams;
+    const [id, version] = [params.get('id') ?? '', params.get('for')];
+    if (version !== 'dm' && version !== 'players' && version !== null) throw new BadRequest('for is dm or players.');
+    setImage(id, version ?? 'dm', await readBody(request));
+    return NextResponse.json({ id });
+  } catch (error) {
+    return studioError(error);
+  }
+}
