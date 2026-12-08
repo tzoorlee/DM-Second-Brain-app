@@ -11,7 +11,7 @@ export interface StepSummary {
   position: number;
   id: string;
   title: string;
-  kind: 'worldbible' | 'file' | 'worldbuilding' | 'srd' | 'summary' | 'inherited';
+  kind: 'worldbible' | 'file' | 'worldbuilding' | 'srd' | 'summary' | 'inherited' | 'fronts';
   status: StepState['status'];
   usage: StepState['usage'];
 }

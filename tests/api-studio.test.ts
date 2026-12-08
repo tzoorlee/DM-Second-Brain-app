@@ -11,6 +11,7 @@ import { POST as srd } from '../src/app/api/studio/srd/route';
 import { POST as deviations } from '../src/app/api/studio/deviations/route';
 import { POST as createItemRoute } from '../src/app/api/studio/items/route';
 import type { IssueInput, StudioModel } from '../src/app/utils/studio-ai';
+import { markSign } from '../src/app/utils/fronts-format';
 import { markClue } from '../src/app/utils/session-plan';
 import { setStudioModel } from '../src/app/utils/studio-model';
 import { loadStep, saveStep } from '../src/app/utils/studio-state';
@@ -60,8 +61,8 @@ describe('Studio API', () => {
   it('GET /api/studio describes the steps and the AI', async () => {
     const body = await (await getStudio()).json();
     expect(body).toMatchObject({ aiAvailable: true, model: 'fake-model', hasSessions: false, published: true, rulesEdition: 'x' });
-    expect(body.steps).toHaveLength(10);
-    expect(body.steps.at(-1)).toMatchObject({ n: 9, id: 'summary', position: 10 });
+    expect(body.steps).toHaveLength(11);
+    expect(body.steps.at(-1)).toMatchObject({ n: 9, id: 'summary', position: 11 });
     expect(body.steps[0]).toMatchObject({ n: 1, id: 'basics', status: 'todo' });
     expect(body.ingestCommand).toBe(`cd '${root}' && claude "design ingest of raw/worldbuilding"`);
   });
@@ -241,5 +242,17 @@ describe('Studio API', () => {
       expect(draft.match(/## /g)).toHaveLength(1);
       expect(draft).toContain('- new');
     });
+  });
+
+  it('keeps a sign ticked while an older fronts draft was open', async () => {
+    const file = path.join(root, 'output', 'fronts.md');
+    const text = '# Fronts\n\n## Baron\n- [ ] a\n- [ ] b\n';
+    await putStep(put({ draft: text }), ctx(11));
+    await approve(req({ skipCheck: true }), ctx(11));
+    const { draftBase } = await (await getStepRoute(req({}), ctx(11))).json();
+    fs.writeFileSync(file, markSign(text, 'Baron', 'a', true, 1)!);
+    await putStep(put({ draft: text.replace('## Baron\n', '## Baron\n- **Goal**: g\n'), base: draftBase }), ctx(11));
+    await approve(req({ skipCheck: true }), ctx(11));
+    expect(fs.readFileSync(file, 'utf-8')).toBe('# Fronts\n\n## Baron\n- **Goal**: g\n- [x] a (session-01)\n- [ ] b\n');
   });
 });

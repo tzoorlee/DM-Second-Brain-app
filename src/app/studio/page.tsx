@@ -12,6 +12,7 @@ import { StepWithDraft, StudioOverview, studioApi } from '../components/studio/a
 type Tab = 'steps' | 'chat' | 'draft';
 
 const FILE_LABELS: Record<string, string> = {
+  fronts: 'output/fronts.md',
   inherited: 'raw/worldbuilding/inherited-world.md',
   worldbible: 'raw/world-bible.md',
   worldbuilding: 'raw/worldbuilding/',

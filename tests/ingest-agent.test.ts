@@ -272,16 +272,18 @@ describe('Ingest agent', () => {
   });
 
   it('leaves the first message alone without a plan, and for design ingests', async () => {
+    fs.mkdirSync(path.join(root, 'output'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'output', 'fronts.md'), '# Fronts\n\n## XFRONT\n- [x] a\n');
     const model = new FakeModel([say('ok')]);
     await startIngest(ID, model, collect().emit);
     expect(model.calls[0].messages[0].content).toBe(startMessage(getSource(ID)!));
     discardIngest(loadIngest(ID)!);
-    fs.mkdirSync(path.join(root, 'output'));
     fs.writeFileSync(path.join(root, 'output', 'session-01-plan.md'), '## NPCs\n- Varn\n');
     fs.mkdirSync(path.join(root, 'raw', 'worldbuilding'));
     fs.writeFileSync(path.join(root, 'raw', 'worldbuilding', 'npcs.md'), '# NPCs');
     const design = new FakeModel([say('ok')]);
     await startIngest('design-initial', design, collect().emit);
     expect(lastUserText(design.calls[0])).not.toContain('session_plan');
+    expect(JSON.stringify([model.calls, design.calls])).not.toContain('XFRONT');
   });
 });

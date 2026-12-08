@@ -84,6 +84,16 @@ export const STEP_BRIEFS: Record<number, StepBrief> = {
 - Campaign Truths: six facts that set this campaign apart from any other, one "- " line each, that help a player choose who to play. They are true in the world and known to ordinary people.`,
     questions: ['In one sentence, what is this campaign about?', 'What should a player know to make a character who belongs here?'],
   },
+  11: {
+    goal: `Define the campaign's fronts: the big forces that move on their own unless the characters step in, such as a villain, a faction or a coming disaster. Only the DM reads them, and they are plans, not facts.
+About three fronts are enough, and vague is fine. Each front is one "## " section of the draft, named after the front:
+- **Goal**: what it wants, or where it is heading
+- [ ] a sign that shows it advancing
+- [ ] the next one, worse
+- [ ] the last one: the goal is close or reached
+Keep "**Goal**" in English and this exact line format. Signs are in order, one line each, and visible: things the characters could see or hear about. When you rewrite a front, keep the marks, the "(session-NN)" notes and the "**Stopped**" line it has.`,
+    questions: ['Who or what is changing this world, whether the characters act or not?', 'If nobody stops it, what would people notice first?'],
+  },
   9: {
     goal: 'Review everything: check the approved files for contradictions and tell the DM what is ready for the design ingest.',
     questions: [],
@@ -100,6 +110,7 @@ How to plan:
 - Offer three strong starts to choose from. Each says in one or two sentences what is happening, what hooks the characters and where the action is.
 - Prefer prepared pages that were never played, stalled quests and leftover clues to new inventions.
 - Read a page (search_wiki, read_page) or a recap (read_recap) before relying on it. Pages read earlier in the conversation may have changed.
+- The next open sign of an active front can become a clue or a scene, if it fits.
 - The established wiki is the strongest constraint: report anything that contradicts what was played.
 - Say when a fight looks deadly for the party's level and size, and that it is an estimate.
 
@@ -129,6 +140,10 @@ Write wiki entities as [[slug|Name]], the slug being the page's file name.`,
     ],
   },
 };
+
+// Goes with the fronts wherever the model sees them
+export const FRONTS_RULE =
+  'Plans of the DM, unknown to the players. Ticked signs happened. The others are plans: never state them as facts, and do not report a contradiction because one has not happened. A stopped front no longer moves.';
 
 // Added to the check when the draft is a session plan
 export const PLAN_COHERENCE = 'This is a session plan. Unrevealed clues may be surprising or new, but may not contradict what was played.';

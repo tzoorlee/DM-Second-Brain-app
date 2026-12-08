@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { loadStep, saveStep } from '../../../../../utils/studio-state';
-import { readStepContent } from '../../../../../utils/studio-steps';
+import { FRONTS_FILE, readStepContent } from '../../../../../utils/studio-steps';
 import { getCampaignRoot } from '../../../../../utils/vault';
 import { BadRequest, parseStep, readJson, studioError } from '../../../common';
 
@@ -8,6 +8,7 @@ import { BadRequest, parseStep, readJson, studioError } from '../../../common';
 function stepFor(file: string, quote: string, current: number): number | null {
   if (file === 'draft') return current;
   if (file === 'raw/house-rules.md') return 5;
+  if (file === FRONTS_FILE) return 11;
   if (file === 'raw/worldbuilding/starting-point.md') return 8;
   if (file.startsWith('raw/worldbuilding/')) return 7;
   if (file === 'raw/world-bible.md') return [1, 2, 3, 4, 10].find(n => quote && readStepContent(n).includes(quote)) ?? 1;

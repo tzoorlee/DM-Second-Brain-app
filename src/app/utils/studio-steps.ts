@@ -1,13 +1,21 @@
 import fs from 'fs';
 import path from 'path';
 import { CampaignError } from './campaign-error';
+import { EMPTY_FRONTS, keepFrontMarks } from './fronts-format';
 import { emptyPlan, keepMarks, PLAN_HEADINGS } from './plan-format';
 import { readRecap } from './recaps';
 import { inheritedFrom } from './studio-inherited';
 import { getCampaignRoot } from './vault';
 import { addDeviation, getField, getSections, replaceSections, setField } from './worldbible';
 
-export type StepKind = 'worldbible' | 'file' | 'worldbuilding' | 'srd' | 'summary' | 'prepare' | 'interlude' | 'session' | 'inherited';
+export type StepKind = 'worldbible' | 'file' | 'worldbuilding' | 'srd' | 'summary' | 'prepare' | 'interlude' | 'session' | 'inherited' | 'fronts';
+
+// Files whose checkboxes also change outside the draft: their state keeps the text the
+// draft started from (draftBase), so an older draft doesn't undo them
+export const keepsMarks = (kind: StepKind) => kind === 'session' || kind === 'fronts';
+
+// The campaign's fronts: DM-only plans, so outside raw/ and wiki/, like session plans
+export const FRONTS_FILE = 'output/fronts.md';
 
 export interface StudioStep {
   n: number;
@@ -40,6 +48,7 @@ export const STUDIO_STEPS: StudioStep[] = [
   { n: 7, id: 'worldbuilding', title: 'Worldbuilding', kind: 'worldbuilding' },
   { n: 8, id: 'start', title: 'Starting point', kind: 'file', file: 'raw/worldbuilding/starting-point.md' },
   { n: 10, id: 'truths', title: 'Hook and truths', kind: 'worldbible', headings: [...TRUTHS_HEADINGS] },
+  { n: 11, id: 'fronts', title: 'Fronts', kind: 'fronts', file: FRONTS_FILE },
   { n: 9, id: 'summary', title: 'Summary', kind: 'summary' },
 ];
 
@@ -102,6 +111,7 @@ const ALLOWED = [
   /^raw\/house-rules\.md$/,
   /^raw\/worldbuilding\/[a-z0-9-]+\.md$/,
   /^raw\/interludes\/[a-z0-9-]+\.md$/,
+  /^output\/fronts\.md$/,
   /^output\/session-\d+-plan\.md$/,
   /^raw\/srd(\/[^/\\]+)+$/,
   /^\.dm-second-brain\/studio\/[a-z0-9-]+\.json$/,
@@ -154,6 +164,7 @@ export function readStepContent(n: number): string {
     return joinSections(step.headings!.map(h => [h, sections[h]]));
   }
   if (step.kind === 'file') return readRel(step.file!);
+  if (step.kind === 'fronts') return readRel(step.file!) || EMPTY_FRONTS;
   if (step.kind === 'session') return readRel(step.file!) || emptyPlan(step.session!);
   if (step.kind === 'inherited') {
     return readRel(step.file!) || `# Inherited world\n\n## When\n- (when this campaign takes place, compared with "${inheritedFrom()?.title}")\n\n## What changed\n- (what is different now)\n`;
@@ -222,7 +233,7 @@ export function isPlanUnsaved(n: number, draft: string | null, base?: string): b
 }
 
 // Writes an approved draft. Returns the campaign-relative paths written.
-// `base` is for session plans: see keepMarks.
+// `base` is for session plans and fronts: see keepMarks and keepFrontMarks.
 export function writeStepContent(n: number, draft: string, base?: string): string[] {
   const step = getStep(n);
   if (step.kind === 'worldbible') {
@@ -241,6 +252,10 @@ export function writeStepContent(n: number, draft: string, base?: string): strin
       throw new CampaignError(`Session ${step.session} has been played: its plan is read-only.`, 409);
     }
     writeFileAtomic(resolveInCampaign(step.file!), keepMarks(draft, readRel(step.file!), base));
+    return [step.file!];
+  }
+  if (step.kind === 'fronts') {
+    writeFileAtomic(resolveInCampaign(step.file!), keepFrontMarks(draft, readRel(step.file!), base));
     return [step.file!];
   }
   if (step.kind === 'file' || step.kind === 'prepare' || step.kind === 'interlude' || step.kind === 'inherited') {

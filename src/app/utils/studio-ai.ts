@@ -8,10 +8,11 @@ import { briefText, buildBrief } from './brief';
 import { linkedPages, PLAN_TOOLS, runPlanTool } from './plan-tools';
 import { getEntity, searchEntities } from './search';
 import { readRecap, recapNumbers } from './session-plan';
-import { COHERENCE_SYSTEM, ITEM_BRIEFS, PLAN_COHERENCE, STEP_BRIEFS, STUDIO_ROLE, TRUTHS_COHERENCE } from './studio-prompts';
+import { COHERENCE_SYSTEM, ITEM_BRIEFS, PLAN_COHERENCE, STEP_BRIEFS, STUDIO_ROLE, TRUTHS_COHERENCE, FRONTS_RULE } from './studio-prompts';
+import { parseFronts } from './fronts-format';
 import { inheritedContext } from './studio-inherited';
 import { Inconsistency, loadStep, Proposal, saveStep, StepState } from './studio-state';
-import { campaignHasSessions, getStep, readStepContent, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent, stepNumber, STUDIO_STEPS } from './studio-steps';
+import { campaignHasSessions, getStep, readStepContent, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent, stepNumber, STUDIO_STEPS, FRONTS_FILE, keepsMarks } from './studio-steps';
 import { getCampaignRoot } from './vault';
 import { getField, replaceSections } from './worldbible';
 
@@ -97,7 +98,7 @@ export function ownedSections(n: number): string[] | null {
   const step = getStep(n);
   if (step.kind === 'worldbible' || step.kind === 'session') return step.headings!;
   if (step.kind === 'worldbuilding') return [...WORLDBUILDING_TOPICS];
-  if (step.kind === 'file' || step.kind === 'prepare' || step.kind === 'interlude' || step.kind === 'inherited') return null;
+  if (step.kind === 'file' || step.kind === 'prepare' || step.kind === 'interlude' || step.kind === 'inherited' || step.kind === 'fronts') return null;
   return [];
 }
 
@@ -143,6 +144,12 @@ export function buildSystem(n: number): TextBlockParam[] {
   ];
 }
 
+// The fronts, with the rule that the signs still open are only plans. '' without fronts.
+export function frontsContext(): string {
+  const text = readIfExists(FRONTS_FILE);
+  return parseFronts(text).length ? `### ${FRONTS_FILE}\n${FRONTS_RULE}\n\n${text.trim()}` : '';
+}
+
 const MAX_PAGE_CHARS = 4000;
 
 // The campaign files the model reasons with. Once play has started, the wiki pages
@@ -179,6 +186,12 @@ export function buildContext(n: number, message: string, replacing = false): str
     for (const f of fs.readdirSync(interludes).filter(f => f.endsWith('.md') && f !== 'README.md').sort()) {
       if (!replaced(`raw/interludes/${f}`)) add(`raw/interludes/${f}`, readIfExists(`raw/interludes/${f}`));
     }
+  }
+  // Only where the DM works with them: they must not leak into the world's own files
+  const usesFronts = ['truths', 'fronts', 'prepare', 'interlude', 'session'].includes(step.id);
+  if (usesFronts && !(replacing && step.kind === 'fronts')) {
+    const fronts = frontsContext();
+    if (fronts) parts.push(fronts);
   }
   // A world inherited from another campaign: its history binds this one too
   const inherited = inheritedContext(message);
@@ -364,7 +377,7 @@ export async function approveStep(
     if (issues.length) {
       // Read after the check: the conversation may have moved on meanwhile
       const current = loadStep(n);
-      const draftBase = current.draft === null && step.kind === 'session' ? draft : current.draftBase;
+      const draftBase = current.draft === null && keepsMarks(step.kind) ? draft : current.draftBase;
       saveStep({ ...current, draft, draftBase, inconsistencies: [...current.inconsistencies.filter(i => i.status !== 'open'), ...issues] });
       return { issues, ...notice };
     }

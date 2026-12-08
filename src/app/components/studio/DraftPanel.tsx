@@ -29,7 +29,7 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
   // A written + Prepare file can be ingested in the app; interludes only from a terminal for now
   const ingestId = idForItemFile(fileLabel);
   const [text, setText] = useState(step.draft);
-  // Session plans: the file this text started from, so ticks made meanwhile are kept
+  // Session plans and fronts: the file this text started from, so ticks made meanwhile are kept
   const [base, setBase] = useState(step.draftBase);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -90,7 +90,7 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
     try {
       await save();
       const res = await studioApi.approve(step.n, skipCheck);
-      if (plan && res.written) {
+      if (base !== undefined && res.written) {
         // The file may hold ticks this text doesn't
         const fresh = await studioApi.step(step.n);
         setText(fresh.draft);
