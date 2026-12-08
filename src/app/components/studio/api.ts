@@ -1,3 +1,5 @@
+import type { Brief } from '../../utils/brief';
+import type { ClueMark } from '../../utils/plan-format';
 import type { StudioEvent } from '../../utils/studio-ai';
 import type { Inconsistency, StepState } from '../../utils/studio-state';
 
@@ -62,6 +64,11 @@ export const studioApi = {
   srd: (edition: string) => send('/api/studio/srd', 'POST', { edition }).then(r => json<{ files: number }>(r)),
   createItem: (body: { kind: 'prepare' | 'interlude'; title: string; dateInWorld?: string; afterSession?: string }) =>
     send('/api/studio/items', 'POST', body).then(r => json<{ n: number }>(r)),
+  // "+ Session": the next session's plan, created or reopened
+  openSessionPlan: () => send('/api/studio/items', 'POST', { kind: 'session' }).then(r => json<{ n: number }>(r)),
+  brief: () => fetch('/api/studio/brief', { cache: 'no-store' }).then(r => json<Brief>(r)),
+  markClue: (session: number, text: string, mark: ClueMark) =>
+    send('/api/plan/clue', 'POST', { session, text, mark }).then(r => json<{ ok: true }>(r)),
   deviation: (text: string) => send('/api/studio/deviations', 'POST', { text }).then(r => json<{ ok: true }>(r)),
 
   // Streams one chat exchange; calls onEvent for every NDJSON line

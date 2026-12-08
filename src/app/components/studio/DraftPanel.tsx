@@ -3,8 +3,10 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { idForItemFile } from '../ingest/api';
+import { addClue } from '../../utils/plan-format';
 import { StepWithDraft, studioApi } from './api';
 import BasicsForm from './BasicsForm';
+import BriefPanel from './BriefPanel';
 import RulesChecklist from './RulesChecklist';
 
 interface DraftPanelProps {
@@ -15,12 +17,14 @@ interface DraftPanelProps {
   readOnly?: boolean;
   // Shown for written preparations and interludes
   ingestCommand?: string;
+  // For session plans: what is on disk
+  plan?: 'draft' | 'written' | 'played';
   onChanged: () => void;
 }
 
 // The page remounts this panel (key) when the step changes; within a step the
 // panel keeps its own text and takes the server's draft after an accepted proposal
-export default function DraftPanel({ step, title, fileLabel, readOnly = false, ingestCommand, onChanged }: DraftPanelProps) {
+export default function DraftPanel({ step, title, fileLabel, readOnly = false, ingestCommand, plan, onChanged }: DraftPanelProps) {
   // A written + Prepare file can be ingested in the app; interludes only from a terminal for now
   const ingestId = idForItemFile(fileLabel);
   const [text, setText] = useState(step.draft);
@@ -48,6 +52,18 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
     setDirty(false);
   };
 
+  // Saved at once: the textarea saves on blur, and a click on Reuse never blurs it
+  const reuse = async (clue: string) => {
+    const next = addClue(text, clue);
+    edit(next);
+    try {
+      await studioApi.update(step.n, { draft: next });
+      setDirty(false);
+    } catch (err) {
+      setResult({ kind: 'error', message: (err as Error).message });
+    }
+  };
+
   const decide = async (proposalId: string, proposalStatus: 'accepted' | 'rejected') => {
     try {
       await save();
@@ -67,9 +83,9 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
       await save();
       const res = await studioApi.approve(step.n, skipCheck);
       if (res.issues?.length) {
-        setResult({ kind: 'issues', message: `${res.issues.length} inconsistenc${res.issues.length === 1 ? 'y' : 'ies'} found: see the chat. Fix them, or approve anyway.` });
+        setResult({ kind: 'issues', message: `${res.notice ? `${res.notice} ` : ''}${res.issues.length} inconsistenc${res.issues.length === 1 ? 'y' : 'ies'} found: see the chat. Fix them, or ${plan ? 'save' : 'approve'} anyway.` });
       } else {
-        setResult({ kind: 'ok', message: res.written?.length ? `Saved: ${res.written.join(', ')}` : 'Step approved.' });
+        setResult({ kind: 'ok', message: [res.written?.length ? `Saved: ${res.written.join(', ')}` : 'Step approved.', res.notice].filter(Boolean).join(' ') });
       }
     } catch (err) {
       setResult({ kind: 'error', message: (err as Error).message });
@@ -89,6 +105,8 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
 
       {step.n === 1 && <BasicsForm draft={text} onChange={edit} />}
       {step.n === 5 && <RulesChecklist draft={text} onChange={edit} />}
+
+      {plan && !readOnly && <BriefPanel draft={text} onReuse={reuse} />}
 
       {pending.map(p => (
         <div key={p.id} className="studio-proposal">
@@ -114,6 +132,8 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
         spellCheck
       />
 
+      {plan === 'written' && <Link href="/table" className="studio-ingest-link">Open at the table →</Link>}
+
       {ingestCommand && (
         <div className="studio-ingest">
           <p>{readOnly ? 'Ingested by the agent.' : ingestId ? 'Written. Turn it into wiki pages:' : 'Written. To turn it into wiki pages, run:'}</p>
@@ -128,11 +148,11 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
         {result && <p className={`studio-result ${result.kind}`} role="status">{result.message}</p>}
         {(result?.kind === 'issues' || result?.kind === 'error') && (
           <button type="button" className="secondary" onClick={() => approve(true)} disabled={busy}>
-            {result.kind === 'issues' ? 'Approve anyway' : 'Approve without the check'}
+            {`${plan ? 'Save' : 'Approve'} ${result.kind === 'issues' ? 'anyway' : 'without the check'}`}
           </button>
         )}
         <button type="button" onClick={() => approve(false)} disabled={busy}>
-          {busy ? 'Checking…' : step.status === 'approved' && !dirty ? 'Approve again' : 'Approve step'}
+          {busy ? 'Checking…' : step.status === 'approved' && !dirty ? (plan ? 'Save again' : 'Approve again') : plan ? 'Save plan' : 'Approve step'}
         </button>
       </div>}
     </section>
