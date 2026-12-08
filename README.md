@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.13.0-blue)
+![version](https://img.shields.io/badge/version-0.14.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -102,6 +102,7 @@ A campaign declares its format in `dm-second-brain.json` at its root, for exampl
 | 0.11.x      | 1             |
 | 0.12.x      | 1             |
 | 0.13.x      | 1             |
+| 0.14.x      | 1             |
 
 If a campaign has no `dm-second-brain.json` (made before template 0.4.0), the app assumes
 format 1 and shows a small notice. It refuses formats it doesn't know rather than guess,
@@ -149,8 +150,8 @@ Two steps are optional, and belong to the campaign rather than to its world:
   players know.
 
 Both are checked against the wiki (what was played is the strongest constraint). Each shows
-its status — draft, written, ingested — and, once written, the command for the agent's
-ingest. After the agent has ingested one, it is read-only: start a new one to add more.
+its status — draft, written, ingested — and, once written, **Ingest it now** and the
+terminal command. After the agent has ingested one, it is read-only: start a new one to add more.
 
 **AI credentials**: set `ANTHROPIC_API_KEY` in `.env.local`, or run `ant auth login`. With a
 user-level key (`sk-ant-usr…`), also set `ANTHROPIC_WORKSPACE_ID` to the workspace to use. The
@@ -163,7 +164,7 @@ the Studio still works: you write the drafts by hand.
 message. For a session plan that includes recaps and wiki pages, DM secrets too. Drafts and conversations are saved in the campaign's `.dm-second-brain/` folder;
 the agent ignores it.
 
-## Ingest: sessions and design
+## Ingest: sessions, interludes and design
 
 After a session, save the recap from the dashboard and choose **Ingest it now** (or
 **Ingest** in the campaign menu). The ingest page does what the agent does in a
@@ -196,8 +197,16 @@ The agent follows the template's DESIGN INGEST. New pages are `prepared` with
 anything that contradicts an `established` page is flagged, not written. A file named with
 a date but not `YYYY-MM-DD-<slug>.md` is listed for you to rename.
 
-Sessions are ingested one at a time and in order, design in its own order; the two don't
-wait for each other, but only one ingest is open at a time. Closing the page loses nothing: the
+**Interludes** (`raw/interludes/`, from **+ Interlude** or written by hand) are history the
+characters didn't see. The agent follows the template's INTERLUDE INGEST: each fact stays
+hidden unless the interlude says the PCs know it. The app refuses new pages that don't say
+whether the PCs know them, and never lets an interlude hide a public page. It can't tell
+whether a sentence is a secret, so the review marks with **Players will see this** every page
+where public text or fields change: check those first. An interlude waits for the sessions
+up to its `after_session` and for earlier interludes.
+
+Sessions are ingested one at a time and in order, design in its own order; they don't
+wait for each other or for interludes, but only one ingest is open at a time. Closing the page loses nothing: the
 ingest resumes where it was. **Discard** drops it (the wiki is untouched) so you can start
 again, for example after editing the recap.
 
@@ -231,7 +240,7 @@ to Anthropic. Without credentials the page shows the terminal command instead.
 - `_template-*.md` starters, `index.md` and `log.md` are not listed.
 
 > The app acts as **you, the DM**: it writes your session notes and the Studio texts you
-> approve into `raw/`, session plans and fronts into `output/`, and wiki pages only when you apply an ingest you reviewed (see [Ingest](#ingest-sessions-and-design)).
+> approve into `raw/`, session plans and fronts into `output/`, and wiki pages only when you apply an ingest you reviewed (see [Ingest](#ingest-sessions-interludes-and-design)).
 
 ## Session plan and the table
 
@@ -293,7 +302,7 @@ Campaigns are named by their folder name (the *id*), never by a path.
   `POST /api/studio/fronts/check` asks the AI for suggestions when there are new recaps.
 - `/api/studio/*`: the World Studio (overview, brief, steps, chat as NDJSON, approve, SRD,
   deviations). Steps are numbers; the browser never sends paths.
-- `/api/ingest/*`: ingest of sessions and design (sources and status; per source id —
+- `/api/ingest/*`: ingest of sessions, interludes and design (sources and status; per source id —
   `session-NN`, `design-initial`, `design-YYYY-MM-DD-<slug>` — state, start, chat and
   requested changes as NDJSON, review, page diff, source material, apply, discard). Only ids
   cross the API; wiki paths are checked against the slug pattern.
