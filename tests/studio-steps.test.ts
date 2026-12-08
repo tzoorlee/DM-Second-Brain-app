@@ -3,11 +3,14 @@ import path from 'path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   campaignHasSessions,
+  getStep,
   readStepContent,
   resolveInCampaign,
+  stepNumber,
   STUDIO_STEPS,
   writeStepContent,
 } from '../src/app/utils/studio-steps';
+import { EMPTY_FRONTS } from '../src/app/utils/fronts-format';
 import { addDeviation, getField, getSections, setField } from '../src/app/utils/worldbible';
 import { isolateEnv, makeCampaign, makeTempDir } from './helpers';
 
@@ -48,8 +51,8 @@ describe('Studio steps', () => {
     process.env.VAULT_PATH = root;
   });
 
-  it('has the nine steps of the plan', () => {
-    expect(STUDIO_STEPS.map(s => s.id)).toEqual(['basics', 'tone', 'world', 'names', 'rules', 'srd', 'worldbuilding', 'start', 'summary']);
+  it('has the steps in order', () => {
+    expect(STUDIO_STEPS.map(s => s.id)).toEqual(['basics', 'tone', 'world', 'names', 'rules', 'srd', 'worldbuilding', 'start', 'truths', 'fronts', 'summary']);
   });
 
   it('reads a world-bible step as its own sections', () => {
@@ -133,5 +136,26 @@ describe('Studio steps', () => {
     expect(campaignHasSessions()).toBe(false);
     fs.writeFileSync(path.join(root, 'raw', 'sessions', 'session-01.md'), 'x');
     expect(campaignHasSessions()).toBe(true);
+  });
+
+  it('numbers steps by their place on screen, and keeps their ids', () => {
+    expect([1, 8, 10, 11, 9].map(stepNumber)).toEqual([1, 8, 9, 10, 11]);
+    expect(stepNumber(0)).toBe(0);
+    expect(getStep(9).id).toBe('summary');
+  });
+
+  it('adds the hook and the truths to an older world bible', () => {
+    expect(readStepContent(10)).toBe('## Campaign Hook\n\n## Campaign Truths\n');
+    writeStepContent(10, '## Campaign Hook\nStop the baron.\n\n## Campaign Truths\n- The sea is dying.\n');
+    expect(read('raw/world-bible.md')).toBe(
+      BIBLE.replace('## Tone and', '## Campaign Hook\nStop the baron.\n\n## Campaign Truths\n- The sea is dying.\n\n## Tone and'),
+    );
+  });
+
+  it('writes the fronts outside raw/ and the wiki', () => {
+    expect(readStepContent(11)).toBe(EMPTY_FRONTS);
+    expect(writeStepContent(11, '# Fronts\n\n## Baron\n- [ ] a\n')).toEqual(['output/fronts.md']);
+    expect(readStepContent(11)).toBe('# Fronts\n\n## Baron\n- [ ] a\n');
+    expect(() => resolveInCampaign('output/other.md')).toThrow();
   });
 });

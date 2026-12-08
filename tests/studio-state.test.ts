@@ -36,10 +36,10 @@ describe('Studio state', () => {
     expect(loadStep(4).status).toBe('todo');
   });
 
-  it('lists all nine steps', () => {
+  it('lists all steps', () => {
     saveStep({ ...loadStep(1), status: 'approved' });
     const steps = listSteps();
-    expect(steps.map(s => s.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(steps.map(s => s.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 9]);
     expect(steps[0].status).toBe('approved');
   });
 

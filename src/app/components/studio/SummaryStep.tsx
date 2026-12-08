@@ -6,7 +6,7 @@ import { StudioOverview, studioApi } from './api';
 
 const MARK = { todo: '○', 'in-progress': '●', approved: '✓' } as const;
 
-// Step 9: what's ready, a last coherence check, and the command for the design ingest
+// The last step (id 9): what's ready, a last coherence check, and the command for the design ingest
 export default function SummaryStep({ overview, onChanged }: { overview: StudioOverview; onChanged: () => void }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState('');
@@ -36,9 +36,9 @@ export default function SummaryStep({ overview, onChanged }: { overview: StudioO
         <h2>Summary</h2>
       </header>
       <ul className="studio-summary-list">
-        {overview.steps.filter(s => s.n < 9).map(s => (
+        {overview.steps.filter(s => s.kind !== 'summary').map(s => (
           <li key={s.n} className={s.status}>
-            {MARK[s.status]} {s.n === 0 ? s.title : `${s.n}. ${s.title}`}
+            {MARK[s.status]} {s.n === 0 ? s.title : `${s.position}. ${s.title}`}
           </li>
         ))}
       </ul>

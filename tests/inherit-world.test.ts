@@ -91,7 +91,7 @@ describe('a new campaign from the world of another', () => {
     const { id } = await createCampaign('The Second Age', fixture, { from: 'silverbrook', copyHouseRules: false });
     process.env.CAMPAIGNS_DIR = dir;
     expect(inheritedFrom()).toEqual({ id: 'silverbrook', title: 'Silverbrook Campaign' });
-    expect(studioSteps().map(s => s.n)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(studioSteps().map(s => s.n)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 9]);
     expect(getStep(0)).toMatchObject({ id: 'inherited', title: 'Inherited world', file: 'raw/worldbuilding/inherited-world.md' });
     expect(readStepContent(0)).toContain('## When');
     expect([1, 2, 3, 4, 5, 6, 7].map(n => loadStep(n).status)).toEqual(['todo', 'approved', 'approved', 'approved', 'todo', 'approved', 'todo']);
@@ -108,7 +108,7 @@ describe('a new campaign from the world of another', () => {
   it('a campaign made from the template has no inherited step', async () => {
     await createCampaign('Fresh', fixture);
     expect(inheritedFrom()).toBeNull();
-    expect(studioSteps().map(s => s.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(studioSteps().map(s => s.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 9]);
     expect(() => getStep(0)).toThrow();
   });
 
@@ -116,5 +116,17 @@ describe('a new campaign from the world of another', () => {
     await expect(createCampaign('X', fixture, { from: 'nowhere' })).rejects.toMatchObject({ status: 400 });
     makeCampaign(dir, 'future', { marker: { vaultFormat: 99 } });
     await expect(createCampaign('Y', fixture, { from: 'future' })).rejects.toBeInstanceOf(CampaignError);
+  });
+
+  it('leaves the old hook and truths behind', async () => {
+    write(source, 'raw/world-bible.md', '# World Bible\n\n## Campaign\n- **Name**: Silverbrook\n\n## Campaign Hook\nOLDHOOK\n\n## Campaign Truths\n- OLDTRUTH\n\n## Tone and Atmosphere\n- Hopeful.\n');
+    write(source, 'output/fronts.md', '# Fronts');
+    const before = hashTree(source);
+    const { id } = await createCampaign('Next', fixture, { from: 'silverbrook', copyHouseRules: false });
+    const bible = fs.readFileSync(path.join(dir, id, 'raw/world-bible.md'), 'utf-8');
+    expect(bible).not.toMatch(/OLDHOOK|OLDTRUTH/);
+    expect(fs.existsSync(path.join(dir, id, 'output/fronts.md'))).toBe(false);
+    expect(bible).toContain('- Hopeful.');
+    expect(hashTree(source)).toBe(before);
   });
 });

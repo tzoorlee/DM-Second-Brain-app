@@ -12,7 +12,8 @@ import {
   StudioModel,
   TurnParams,
 } from '../src/app/utils/studio-ai';
-import { createItem } from '../src/app/utils/studio-items';
+import { TRUTHS_COHERENCE } from '../src/app/utils/studio-prompts';
+import { createItem, openSessionPlan } from '../src/app/utils/studio-items';
 import { loadStep, saveStep } from '../src/app/utils/studio-state';
 import { isolateEnv, makeCampaign, makeTempDir, writePage } from './helpers';
 
@@ -45,6 +46,9 @@ class FakeModel implements StudioModel {
   async checkCoherence(_system: string, prompt: string) {
     this.coherencePrompts.push(prompt);
     return this.issues;
+  }
+  async checkFronts() {
+    return [];
   }
   async available() {
     return true;
@@ -263,5 +267,38 @@ describe('Studio AI', () => {
     expect(JSON.stringify(sent)).not.toContain('"thinking"');
     expect(sent[1]).toEqual({ role: 'assistant', content: [tool] });
     expect(sent.every(m => m.content.length > 0)).toBe(true);
+  });
+
+  it('treats the hook and truths as text the players read', async () => {
+    const system = buildSystem(10).map(b => b.text).join('\n');
+    expect(system).toContain('Current step: 9 of 11');
+    expect(system).toContain('The players read');
+    const systems: string[] = [];
+    const model = new FakeModel([]);
+    model.checkCoherence = async s => {
+      systems.push(s);
+      return [];
+    };
+    await approveStep(10, '## Campaign Hook\nStop the baron.\n', model, false);
+    await approveStep(4, '## Naming Conventions\n- x\n', model, false);
+    expect(systems.map(s => s.includes(TRUTHS_COHERENCE))).toEqual([true, false]);
+  });
+
+  it('shows the fronts, as plans, only where the DM works with them', () => {
+    const write = (rel: string, body: string) => {
+      fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+      fs.writeFileSync(path.join(root, rel), body);
+    };
+    write('raw/sessions/session-01.md', '# S1\n');
+    expect(buildContext(11, 'x')).not.toContain('output/fronts.md');
+    write('output/fronts.md', '# Fronts\n\n## XBARON\n- [ ] a\n');
+    const items = [createItem('prepare', 'North', {}), createItem('interlude', 'Fire', { dateInWorld: '1', afterSession: 'session-01' }), openSessionPlan()];
+    for (const n of [10, 11, ...items.map(i => i.n)]) {
+      expect(buildContext(n, 'x')).toContain('XBARON');
+      expect(buildContext(n, 'x')).toContain('Ticked signs happened. The others are plans');
+    }
+    for (const n of [1, 2, 3, 4, 5, 7, 8, 9]) expect(buildContext(n, 'x')).not.toContain('XBARON');
+    expect(buildContext(11, 'x', true)).not.toContain('XBARON');
+    expect(buildContext(10, 'x', true)).toContain('XBARON');
   });
 });

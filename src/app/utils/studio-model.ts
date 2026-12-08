@@ -10,7 +10,7 @@ export function getStudioModel(mode: StudioMode = 'setup'): StudioModel {
   return (models[mode] ??= createAnthropicModel(mode));
 }
 
-// Preparations and interludes use the 'prep' model, the nine steps the 'setup' one
+// Preparations and interludes use the 'prep' model, the Studio's steps the 'setup' one
 export const modelForStep = (n: number) => getStudioModel(['prepare', 'interlude', 'session'].includes(getStep(n).kind) ? 'prep' : 'setup');
 
 export function setStudioModel(next: StudioModel | null) {

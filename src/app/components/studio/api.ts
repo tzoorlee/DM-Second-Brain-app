@@ -1,4 +1,5 @@
 import type { Brief } from '../../utils/brief';
+import type { FrontsView } from '../../utils/fronts';
 import type { ClueMark } from '../../utils/plan-format';
 import type { StudioEvent } from '../../utils/studio-ai';
 import type { Inconsistency, StepState } from '../../utils/studio-state';
@@ -7,9 +8,11 @@ export type { Inconsistency, StepState, StudioEvent };
 
 export interface StepSummary {
   n: number;
+  // The number shown: `n` is the step's id
+  position: number;
   id: string;
   title: string;
-  kind: 'worldbible' | 'file' | 'worldbuilding' | 'srd' | 'summary' | 'inherited';
+  kind: 'worldbible' | 'file' | 'worldbuilding' | 'srd' | 'summary' | 'inherited' | 'fronts';
   status: StepState['status'];
   usage: StepState['usage'];
 }
@@ -46,6 +49,13 @@ export interface StudioOverview {
 // `unsaved`: a session plan's draft has changes its file doesn't have yet
 export type StepWithDraft = StepState & { draft: string; unsaved?: boolean };
 
+// What the DM can do to the fronts
+export type FrontsAction =
+  | { action: 'mark'; front: string; sign: string; done: boolean }
+  | { action: 'stop'; front: string; stopped: boolean }
+  | { action: 'accept'; id: string; dateInWorld?: string }
+  | { action: 'dismiss'; id: string };
+
 async function json<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error || `Request failed (${res.status}).`);
@@ -70,6 +80,9 @@ export const studioApi = {
   brief: () => fetch('/api/studio/brief', { cache: 'no-store' }).then(r => json<Brief>(r)),
   markClue: (session: number, text: string, mark: ClueMark) =>
     send('/api/plan/clue', 'POST', { session, text, mark }).then(r => json<{ ok: true }>(r)),
+  fronts: (body: FrontsAction) => send('/api/studio/fronts', 'POST', body).then(r => json<FrontsView & { item: number | null }>(r)),
+  // Runs only when there are new recaps
+  checkFronts: () => send('/api/studio/fronts/check', 'POST', {}).then(r => json<FrontsView>(r)),
   deviation: (text: string) => send('/api/studio/deviations', 'POST', { text }).then(r => json<{ ok: true }>(r)),
 
   // Streams one chat exchange; calls onEvent for every NDJSON line

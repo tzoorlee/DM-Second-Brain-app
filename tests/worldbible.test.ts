@@ -3,6 +3,7 @@ import {
   addDeviation,
   getField,
   getSections,
+  removeSections,
   replaceSections,
   setField,
   WORLD_BIBLE_HEADINGS,
@@ -76,7 +77,7 @@ const HAND = `# World Bible
 describe('world-bible sections', () => {
   it('lists the contract headings in order', () => {
     expect(WORLD_BIBLE_HEADINGS[0]).toBe('Campaign');
-    expect(WORLD_BIBLE_HEADINGS).toHaveLength(9);
+    expect(WORLD_BIBLE_HEADINGS).toHaveLength(11);
   });
 
   it('reads existing sections and returns empty for missing ones', () => {
@@ -141,5 +142,10 @@ describe('world-bible fields', () => {
     expect(once).not.toContain('(one per line');
     const twice = addDeviation(once, 'No Spellplague.');
     expect(twice).toContain('  - Elminster is dead.\n  - No Spellplague.\n');
+  });
+
+  it('removes sections and keeps every other byte', () => {
+    const text = '# B\r\n\r\n## A\r\n- 1\r\n\r\n## Campaign Hook\r\nx\r\n\r\n## C\r\n- 2';
+    expect(removeSections(text, ['Campaign Hook', 'Missing'])).toBe('# B\r\n\r\n## A\r\n- 1\r\n\r\n## C\r\n- 2');
   });
 });

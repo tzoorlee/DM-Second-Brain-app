@@ -31,6 +31,9 @@ class FakeModel implements StudioModel {
     this.checks.push({ system, prompt });
     return [];
   }
+  async checkFronts() {
+    return [];
+  }
   async available() {
     return true;
   }

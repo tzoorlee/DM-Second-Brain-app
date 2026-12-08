@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { getCampaignRoot } from './vault';
-import { setField } from './worldbible';
+import { removeSections, setField } from './worldbible';
 
 // A campaign made from the world of another (part 4 of the World Studio). The marker
 // tells the Studio to show the "Inherited world" step and where the old history is.
@@ -33,7 +33,7 @@ const emptyStep = (n: number) => ({
 
 // Copies the world of `source` into a campaign being built in `target` (not yet the
 // open campaign). The source is only read. Sessions, interludes, its wiki and its
-// Studio state stay behind; its wiki becomes reference history in raw/setting/. So do its
+// Studio state stay behind, and so do the hook and truths of its own campaign; its wiki becomes reference history in raw/setting/. So do its
 // dated design files (+ Prepare, YYYY-MM-DD-… directly in raw/worldbuilding/): made for the
 // old campaign's play and already in its wiki, here they would only block the design queue.
 export function copyWorld(target: string, source: { id: string; root: string; title: string }, name: string, copyHouseRules: boolean) {
@@ -42,7 +42,7 @@ export function copyWorld(target: string, source: { id: string; root: string; ti
 
   if (fs.existsSync(from('raw/world-bible.md'))) {
     const bible = fs.readFileSync(from('raw/world-bible.md'), 'utf-8');
-    fs.writeFileSync(to('raw/world-bible.md'), setField(bible, 'Campaign', 'Name', name));
+    fs.writeFileSync(to('raw/world-bible.md'), setField(removeSections(bible, ['Campaign Hook', 'Campaign Truths']), 'Campaign', 'Name', name));
   }
   if (copyHouseRules) copy(from('raw/house-rules.md'), to('raw/house-rules.md'));
   copy(from('raw/srd'), to('raw/srd'));

@@ -30,8 +30,8 @@ export interface StepState {
   status: StepStatus;
   // The draft being edited; null until the DM or the AI changes it
   draft: string | null;
-  // Session plans: the file's text when the draft was started, to tell the marks the DM
-  // changed in the draft from those ticked at the table meanwhile
+  // Session plans and fronts: the file's text when the draft was started, to tell the marks the DM
+  // changed in the draft from those ticked elsewhere meanwhile
   draftBase?: string;
   // The conversation as sent to the API, content blocks preserved
   messages: Anthropic.Beta.Messages.BetaMessageParam[];

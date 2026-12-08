@@ -11,6 +11,7 @@ import { POST as srd } from '../src/app/api/studio/srd/route';
 import { POST as deviations } from '../src/app/api/studio/deviations/route';
 import { POST as createItemRoute } from '../src/app/api/studio/items/route';
 import type { IssueInput, StudioModel } from '../src/app/utils/studio-ai';
+import { markSign } from '../src/app/utils/fronts-format';
 import { markClue } from '../src/app/utils/session-plan';
 import { setStudioModel } from '../src/app/utils/studio-model';
 import { loadStep, saveStep } from '../src/app/utils/studio-state';
@@ -33,6 +34,9 @@ const fake: StudioModel = {
   },
   async checkCoherence() {
     return issues;
+  },
+  async checkFronts() {
+    return [];
   },
   async available() {
     return available;
@@ -60,7 +64,8 @@ describe('Studio API', () => {
   it('GET /api/studio describes the steps and the AI', async () => {
     const body = await (await getStudio()).json();
     expect(body).toMatchObject({ aiAvailable: true, model: 'fake-model', hasSessions: false, published: true, rulesEdition: 'x' });
-    expect(body.steps).toHaveLength(9);
+    expect(body.steps).toHaveLength(11);
+    expect(body.steps.at(-1)).toMatchObject({ n: 9, id: 'summary', position: 11 });
     expect(body.steps[0]).toMatchObject({ n: 1, id: 'basics', status: 'todo' });
     expect(body.ingestCommand).toBe(`cd '${root}' && claude "design ingest of raw/worldbuilding"`);
   });
@@ -118,6 +123,13 @@ describe('Studio API', () => {
     expect(body).toEqual({ targetStep: 5 });
     expect(loadStep(5).inconsistencies[0]).toMatchObject({ problem: 'p', status: 'open' });
     expect(loadStep(7).inconsistencies[0].status).toBe('fixed');
+  });
+
+  it('fix finds the step that owns the truths', async () => {
+    await putStep(put({ draft: '## Campaign Truths\n- The sea is dying.\n' }), ctx(10));
+    await approve(req({ skipCheck: true }), ctx(10));
+    saveStep({ ...loadStep(4), inconsistencies: [{ id: 'i', file: 'raw/world-bible.md', quote: 'The sea is dying.', problem: 'p', proposedFix: 'f', severity: 'error', status: 'open' }] });
+    expect(await (await fix(req({ inconsistencyId: 'i' }), ctx(4))).json()).toEqual({ targetStep: 10 });
   });
 
   it('fix cannot target the wiki', async () => {
@@ -233,5 +245,29 @@ describe('Studio API', () => {
       expect(draft.match(/## /g)).toHaveLength(1);
       expect(draft).toContain('- new');
     });
+  });
+
+  it('keeps a sign ticked while an older fronts draft was open', async () => {
+    const file = path.join(root, 'output', 'fronts.md');
+    const text = '# Fronts\n\n## Baron\n- [ ] a\n- [ ] b\n';
+    await putStep(put({ draft: text }), ctx(11));
+    await approve(req({ skipCheck: true }), ctx(11));
+    const { draftBase } = await (await getStepRoute(req({}), ctx(11))).json();
+    fs.writeFileSync(file, markSign(text, 'Baron', 'a', true, 1)!);
+    await putStep(put({ draft: text.replace('## Baron\n', '## Baron\n- **Goal**: g\n'), base: draftBase }), ctx(11));
+    await approve(req({ skipCheck: true }), ctx(11));
+    expect(fs.readFileSync(file, 'utf-8')).toBe('# Fronts\n\n## Baron\n- **Goal**: g\n- [x] a (session-01)\n- [ ] b\n');
+  });
+
+  it('an accepted proposal never unticks a sign or resumes a front', async () => {
+    const text = '# Fronts\n\n## Baron\n- **Stopped**: session-02\n- [x] a (session-01)\n- [ ] b\n';
+    await putStep(put({ draft: text }), ctx(11));
+    await approve(req({ skipCheck: true }), ctx(11));
+    saveStep({ ...loadStep(11), proposals: [{ id: 'p', section: 'Baron', newText: '- **Goal**: g\n- [ ] a\n- [x] b\n- [ ] c', reason: '', status: 'pending' }] });
+    await putStep(put({ proposalId: 'p', proposalStatus: 'accepted' }), ctx(11));
+    await approve(req({ skipCheck: true }), ctx(11));
+    expect(fs.readFileSync(path.join(root, 'output', 'fronts.md'), 'utf-8').trim()).toBe(
+      '# Fronts\n\n## Baron\n- **Goal**: g\n- **Stopped**: session-02\n- [x] a (session-01)\n- [x] b\n- [ ] c',
+    );
   });
 });

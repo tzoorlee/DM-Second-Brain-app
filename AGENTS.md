@@ -23,5 +23,10 @@ only with `mode=dm`, and unrevealed clues never reach the session ingest. Their 
 headings (`PLAN_HEADINGS` in `src/app/utils/plan-format.ts`) are a file format: renaming
 one breaks the plans already saved in campaigns.
 
+Fronts (`output/fronts.md`) are DM-only plans too: only the Studio reads them, never an
+ingest, and only the DM's answer moves one. Their `**Goal**` and `**Stopped**` labels are a
+file format. A Studio step's `n` is the id of its saved draft: never renumber steps, give a
+new one the next free number.
+
 Before a pull request, run `pnpm test`, `pnpm lint` and `pnpm build`. The tests use a fake
 model, so try changes to the AI conversation with the real one, over more than one message.

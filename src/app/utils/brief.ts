@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { frontsView, FrontsView } from './fronts';
 import { listSources } from './ingest-sources';
 import { leftoverClues } from './plan-format';
 import { earlierPlans, nextSessionNumber, readRecap, recapNumbers } from './session-plan';
@@ -19,6 +20,7 @@ export interface BriefPage {
 }
 
 export interface Brief {
+  fronts: FrontsView;
   // The session being planned
   session: number;
   lastRecap: { session: number; title: string; text: string } | null;
@@ -119,6 +121,7 @@ export function buildBrief(draft = ''): Brief {
   const session = nextSessionNumber();
   const start = path.join(getCampaignRoot(), 'raw', 'worldbuilding', 'starting-point.md');
   return {
+    fronts: frontsView(),
     session,
     lastRecap: lastRecap(),
     startingPoint: session === 1 && fs.existsSync(start) ? fs.readFileSync(start, 'utf-8').trim() : null,

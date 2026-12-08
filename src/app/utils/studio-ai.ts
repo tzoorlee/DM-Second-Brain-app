@@ -8,10 +8,12 @@ import { briefText, buildBrief } from './brief';
 import { linkedPages, PLAN_TOOLS, runPlanTool } from './plan-tools';
 import { getEntity, searchEntities } from './search';
 import { readRecap, recapNumbers } from './session-plan';
-import { COHERENCE_SYSTEM, ITEM_BRIEFS, PLAN_COHERENCE, STEP_BRIEFS, STUDIO_ROLE } from './studio-prompts';
+import { COHERENCE_SYSTEM, FRONTS_RULE, ITEM_BRIEFS, PLAN_COHERENCE, STEP_BRIEFS, STUDIO_ROLE, TRUTHS_COHERENCE } from './studio-prompts';
+import { beforeFrontsSaved } from './fronts';
+import { parseFronts } from './fronts-format';
 import { inheritedContext } from './studio-inherited';
 import { Inconsistency, loadStep, Proposal, saveStep, StepState } from './studio-state';
-import { campaignHasSessions, getStep, readStepContent, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent } from './studio-steps';
+import { campaignHasSessions, FRONTS_FILE, getStep, keepsMarks, readStepContent, stepNumber, STUDIO_STEPS, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent } from './studio-steps';
 import { getCampaignRoot } from './vault';
 import { getField, replaceSections } from './worldbible';
 
@@ -39,11 +41,23 @@ export interface IssueInput {
   severity: 'error' | 'warning';
 }
 
+// How the AI thinks a front moved since the last check
+export interface FrontMove {
+  front: string;
+  // off-screen: the next sign came true elsewhere; in-play: the recap shows it;
+  // stopped: the party ended the front
+  kind: 'off-screen' | 'in-play' | 'stopped';
+  reason: string;
+  // Text for the interlude; '' unless off-screen
+  interlude: string;
+}
+
 // The model behind the Studio. The real one talks to Anthropic; tests use a fake.
 export interface StudioModel {
   name: string;
   streamTurn(params: TurnParams, onText: (text: string) => void): Promise<BetaMessage>;
   checkCoherence(system: string, prompt: string): Promise<IssueInput[]>;
+  checkFronts(system: string, prompt: string): Promise<FrontMove[]>;
   available(): Promise<boolean>;
 }
 
@@ -97,7 +111,7 @@ export function ownedSections(n: number): string[] | null {
   const step = getStep(n);
   if (step.kind === 'worldbible' || step.kind === 'session') return step.headings!;
   if (step.kind === 'worldbuilding') return [...WORLDBUILDING_TOPICS];
-  if (step.kind === 'file' || step.kind === 'prepare' || step.kind === 'interlude' || step.kind === 'inherited') return null;
+  if (step.kind === 'file' || step.kind === 'prepare' || step.kind === 'interlude' || step.kind === 'inherited' || step.kind === 'fronts') return null;
   return [];
 }
 
@@ -127,7 +141,7 @@ export function buildSystem(n: number): TextBlockParam[] {
       ? `Current task: ${ITEM_NAMES[itemKind]} — "${step.title}" (${step.file}).`
       : n === 0
         ? `Current step: Inherited world (before step 1) — ${step.file}.`
-        : `Current step: ${n} of 9 — ${step.title}.`,
+        : `Current step: ${stepNumber(n)} of ${STUDIO_STEPS.length} — ${step.title}.`,
     `Goal: ${brief.goal}`,
     owned === null
       ? 'The draft is a whole file: you may propose any of its "## " sections.'
@@ -141,6 +155,12 @@ export function buildSystem(n: number): TextBlockParam[] {
     { type: 'text', text: STUDIO_ROLE },
     { type: 'text', text: lines.join('\n'), cache_control: { type: 'ephemeral' } },
   ];
+}
+
+// The fronts, with the rule that the signs still open are only plans. '' without fronts.
+export function frontsContext(): string {
+  const text = readIfExists(FRONTS_FILE);
+  return parseFronts(text).length ? `### ${FRONTS_FILE}\n${FRONTS_RULE}\n\n${text.trim()}` : '';
 }
 
 const MAX_PAGE_CHARS = 4000;
@@ -179,6 +199,12 @@ export function buildContext(n: number, message: string, replacing = false): str
     for (const f of fs.readdirSync(interludes).filter(f => f.endsWith('.md') && f !== 'README.md').sort()) {
       if (!replaced(`raw/interludes/${f}`)) add(`raw/interludes/${f}`, readIfExists(`raw/interludes/${f}`));
     }
+  }
+  // Only where the DM works with them: they must not leak into the world's own files
+  const usesFronts = ['truths', 'fronts', 'prepare', 'interlude', 'session'].includes(step.id);
+  if (usesFronts && !(replacing && step.kind === 'fronts')) {
+    const fronts = frontsContext();
+    if (fronts) parts.push(fronts);
   }
   // A world inherited from another campaign: its history binds this one too
   const inherited = inheritedContext(message);
@@ -282,7 +308,7 @@ export async function runChatTurn(n: number, message: string, model: StudioModel
         }
         if (block.name === 'propose_edit') {
           if (owned !== null && !owned.includes(input.section)) {
-            results.push({ type: 'tool_result', tool_use_id: block.id, is_error: true, content: `Step ${n} can only edit: ${owned.join(', ')}.` });
+            results.push({ type: 'tool_result', tool_use_id: block.id, is_error: true, content: `This step can only edit: ${owned.join(', ')}.` });
             continue;
           }
           const proposal: Proposal = { id: newId(), section: input.section, newText: input.new_text, reason: input.reason, status: 'pending' };
@@ -351,7 +377,7 @@ export async function approveStep(
   const step = getStep(n);
   let notice: { notice?: string } = {};
   if (model && !skipCheck && step.kind !== 'srd') {
-    let prompt = `NEW DRAFT (step ${n}: ${step.title})\n${draft}\n\nAPPROVED FILES AND ESTABLISHED WIKI\n${buildContext(n, draft, true)}`;
+    let prompt = `NEW DRAFT (${step.title})\n${draft}\n\nAPPROVED FILES AND ESTABLISHED WIKI\n${buildContext(n, draft, true)}`;
     let system = COHERENCE_SYSTEM;
     if (step.kind === 'session') {
       const linked = linkedPages(draft);
@@ -359,16 +385,20 @@ export async function approveStep(
       system += `\n\n${PLAN_COHERENCE}`;
       if (linked.cut) notice = { notice: 'The check read only part of the linked pages (up to 30, 4,000 characters each).' };
     }
+    // The fronts themselves are left out of their own check, and the rule with them
+    if (step.kind === 'fronts') system += `\n\nThe draft holds the campaign's fronts. ${FRONTS_RULE}`;
+    if (step.id === 'truths') system += `\n\n${TRUTHS_COHERENCE}`;
     const issues = (await model.checkCoherence(system, prompt)).map(toInconsistency);
     if (issues.length) {
       // Read after the check: the conversation may have moved on meanwhile
       const current = loadStep(n);
-      const draftBase = current.draft === null && step.kind === 'session' ? draft : current.draftBase;
+      const draftBase = current.draft === null && keepsMarks(step.kind) ? draft : current.draftBase;
       saveStep({ ...current, draft, draftBase, inconsistencies: [...current.inconsistencies.filter(i => i.status !== 'open'), ...issues] });
       return { issues, ...notice };
     }
   }
   const state = loadStep(n);
+  if (step.kind === 'fronts') beforeFrontsSaved();
   const written = writeStepContent(n, draft, state.draftBase);
   saveStep({
     ...state,
@@ -393,11 +423,22 @@ const IssueSchema = z.object({
   ),
 });
 
+const MovesSchema = z.object({
+  moves: z.array(
+    z.object({
+      front: z.string(),
+      kind: z.enum(['off-screen', 'in-play', 'stopped']),
+      reason: z.string(),
+      interlude: z.string(),
+    }),
+  ),
+});
+
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
 const CONTEXT_BETA = 'context-management-2025-06-27';
 
-// 'setup' for the nine steps (one-off, quality first), 'prep' for preparations and
+// 'setup' for the Studio's steps (one-off, quality first), 'prep' for preparations and
 // interludes between sessions (frequent, speed first), 'ingest' for session ingests
 export type StudioMode = 'setup' | 'prep' | 'ingest';
 
@@ -452,6 +493,21 @@ export function createAnthropicModel(mode: StudioMode = 'setup'): StudioModel {
       });
       if (response.stop_reason === 'refusal') throw new Error('The model declined to check this step.');
       return response.parsed_output?.issues ?? [];
+    },
+    async checkFronts(system, prompt) {
+      const response = await api().beta.messages.parse({
+        model: name,
+        max_tokens: 16000,
+        betas: [FALLBACK_BETA],
+        fallbacks: 'default',
+        thinking: { type: 'adaptive' },
+        system,
+        messages: [{ role: 'user', content: prompt }],
+        output_config: { format: betaZodOutputFormat(MovesSchema) },
+      });
+      // Not an empty list: the recaps would count as checked
+      if (!response.parsed_output) throw new Error(`The model gave no answer about the fronts (${response.stop_reason}).`);
+      return response.parsed_output.moves;
     },
     async available() {
       // A success holds for 5 minutes, a failure for 30 seconds

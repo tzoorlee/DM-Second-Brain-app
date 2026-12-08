@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.12.0-blue)
+![version](https://img.shields.io/badge/version-0.13.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -101,6 +101,7 @@ A campaign declares its format in `dm-second-brain.json` at its root, for exampl
 | 0.10.x      | 1             |
 | 0.11.x      | 1             |
 | 0.12.x      | 1             |
+| 0.13.x      | 1             |
 
 If a campaign has no `dm-second-brain.json` (made before template 0.4.0), the app assumes
 format 1 and shows a small notice. It refuses formats it doesn't know rather than guess,
@@ -109,8 +110,9 @@ because a newer format could mark secrets in a way this version doesn't hide.
 ## World Studio
 
 Open **World Studio** from the campaign menu (or right after creating a campaign) to build
-your world in nine steps: basics, tone and pillars, geography and cosmology, naming, house
-rules, the SRD, worldbuilding, the starting point, and a summary. Each step is a chat with
+your world in eleven steps: basics, tone and pillars, geography and cosmology, naming, house
+rules, the SRD, worldbuilding, the starting point, the hook and truths, the fronts, and a
+summary. Each step is a chat with
 an AI partner next to a live draft of the file it writes:
 
 - you write what you have in mind and discuss it; the AI proposes changes to the draft,
@@ -125,6 +127,15 @@ an AI partner next to a live draft of the file it writes:
 
 Works with a published setting too: the steps then help you adapt it and record your
 deviations from the published canon.
+
+Two steps are optional, and belong to the campaign rather than to its world:
+
+- **Hook and truths**: one sentence on what the campaign is about and six facts that set it
+  apart, for the players to read before they make their characters. **Copy for the players**
+  copies just that. The check warns you when a truth gives a secret away.
+- **Fronts**: the forces that move on their own, such as a villain, a faction or a disaster,
+  each with a goal and the signs that show it advancing. They are in `output/fronts.md`, for
+  your eyes only. See [Fronts](#fronts-between-sessions).
 
 **+ Session** prepares the next session, the first one included. See
 [Session plan](#session-plan-and-the-table).
@@ -143,7 +154,7 @@ ingest. After the agent has ingested one, it is read-only: start a new one to ad
 
 **AI credentials**: set `ANTHROPIC_API_KEY` in `.env.local`, or run `ant auth login`. With a
 user-level key (`sk-ant-usr…`), also set `ANTHROPIC_WORKSPACE_ID` to the workspace to use. The
-nine steps use `claude-opus-5-5` (`STUDIO_MODEL`); Session, Prepare and Interlude use the
+eleven steps use `claude-opus-5-5` (`STUDIO_MODEL`); Session, Prepare and Interlude use the
 faster `claude-sonnet-5-5` (`STUDIO_PREP_MODEL`). Each message costs a few cents
 on your Anthropic account; the Studio shows the tokens each step used. Without credentials
 the Studio still works: you write the drafts by hand.
@@ -220,7 +231,7 @@ to Anthropic. Without credentials the page shows the terminal command instead.
 - `_template-*.md` starters, `index.md` and `log.md` are not listed.
 
 > The app acts as **you, the DM**: it writes your session notes and the Studio texts you
-> approve into `raw/`, session plans into `output/`, and wiki pages only when you apply an ingest you reviewed (see [Ingest](#ingest-sessions-and-design)).
+> approve into `raw/`, session plans and fronts into `output/`, and wiki pages only when you apply an ingest you reviewed (see [Ingest](#ingest-sessions-and-design)).
 
 ## Session plan and the table
 
@@ -244,6 +255,22 @@ into the recap. The session ingest also receives the revealed clues, locations, 
 monsters and rewards of the plan as reference, never the clues still hidden. In Player
 Safe the plan is not shown at all. Your notes stay visible.
 
+### Fronts between sessions
+
+"Where we left off" starts with your fronts. When there are new recaps, opening **+ Session**
+asks the AI once how the fronts moved (one call for all the new recaps, up to the last 5).
+For each front it suggests at most one thing, with its reason, and you accept it or answer
+**Not yet**:
+
+- the next sign **came true off-screen**: the app ticks it and drafts the interlude, which
+  you finish and approve;
+- the next sign **came true in play**: the app ticks it, as the recap already tells it;
+- the party **stopped** the front.
+
+You can also tick signs and stop fronts by hand, with or without AI. Signs not ticked are
+plans: the AI never treats them as facts, and the ingest never sees the fronts. Fronts come
+from *Dungeon World*, by way of *Return of the Lazy Dungeon Master*.
+
 ## API
 
 All endpoints are local and read the open campaign: the one set by `VAULT_PATH`, or the
@@ -262,6 +289,8 @@ Campaigns are named by their folder name (the *id*), never by a path.
 - `GET /api/plan?mode=dm` returns the next session's plan; any other mode answers 404.
   `POST /api/plan/clue` with `{ "session", "text", "mark" }` marks a clue `open`,
   `revealed` or `discarded`.
+- `POST /api/studio/fronts` ticks a sign, stops a front, or answers a suggestion;
+  `POST /api/studio/fronts/check` asks the AI for suggestions when there are new recaps.
 - `/api/studio/*`: the World Studio (overview, brief, steps, chat as NDJSON, approve, SRD,
   deviations). Steps are numbers; the browser never sends paths.
 - `/api/ingest/*`: ingest of sessions and design (sources and status; per source id —
@@ -290,7 +319,8 @@ This is a Next.js project.
   - `search.ts` builds the index;
   - `secrets.ts` finds DM-only text;
   - `plan-format.ts` and `session-plan.ts` read and write session plans, `brief.ts`
-    compiles "Where we left off".
+    compiles "Where we left off";
+  - `fronts-format.ts` and `fronts.ts` read and change the fronts, and run their check.
 
 ## History
 

@@ -7,6 +7,7 @@ How you work:
 - The DM decides what is canon. You discuss, ask, propose and check. Nothing you write reaches the campaign files unless the DM accepts it.
 - To change the draft, call propose_edit with the full new text of one section. Don't paste draft text in the chat instead; a short explanation in the chat is enough.
 - When something the DM says, or the draft, contradicts an earlier step, the established wiki, or (for a published setting) the published lore, call report_inconsistency. For published lore use severity "warning": the DM may be deviating on purpose.
+- The campaign files come with each message, but only the wiki pages that match that message. A page you saw earlier still exists when it is not sent again: don't take back what you read there.
 - Ask one or two questions at a time. Offer concrete options when the DM is unsure.
 - Write in the campaign's output language (from the world-bible's ## Campaign; English if unset). Keep proper nouns exactly as the DM writes them.
 - Never translate "## " headings or the bold labels of ## Campaign and ## Setting: they are fixed English markers the app relies on.
@@ -78,6 +79,22 @@ export const STEP_BRIEFS: Record<number, StepBrief> = {
     goal: 'Define the starting point: where the campaign opens, the first adventure and the hooks for session 0.',
     questions: ['Where are the characters when the campaign opens, and why are they together?', 'What problem lands on them in the first session?'],
   },
+  10: {
+    goal: `Write what the DM tells the players before they make their characters. The players read this text: keep every secret, twist and hidden villain out of it.
+- Campaign Hook: one sentence saying what the characters must do, such as "Stop ...", "Find ..." or "Protect ...".
+- Campaign Truths: six facts that set this campaign apart from any other, one "- " line each, that help a player choose who to play. They are true in the world and known to ordinary people.`,
+    questions: ['In one sentence, what is this campaign about?', 'What should a player know to make a character who belongs here?'],
+  },
+  11: {
+    goal: `Define the campaign's fronts: the big forces that move on their own unless the characters step in, such as a villain, a faction or a coming disaster. Only the DM reads them, and they are plans, not facts.
+About three fronts are enough, and vague is fine. Each front is one "## " section of the draft, named after the front:
+- **Goal**: what it wants, or where it is heading
+- [ ] a sign that shows it advancing
+- [ ] the next one, worse
+- [ ] the last one: the goal is close or reached
+Keep "**Goal**" in English and this exact line format. Signs are in order, one line each, and visible: things the characters could see or hear about. When you rewrite a front, keep the marks, the "(session-NN)" notes and the "**Stopped**" line it has.`,
+    questions: ['Who or what is changing this world, whether the characters act or not?', 'If nobody stops it, what would people notice first?'],
+  },
   9: {
     goal: 'Review everything: check the approved files for contradictions and tell the DM what is ready for the design ingest.',
     questions: [],
@@ -94,6 +111,7 @@ How to plan:
 - Offer three strong starts to choose from. Each says in one or two sentences what is happening, what hooks the characters and where the action is.
 - Prefer prepared pages that were never played, stalled quests and leftover clues to new inventions.
 - Read a page (search_wiki, read_page) or a recap (read_recap) before relying on it. Pages read earlier in the conversation may have changed.
+- The next open sign of an active front can become a clue or a scene, if it fits.
 - The established wiki is the strongest constraint: report anything that contradicts what was played.
 - Say when a fight looks deadly for the party's level and size, and that it is an estimate.
 
@@ -124,8 +142,15 @@ Write wiki entities as [[slug|Name]], the slug being the page's file name.`,
   },
 };
 
+// Goes with the fronts wherever the model sees them
+export const FRONTS_RULE =
+  'Plans of the DM, unknown to the players. Ticked signs happened. The others are plans: never state them as facts, and do not report a contradiction because one has not happened. A stopped front no longer moves.';
+
 // Added to the check when the draft is a session plan
 export const PLAN_COHERENCE = 'This is a session plan. Unrevealed clues may be surprising or new, but may not contradict what was played.';
+
+// Added to the check of the hook and truths
+export const TRUTHS_COHERENCE = 'The players will read this draft. Also report, with severity "warning", any line that gives away a secret, a twist or a hidden villain, naming the file that holds it.';
 
 export const COHERENCE_SYSTEM = `You check a D&D campaign's worldbuilding for contradictions before the DM saves a step of the World Studio.
 
@@ -134,3 +159,18 @@ Compare the NEW DRAFT with the APPROVED FILES and the ESTABLISHED WIKI pages giv
 For each issue give: the file it conflicts with (a campaign path such as raw/world-bible.md or wiki/characters/npcs/aldric.md, or "draft" for a contradiction inside the draft), a short exact quote, the problem in one sentence, and a proposed fix the DM could accept. Severity "error" for contradictions with approved files or established pages; "warning" for tensions with published lore.
 
 Write in the campaign's output language. Return an empty list when there is nothing to report.`;
+
+export const FRONTS_CHECK = `You help a Dungeon Master decide how the fronts of a D&D campaign moved since the last check. A front is a force that advances on its own unless the player characters step in. You only suggest: the DM accepts or refuses each move.
+
+Read the fronts, the world bible, the interludes and the NEW recaps. For each active front suggest at most one move, always about its next sign:
+- "off-screen": the characters left this front alone, and enough happened or enough time passed for the next sign to come true somewhere else.
+- "in-play": a new recap shows that the next sign already came true in front of the characters.
+- "stopped": in a new recap the characters ended this front for good. A setback is not enough.
+Suggest nothing for a front the characters held back, or when nothing clearly moves. An empty list is a good answer.
+
+For each move give:
+- front: the front's name, exactly as written.
+- reason: one sentence for the DM, naming the session it comes from.
+- interlude: only for "off-screen", otherwise an empty string. Two or three plain sentences telling what happened, ready for the DM to edit, then a last line saying that the player characters don't know. Do not reveal later signs or contradict the files.
+
+Write reason and interlude in the campaign's output language (## Campaign in the world bible; if unset, the language of the recaps). Keep names as written.`;

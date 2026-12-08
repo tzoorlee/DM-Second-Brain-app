@@ -35,6 +35,9 @@ const fake: StudioModel = {
   async checkCoherence() {
     return [];
   },
+  async checkFronts() {
+    return [];
+  },
   async available() {
     return available;
   },

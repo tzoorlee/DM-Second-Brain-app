@@ -7,6 +7,7 @@ import { addClue } from '../../utils/plan-format';
 import { StepWithDraft, studioApi } from './api';
 import BasicsForm from './BasicsForm';
 import BriefPanel from './BriefPanel';
+import { playersText } from './pitch';
 import RulesChecklist from './RulesChecklist';
 
 interface DraftPanelProps {
@@ -19,20 +20,24 @@ interface DraftPanelProps {
   ingestCommand?: string;
   // For session plans: what is on disk
   plan?: 'draft' | 'written' | 'played';
+  aiAvailable: boolean;
+  onOpenItem: (n: number) => void;
   onChanged: () => void;
 }
 
 // The page remounts this panel (key) when the step changes; within a step the
 // panel keeps its own text and takes the server's draft after an accepted proposal
-export default function DraftPanel({ step, title, fileLabel, readOnly = false, ingestCommand, plan, onChanged }: DraftPanelProps) {
+export default function DraftPanel({ step, title, fileLabel, readOnly = false, ingestCommand, plan, aiAvailable, onOpenItem, onChanged }: DraftPanelProps) {
   // A written + Prepare file can be ingested in the app; interludes only from a terminal for now
   const ingestId = idForItemFile(fileLabel);
   const [text, setText] = useState(step.draft);
-  // Session plans: the file this text started from, so ticks made meanwhile are kept
+  // Session plans and fronts: the file this text started from, so ticks made meanwhile are kept
   const [base, setBase] = useState(step.draftBase);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ kind: 'ok' | 'issues' | 'error'; message: string } | null>(null);
+
+  const [copied, setCopied] = useState('');
 
   // Ask before leaving with unsaved edits
   useEffect(() => {
@@ -46,6 +51,7 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
     setText(next);
     setDirty(true);
     setResult(null);
+    setCopied('');
   };
 
   const save = async () => {
@@ -86,7 +92,7 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
     try {
       await save();
       const res = await studioApi.approve(step.n, skipCheck);
-      if (plan && res.written) {
+      if (base !== undefined && res.written) {
         // The file may hold ticks this text doesn't
         const fresh = await studioApi.step(step.n);
         setText(fresh.draft);
@@ -104,6 +110,15 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
     onChanged();
   };
 
+  const copyForPlayers = async () => {
+    try {
+      await navigator.clipboard.writeText(playersText(text));
+      setCopied('Copied. Paste it wherever your players read it.');
+    } catch {
+      setCopied('The browser did not allow copying: select the text and copy it by hand.');
+    }
+  };
+
   // Saved in the Studio but not in the plan file, which is what the table shows
   const behind = plan === 'written' && (dirty || step.unsaved === true);
   const pending = step.proposals.filter(p => p.status === 'pending');
@@ -118,7 +133,7 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
       {step.n === 1 && <BasicsForm draft={text} onChange={edit} />}
       {step.n === 5 && <RulesChecklist draft={text} onChange={edit} />}
 
-      {plan && !readOnly && <BriefPanel draft={text} onReuse={reuse} />}
+      {plan && !readOnly && <BriefPanel draft={text} aiAvailable={aiAvailable} onReuse={reuse} onOpenItem={onOpenItem} onChanged={onChanged} />}
 
       {pending.map(p => (
         <div key={p.id} className="studio-proposal">
@@ -143,6 +158,13 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
         readOnly={readOnly}
         spellCheck
       />
+
+      {step.n === 10 && (
+        <div className="studio-approve">
+          {copied && <p className="studio-result ok" role="status">{copied}</p>}
+          <button type="button" className="secondary" onClick={copyForPlayers} disabled={!playersText(text)}>Copy for the players</button>
+        </div>
+      )}
 
       {behind && <p className="studio-unsaved" role="status">Changes not at the table yet: press Save plan.</p>}
       {plan === 'written' && !behind && <Link href="/table" className="studio-ingest-link">Open at the table →</Link>}
