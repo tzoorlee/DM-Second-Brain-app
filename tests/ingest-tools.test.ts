@@ -180,4 +180,51 @@ describe('Ingest tools', () => {
       expect(runTool(s, 'write_page', { path: 'npcs/old-varga.md', content: designPage('canon_status: established\n') }).isError).toBeFalsy();
     });
   });
+
+  describe('in an interlude ingest', () => {
+    const npc = (front: string, type = 'npc') => `---\ntype: ${type}\n${front}\n---\n\n# X\n`;
+    const open = (id: string) => {
+      s = newIngest(id);
+      s.phase = 'working';
+    };
+    const put = (p: string, content: string) => runTool(s, 'write_page', { path: p, content });
+    beforeEach(() => {
+      write('raw/interludes/2026-01-01-fire.md', '# Fire\nIt burned.\n');
+      open('interlude-2026-01-01-fire');
+    });
+
+    it('reads the interlude', () => {
+      expect(runTool(s, 'read_source', { file: 'source' }).content).toContain('It burned.');
+    });
+
+    it('requires new pages to be established and to say whether the PCs know them', () => {
+      for (const front of ['canon_status: prepared\npg_known: false', 'canon_status: established', 'canon_status: established\npg_known: "false"'])
+        expect(put('npcs/x.md', npc(front))).toMatchObject({ isError: true, content: expect.stringMatching(/canon_status: established|pg_known/) });
+      expect(put('npcs/x.md', npc('canon_status: established\npg_known: false')).isError).toBeUndefined();
+    });
+
+    it('never hides a page the players can see, unlike a session ingest', () => {
+      const hide = () => {
+        runTool(s, 'read_page', { path: 'npcs/hilda.md' });
+        return [
+          put('npcs/hilda.md', npc('pg_known: false')),
+          put('npcs/hilda.md', npc('a: 1', 'secret')),
+          runTool(s, 'move_page', { from: 'quests/active/crypt.md', to: 'secrets/crypt.md' }),
+        ].map(r => !!r.isError);
+      };
+      expect(hide()).toEqual([true, true, true]);
+      runTool(s, 'move_page', { from: 'npcs/hilda.md', to: 'npcs/old/hilda.md' });
+      expect(put('npcs/old/hilda.md', npc('pg_known: false')).content).toContain('players can already see');
+      expect(put('npcs/old/hilda.md', npc('pg_known: true')).isError).toBeUndefined();
+      open('session-03');
+      expect(hide()).toEqual([false, false, false]);
+    });
+
+    it('logs only interlude lines that name the file', () => {
+      const log = (line: string) => !!runTool(s, 'append_log', { line }).isError;
+      expect(log('## [1492 | session-03] ingest — Fire (raw/interludes/2026-01-01-fire.md)')).toBe(true);
+      expect(log('## [1492 | session-03] interlude — Fire')).toBe(true);
+      expect(log('## [1492 | session-03] interlude — Fire (raw/interludes/2026-01-01-fire.md)')).toBe(false);
+    });
+  });
 });

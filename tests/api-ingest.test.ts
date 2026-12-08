@@ -231,4 +231,19 @@ describe('Ingest API', () => {
     delete process.env.VAULT_PATH;
     expect((await overview()).status).toBe(409);
   });
+
+  it('says which pages of an interlude change what players see', async () => {
+    const id = 'interlude-2026-01-01-fire';
+    fs.mkdirSync(path.join(root, 'raw', 'interludes'));
+    fs.writeFileSync(path.join(root, 'raw', 'interludes', '2026-01-01-fire.md'), '---\ndate_in_world: x\nafter_session: 1\n---\n# Fire\n');
+    fs.writeFileSync(path.join(root, 'wiki', 'log.md'), '## [x | session-01] ingest — a\n');
+    await events(await start(json('POST', {}), ctx(id)));
+    const page = (known: boolean) => `---\ntype: npc\ncanon_status: established\npg_known: ${known}\n---\n\n# X\n`;
+    replies = [
+      [toolUse('write_page', { path: 'npcs/a.md', content: page(true) }), toolUse('write_page', { path: 'npcs/b.md', content: page(false) })],
+      [toolUse('finish', { summary: 'done' })],
+    ];
+    await events(await chat(json('POST', { proceed: true }), ctx(id)));
+    expect(await (await getIngest(json('GET'), ctx(id))).json()).toMatchObject({ phase: 'review', publicChanges: ['npcs/a.md'] });
+  });
 });

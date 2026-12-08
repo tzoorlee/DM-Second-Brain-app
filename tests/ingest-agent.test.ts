@@ -289,4 +289,22 @@ describe('Ingest agent', () => {
     expect(lastUserText(design.calls[0])).not.toContain('session_plan');
     expect(JSON.stringify([model.calls, design.calls])).not.toContain('XFRONT');
   });
+
+  it('starts an interlude ingest with its own rules, and the late rule only when needed', () => {
+    const write = (rel: string, t: string) => {
+      fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+      fs.writeFileSync(path.join(root, rel), t);
+    };
+    write('raw/interludes/2026-01-01-fire.md', '---\ndate_in_world: x\nafter_session: session-01\n---\n# Fire\n');
+    write('wiki/log.md', '## [x | session-01] ingest — a\n');
+    const first = () => startMessage(getSource('interlude-2026-01-01-fire')!);
+    expect(first()).toContain('raw/interludes/2026-01-01-fire.md');
+    expect(first()).toContain('interlude — <title> (raw/interludes/2026-01-01-fire.md)');
+    expect(first()).toContain('## Secrets (DM only)');
+    expect(first()).toContain('pg_known: false');
+    expect(first()).not.toContain('late');
+    write('raw/sessions/session-02.md', '# 2');
+    write('wiki/log.md', '## [x | session-01] ingest — a\n## [x | session-02] ingest — b\n');
+    expect(first()).toContain('This interlude comes late: the wiki already covers session 2');
+  });
 });

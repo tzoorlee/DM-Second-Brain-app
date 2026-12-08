@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { approveAll, askChanges, conflicts, linkWarnings, setReview } from '../../../utils/ingest-apply';
 import { IngestState, sourceChanged } from '../../../utils/ingest-state';
+import { publicChanges } from '../../../utils/player-view';
 import { getCampaignRoot } from '../../../utils/vault';
 import { BadRequest } from '../../studio/common';
 import { IdContext, ingestError, parseId, readJson, requireIngest } from '../common';
@@ -12,6 +13,7 @@ function withChecks(s: IngestState) {
     // The material was edited after the ingest started: the DM may want to restart
     sourceChanged: open && sourceChanged(s),
     linkWarnings: s.phase === 'review' ? linkWarnings(s) : [],
+    publicChanges: s.phase === 'review' ? publicChanges(s) : [],
     conflicts: s.phase === 'review' ? conflicts(s) : [],
   };
 }
