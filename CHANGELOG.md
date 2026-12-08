@@ -7,6 +7,22 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.13.0] - 2026-12-08
+
+### Added
+
+- World Studio step **Hook and truths**: the campaign's pitch for the players, in the world bible's new `## Campaign Hook` and `## Campaign Truths` sections, with **Copy for the players**.
+- World Studio step **Fronts**: the forces that move on their own, with a goal and signs, in `output/fronts.md`.
+- Fronts in "Where we left off". After new recaps the AI suggests how they moved; accepting a sign that came true off-screen drafts its interlude.
+
+### Changed
+
+- The Summary is now step 11. Steps already done stay done.
+
+### Fixed
+
+- The AI no longer takes back what it read in a wiki page that was not sent again with the next message.
+
 ## [0.12.0] - 2026-12-08
 
 ### Added
