@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createMap, MAX_IMAGE_BYTES, readImage, setImage } from '../../../utils/atlas';
+import { createMap, MAX_IMAGE_BYTES, parseDrawing, readImage, setImage } from '../../../utils/atlas';
 import { CampaignError } from '../../../utils/campaign-error';
 import { BadRequest, studioError } from '../../studio/common';
 
@@ -32,11 +32,14 @@ async function readBody(request: Request): Promise<Uint8Array> {
   return new Uint8Array(await request.arrayBuffer());
 }
 
+// How the picture was drawn, if it comes from a generator
+const drawingIn = (params: URLSearchParams) => (params.get('drawing') ? parseDrawing(params.get('drawing')!) : null);
+
 // A new map
 export async function POST(request: Request) {
   try {
     const params = new URL(request.url).searchParams;
-    return NextResponse.json({ id: createMap(params.get('name') ?? '', params.get('place') || null, await readBody(request)) });
+    return NextResponse.json({ id: createMap(params.get('name') ?? '', params.get('place') || null, await readBody(request), drawingIn(params)) });
   } catch (error) {
     return studioError(error);
   }
@@ -48,7 +51,7 @@ export async function PUT(request: Request) {
     const params = new URL(request.url).searchParams;
     const [id, version] = [params.get('id') ?? '', params.get('for')];
     if (version !== 'dm' && version !== 'players' && version !== null) throw new BadRequest('for is dm or players.');
-    setImage(id, version ?? 'dm', await readBody(request));
+    setImage(id, version ?? 'dm', await readBody(request), drawingIn(params));
     return NextResponse.json({ id });
   } catch (error) {
     return studioError(error);

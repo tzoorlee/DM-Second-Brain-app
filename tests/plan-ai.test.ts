@@ -31,6 +31,9 @@ class FakeModel implements StudioModel {
     this.checks.push({ system, prompt });
     return [];
   }
+  async suggestDrawing() {
+    return { generator: 'city', people: null, choices: [], reason: '' };
+  }
   async checkFronts() {
     return [];
   }

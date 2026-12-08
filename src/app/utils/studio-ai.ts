@@ -54,12 +54,21 @@ export interface FrontMove {
   interlude: string;
 }
 
+// How the AI would draw a place's map (see watabou.ts)
+export interface DrawingIdea {
+  generator: string;
+  people: number | null;
+  choices: string[];
+  reason: string;
+}
+
 // The model behind the Studio. The real one talks to Anthropic; tests use a fake.
 export interface StudioModel {
   name: string;
   streamTurn(params: TurnParams, onText: (text: string) => void): Promise<BetaMessage>;
   checkCoherence(system: string, prompt: string): Promise<IssueInput[]>;
   checkFronts(system: string, prompt: string): Promise<FrontMove[]>;
+  suggestDrawing(system: string, prompt: string): Promise<DrawingIdea>;
   available(): Promise<boolean>;
 }
 
@@ -484,6 +493,8 @@ const MovesSchema = z.object({
   ),
 });
 
+const DrawingSchema = z.object({ generator: z.string(), people: z.number().nullable(), choices: z.array(z.string()), reason: z.string() });
+
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
 const CONTEXT_BETA = 'context-management-2025-06-27';
@@ -558,6 +569,20 @@ export function createAnthropicModel(mode: StudioMode = 'setup'): StudioModel {
       // Not an empty list: the recaps would count as checked
       if (!response.parsed_output) throw new Error(`The model gave no answer about the fronts (${response.stop_reason}).`);
       return response.parsed_output.moves;
+    },
+    async suggestDrawing(system, prompt) {
+      const response = await api().beta.messages.parse({
+        model: name,
+        max_tokens: 16000,
+        betas: [FALLBACK_BETA],
+        fallbacks: 'default',
+        thinking: { type: 'adaptive' },
+        system,
+        messages: [{ role: 'user', content: prompt }],
+        output_config: { format: betaZodOutputFormat(DrawingSchema) },
+      });
+      if (!response.parsed_output) throw new Error(`The model gave no suggestion (${response.stop_reason}).`);
+      return response.parsed_output;
     },
     async available() {
       // A success holds for 5 minutes, a failure for 30 seconds

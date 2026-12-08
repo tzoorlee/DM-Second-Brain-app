@@ -7,6 +7,12 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.17.0] - 2026-12-09
+
+### Added
+
+- **Draw its map**, on a place's card in the Atlas: opens the right [Watabou generator](https://watabou.github.io) already filled in (city, village, inn or house, cave, dungeon), then takes the exported picture as the place's map. The AI can suggest the choices from the wiki page. The map keeps its choices and seed, for the DM only.
+
 ## [0.16.0] - 2026-12-08
 
 ### Added
