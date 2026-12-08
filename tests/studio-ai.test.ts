@@ -245,4 +245,23 @@ describe('Studio AI', () => {
     expect(system.slice(0, -1).every(b => !('cache_control' in b) || !b.cache_control)).toBe(true);
     expect(system.map(b => b.text).join('\n')).toContain('Tone and Atmosphere');
   });
+
+  it('leaves earlier thinking out of the next message, and keeps it within an exchange', async () => {
+    const thinking = { type: 'thinking', thinking: 'hm', signature: 's' } as unknown as Block;
+    const tool = toolUse('t1', 'propose_edit', { section: 'Tone and Atmosphere', new_text: 'Grim', reason: 'r' });
+    const model = new FakeModel([
+      () => message([thinking, tool], 'tool_use'),
+      () => message([thinking, text('Done')]),
+      () => message([thinking]),
+      () => message([text('ok')]),
+    ]);
+    await chat(2, 'one', model);
+    expect(JSON.stringify(model.calls[1].messages)).toContain('"thinking"');
+    await chat(2, 'two', model);
+    await chat(2, 'three', model);
+    const sent = model.calls[3].messages;
+    expect(JSON.stringify(sent)).not.toContain('"thinking"');
+    expect(sent[1]).toEqual({ role: 'assistant', content: [tool] });
+    expect(sent.every(m => m.content.length > 0)).toBe(true);
+  });
 });

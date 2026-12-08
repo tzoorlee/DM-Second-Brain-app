@@ -213,6 +213,18 @@ export function buildContext(n: number, message: string, replacing = false): str
 
 const newId = () => crypto.randomBytes(4).toString('hex');
 
+// The API ties a thinking block to the exact messages before it. The history is kept
+// without the campaign files sent at the time, so thinking from earlier exchanges would be
+// refused: it goes, and an answer that was nothing else goes with it.
+const withoutThinking = (messages: MessageParam[]): MessageParam[] =>
+  messages
+    .map(m =>
+      m.role === 'assistant' && Array.isArray(m.content)
+        ? { ...m, content: m.content.filter(b => b.type !== 'thinking' && b.type !== 'redacted_thinking') }
+        : m,
+    )
+    .filter(m => m.content.length > 0);
+
 // One exchange of the chat: the DM's message, the model's answer and any tool calls.
 // The state is saved only when the exchange completes, so a failure leaves the step as it was.
 export async function runChatTurn(n: number, message: string, model: StudioModel, emit: (e: StudioEvent) => void): Promise<StepState> {
@@ -231,7 +243,7 @@ export async function runChatTurn(n: number, message: string, model: StudioModel
     ],
   };
   // The context goes with this request only; the history keeps the DM's words
-  const sent: MessageParam[] = [...state.messages, turn];
+  const sent: MessageParam[] = [...withoutThinking(state.messages), turn];
   const saved: MessageParam[] = [...state.messages, { role: 'user', content: message }];
   const proposals: Proposal[] = [];
   const inconsistencies: Inconsistency[] = [];

@@ -22,6 +22,7 @@ Versions up to 0.3.2 were released as `dashboard/` inside the
 
 ### Fixed
 
+- World Studio chat: the second message of a conversation no longer fails with "Invalid `signature` in `thinking` block".
 - A page still loading when you switch to Player Safe no longer shows its secrets.
 
 ## [0.11.2] - 2026-10-19
