@@ -102,6 +102,20 @@ describe('Studio AI', () => {
     expect(blocks.at(-1)!.text).toBe('second');
   });
 
+  it('separates what it says before and after using a tool', async () => {
+    const say = (t: string) => (onText: (t: string) => void) => {
+      onText(t);
+      return message([text(t), toolUse('t1', 'report_inconsistency', {})], 'tool_use');
+    };
+    const end = (onText: (t: string) => void) => {
+      onText('Two');
+      onText('!');
+      return message([text('Two!')]);
+    };
+    const events = await chat(2, 'x', new FakeModel([say('One.'), end]));
+    expect(events.map(e => (e.type === 'text' ? e.text : '')).join('')).toBe('One.\n\nTwo!');
+  });
+
   it('turns propose_edit for an owned section into a pending proposal', async () => {
     const model = new FakeModel([
       () => message([toolUse('t1', 'propose_edit', { section: 'Tone and Atmosphere', new_text: '- Grim.', reason: 'You asked' })], 'tool_use'),

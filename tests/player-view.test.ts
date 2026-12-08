@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { newIngest, readWikiPage, stageMove, stagePage } from '../src/app/utils/ingest-state';
-import { playerView, publicChanges } from '../src/app/utils/player-view';
+import { highlights, playerView, publicChanges } from '../src/app/utils/player-view';
 import { isolateEnv, makeCampaign, makeTempDir, writePage } from './helpers';
 
 const md = (front: string, body = '# Hilda\n\nKeeps the inn.') => `---\ntype: npc\n${front}\n---\n\n${body}\n`;
@@ -53,5 +53,30 @@ describe('What players see', () => {
     expect(stage('interlude-2026-01-01-fire')).toEqual(['npcs/hidden.md', 'npcs/new-public.md', 'npcs/public.md']);
     expect(stage('design-initial')).toEqual(['npcs/hidden.md', 'npcs/new-public.md', 'npcs/public.md']);
     expect(stage('session-01')).toEqual([]);
+  });
+
+  it('says what to check first in a session: what opens up, secrets that moved, new statuses', () => {
+    const secret = '\n\n## Secrets (DM only)\n\n- A spy.\n- Old.';
+    const page = (front: string, body: string) => `---\ntype: npc\n${front}\n---\n\n# X\n\n${body}\n`;
+    const cases: Record<string, [string | null, string, string | undefined]> = {
+      'npcs/met.md': [page('pg_known: false', 'a'), page('pg_known: true', 'a'), 'Players will now see this page'],
+      'npcs/out.md': [page('a: 1', `x${secret}`), page('a: 1', 'x\n\nA spy.\n\n## Secrets (DM only)\n\n- Old.'), 'Text left its Secrets'],
+      'npcs/dead.md': [page('status: alive', 'a'), page('status: dead', 'a'), 'Status: alive → dead'],
+      'npcs/hidden.md': [page('pg_known: true', 'a'), page('pg_known: false', 'a'), 'Players will no longer see this page'],
+      'npcs/routine.md': [page('status: alive', `a${secret}`), page('status: alive', `a b${secret}\n- More.`), undefined],
+      'npcs/new.md': [null, page('status: alive', 'a'), undefined],
+    };
+    for (const [p, [before]] of Object.entries(cases)) {
+      if (before === null) continue;
+      fs.mkdirSync(path.join(root, 'wiki/npcs'), { recursive: true });
+      fs.writeFileSync(path.join(root, 'wiki', p), before);
+    }
+    const s = newIngest('session-01');
+    for (const [p, [, after]] of Object.entries(cases)) {
+      readWikiPage(s, p);
+      stagePage(s, p, after);
+    }
+    stagePage(s, 'index.md', '# Index\n');
+    expect(highlights(s)).toEqual(Object.fromEntries(Object.entries(cases).flatMap(([p, [, , why]]) => (why ? [[p, why]] : []))));
   });
 });

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import ChatText from '../ChatText';
 import { IngestView, SourceInfo } from './api';
 
 export interface Bubble {
@@ -133,7 +134,7 @@ export default function IngestChat({ session, view, aiAvailable, terminalCommand
           b.who === 'staged' ? (
             <div key={i} className="ingest-staged">✎ {b.text}</div>
           ) : (
-            <div key={i} className={`studio-bubble ${b.who}`}>{b.text || (live.busy && b.who === 'ai' ? '…' : '')}</div>
+            <div key={i} className={`studio-bubble ${b.who}`}>{b.who === 'ai' && b.text ? <ChatText text={b.text} /> : b.text || (live.busy ? '…' : '')}</div>
           ),
         )}
         {live.error && <div className="studio-error" role="alert">{live.error}</div>}

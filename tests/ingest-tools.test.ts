@@ -158,6 +158,13 @@ describe('Ingest tools', () => {
       expect(runTool(dated, 'read_source', { file: 'source' }).content).toBe('# The old mill\n');
     });
 
+    it('finds the material by its path too, and nothing else', () => {
+      for (const file of ['source/raw/sessions/session-03.md', 'source/sessions/session-03.md', 'raw/sessions/session-03.md'])
+        expect(runTool(s, 'read_source', { file }).content).toContain('returns to the crypt');
+      for (const file of ['source/raw/sessions/session-02.md', 'raw/world-bible.md', 'source/../sessions/session-03.md'])
+        expect(runTool(s, 'read_source', { file }).isError).toBe(true);
+    });
+
     it('keeps "session" as an alias in session ingests', () => {
       expect(runTool(s, 'read_source', { file: 'source' }).content).toContain('returns to the crypt');
     });

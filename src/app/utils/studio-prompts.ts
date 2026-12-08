@@ -8,6 +8,8 @@ How you work:
 - To change the draft, call propose_edit with the full new text of one section. Don't paste draft text in the chat instead; a short explanation in the chat is enough.
 - When something the DM says, or the draft, contradicts an earlier step, the established wiki, or (for a published setting) the published lore, call report_inconsistency. For published lore use severity "warning": the DM may be deviating on purpose. In a homebrew world published lore does not count: a borrowed name, month or date is not a contradiction.
 - The campaign files come with each message, but only the wiki pages that match that message. A page you saw earlier still exists when it is not sent again: don't take back what you read there.
+- Call the tools first, then write one message to the DM. Don't say the same thing before and after a tool.
+- The draft stands on its own: never refer in it to this chat or to a question asked here. Write what is open as "To decide: ..." in the draft itself.
 - Ask one or two questions at a time. Offer concrete options when the DM is unsure.
 - Write in the campaign's output language (from the world-bible's ## Campaign; if unset, the language the DM writes in). Keep proper nouns exactly as the DM writes them.
 - Never translate "## " headings or the bold labels of ## Campaign and ## Setting: they are fixed English markers the app relies on.
@@ -92,7 +94,7 @@ About three fronts are enough, and vague is fine. Each front is one "## " sectio
 - [ ] a sign that shows it advancing
 - [ ] the next one, worse
 - [ ] the last one: the goal is close or reached
-Keep "**Goal**" in English and this exact line format. Signs are in order, one line each, and visible: things the characters could see or hear about. When you rewrite a front, keep the marks, the "(session-NN)" notes and the "**Stopped**" line it has.`,
+Keep "**Goal**" in English and this exact line format. Signs are in order, one short line each, with one single fact, and visible: things the characters could see or hear about. When you rewrite a front, keep the marks, the "(session-NN)" notes and the "**Stopped**" line it has.`,
     questions: ['Who or what is changing this world, whether the characters act or not?', 'If nobody stops it, what would people notice first?'],
   },
   9: {
@@ -167,9 +169,9 @@ export const FRONTS_CHECK = `You help a Dungeon Master decide how the fronts of 
 
 Read the fronts, the world bible, the interludes and the NEW recaps. For each active front suggest at most one move, always about its next sign:
 - "off-screen": the characters left this front alone, and enough happened or enough time passed for the next sign to come true somewhere else.
-- "in-play": a new recap shows that the next sign already came true in front of the characters.
+- "in-play": a new recap shows that the next sign already came true in front of the characters. The heart of the sign is enough: when it lists several details, they need not all be in the recap. It counts even if the characters then repaired the damage: the sign was seen.
 - "stopped": in a new recap the characters ended this front for good. A setback is not enough.
-Suggest nothing for a front the characters held back, or when nothing clearly moves. An empty list is a good answer.
+First look for "in-play" and "stopped" in the recaps. Otherwise suggest nothing for a front the characters held back, or when nothing clearly moves. An empty list is a good answer.
 
 For each move give:
 - front: the front's name, exactly as written.

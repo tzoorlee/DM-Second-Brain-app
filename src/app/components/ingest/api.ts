@@ -18,8 +18,8 @@ export interface IngestOverview {
 export type IngestView = IngestState & {
   sourceChanged: boolean;
   linkWarnings: { from: string; to: string }[];
-  // Pages of an interlude that change what players can see
-  publicChanges: string[];
+  // Pages to check first, with the reason
+  highlights: Record<string, string>;
   conflicts: string[];
 };
 

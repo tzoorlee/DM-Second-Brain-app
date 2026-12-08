@@ -74,7 +74,7 @@ export default function FrontsGroup({ view: initial, aiAvailable, onOpenItem, on
 
   const suggestion = (s: Suggestion) => (
     <div className="front-suggestion">
-      <p><strong>{MOVE[s.kind](s)}</strong></p>
+      <p>{s.front}: <strong>{MOVE[s.kind](s)}</strong></p>
       <p>{s.reason}</p>
       {dating === s.id ? (
         <form
@@ -99,6 +99,13 @@ export default function FrontsGroup({ view: initial, aiAvailable, onOpenItem, on
     </div>
   );
 
+  const signRow = (front: Front, sign: Front['signs'][number], k = 0) => (
+    <label key={`${k}-${sign.text}`} className="front-sign">
+      <input type="checkbox" checked={sign.done} disabled={busy} onChange={e => act({ action: 'mark', front: front.name, sign: sign.text, done: e.target.checked })} />
+      <span>{sign.text}<small>{sessionNote(sign.session)}</small></span>
+    </label>
+  );
+
   const row = (front: Front, i: number) => (
     <li key={`${i}-${front.name}`} className={`front ${front.state}`}>
       <div className="front-head">
@@ -110,19 +117,17 @@ export default function FrontsGroup({ view: initial, aiAvailable, onOpenItem, on
           </button>
         )}
       </div>
-      {front.goal && <small>{front.goal}</small>}
-      {front.signs.map((sign, k) => (
-        <label key={`${k}-${sign.text}`} className="front-sign">
-          <input type="checkbox" checked={sign.done} disabled={busy} onChange={e => act({ action: 'mark', front: front.name, sign: sign.text, done: e.target.checked })} />
-          <span>{sign.text}<small>{sessionNote(sign.session)}</small></span>
-        </label>
-      ))}
+      {front.state === 'active' && front.signs.filter(sign => !sign.done).slice(0, 1).map(sign => signRow(front, sign))}
+      <details>
+        <summary>Goal and signs · {front.signs.filter(sign => sign.done).length}/{front.signs.length}</summary>
+        {front.goal && <small>{front.goal}</small>}
+        {front.signs.map((sign, k) => signRow(front, sign, k))}
+      </details>
       {view.reminders.filter(r => r.front === front.name).map(r => (
         <p key={r.item} className="front-reminder">
           Interlude still to write: <button type="button" className="link-button" onClick={() => onOpenItem(r.item)}>{r.sign}</button>
         </p>
       ))}
-      {view.suggestions.filter(s => s.front === front.name).map(s => <div key={s.id}>{suggestion(s)}</div>)}
     </li>
   );
 
@@ -138,6 +143,7 @@ export default function FrontsGroup({ view: initial, aiAvailable, onOpenItem, on
       )}
       {view.skipped > 0 && <p className="front-note">The last check read only the 5 latest recaps and left out {view.skipped}.</p>}
       {error && <p className="studio-error" role="alert">{error}</p>}
+      {view.suggestions.map(s => <div key={s.id}>{suggestion(s)}</div>)}
       <ul className="fronts">{view.fronts.map(row)}</ul>
     </details>
   );
