@@ -28,7 +28,7 @@ interface DraftPanelProps {
 // The page remounts this panel (key) when the step changes; within a step the
 // panel keeps its own text and takes the server's draft after an accepted proposal
 export default function DraftPanel({ step, title, fileLabel, readOnly = false, ingestCommand, plan, aiAvailable, onOpenItem, onChanged }: DraftPanelProps) {
-  // A written + Prepare file can be ingested in the app; interludes only from a terminal for now
+  // Written preparations and interludes can be ingested in the app
   const ingestId = idForItemFile(fileLabel);
   const [text, setText] = useState(step.draft);
   // Session plans and fronts: the file this text started from, so ticks made meanwhile are kept

@@ -3,7 +3,9 @@ import path from 'path';
 import matter from 'gray-matter';
 import { getCampaignRoot } from './vault';
 
-export { splitDmSecrets } from './secrets';
+import { splitDmSecrets } from './secrets';
+
+export { splitDmSecrets };
 
 export interface EntityFrontmatter {
   type?: string;
@@ -31,7 +33,9 @@ export interface Entity {
 export { getCampaignRoot };
 
 export function parseMarkdown(content: string): { frontmatter: EntityFrontmatter; body: string } {
-  const { data, content: body } = matter(content);
+  // With options: without them gray-matter caches a failed parse, and the next read returns
+  // the page with no frontmatter, so a hidden page would become public
+  const { data, content: body } = matter(content, {});
   return { frontmatter: data as EntityFrontmatter, body: body.trim() };
 }
 
@@ -87,9 +91,9 @@ export function getAllEntities(files: WikiFile[] = listWikiFiles()): Entity[] {
       const fileContent = fs.readFileSync(absolutePath, 'utf-8');
       const { frontmatter, body } = parseMarkdown(fileContent);
       
-      // Infer title from file name or first H1
+      // Infer title from file name or first H1 (never one in the DM-only section)
       let title = path.basename(absolutePath, '.md');
-      const h1Match = body.match(/^#\s+(.+)$/m);
+      const h1Match = splitDmSecrets(body).publicBody.match(/^#\s+(.+)$/m);
       if (h1Match) {
         title = h1Match[1].trim();
       }

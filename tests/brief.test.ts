@@ -90,15 +90,17 @@ describe('Where we left off', () => {
 
   it('warns about sources not ingested yet', () => {
     write('raw/interludes/README.md', 'x');
-    write('raw/interludes/2026-10-20-fire.md', '# Fire');
+    write('raw/interludes/2026-10-20-fire.md', '---\ndate_in_world: x\nafter_session: session-13\n---\n\n# Fire');
+    write('raw/interludes/2026-10-21-fog.md', '# Fog');
     write('raw/worldbuilding/2026-10-21-Bad Name.md', '# Bad');
     write('wiki/log.md', '# Log\n\n## [x | session-13] ingest — The Tower\n');
     const { warnings } = buildBrief();
-    expect(warnings.map(w => w.ingestId)).toEqual(['session-14', undefined, undefined]);
-    expect(warnings[1].text).toContain('Bad Name.md');
-    expect(warnings[2].command).toContain('interlude ingest of raw/interludes/2026-10-20-fire.md');
+    expect(warnings.map(w => w.ingestId)).toEqual(['session-14', 'interlude-2026-10-20-fire', undefined, undefined]);
+    expect(warnings[2].text).toContain('2026-10-21-fog.md');
+    expect(warnings[2].text).toContain('add date_in_world');
+    expect(warnings[3].text).toContain('Bad Name.md');
     fs.rmSync(path.join(root, 'raw/worldbuilding'), { recursive: true });
-    write('wiki/log.md', '# Log\n\n## [x | session-13] a\n## [x | session-14] b\n## [x] interlude (raw/interludes/2026-10-20-fire.md)\n');
+    write('wiki/log.md', '# Log\n\n## [x | session-13] a\n## [x | session-14] b\n## [x] interlude (raw/interludes/2026-10-20-fire.md)\n## [x] interlude (raw/interludes/2026-10-21-fog.md)\n');
     expect(buildBrief().warnings).toEqual([]);
   });
 

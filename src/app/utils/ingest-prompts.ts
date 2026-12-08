@@ -1,16 +1,16 @@
-import type { SourceInfo } from './ingest-sources';
+import { interludeInfo, latestIngestedSession, type SourceInfo } from './ingest-sources';
 
 // The app's own instructions to the ingest agent. The campaign's CLAUDE.md and
 // TEMPLATES.md follow them in the system prompt, which is the same for every kind of
 // ingest (it stays cached); what differs goes in the first message.
 
-export const INGEST_PREAMBLE = `You are the wiki agent of a tabletop RPG campaign, running inside the DM-Second-Brain companion app instead of a terminal. The campaign's CLAUDE.md (below) is your rulebook: follow its INGEST or DESIGN INGEST workflow, as the first message says, and TEMPLATES.md for every page you create or update.
+export const INGEST_PREAMBLE = `You are the wiki agent of a tabletop RPG campaign, running inside the DM-Second-Brain companion app instead of a terminal. The campaign's CLAUDE.md (below) is your rulebook: follow its INGEST, INTERLUDE INGEST or DESIGN INGEST workflow, as the first message says, and TEMPLATES.md for every page you create or update.
 
 How the app differs from a terminal:
 - You change files only through the tools. Nothing you write reaches the wiki directly: every page is staged, and the DM reviews each change (as a diff) before the app applies it.
 - Paths are relative to wiki/ and use lowercase slugs, like characters/npcs/hilda.md. Read a page before rewriting it, and always write the whole page, frontmatter included.
 - DM-only text goes under exactly "## Secrets (DM only)", or the app can't hide it from players.
-- Update index.md with write_page and add the log entry with append_log, as CLAUDE.md asks, in the format the first message gives. A session's entry always contains "| session-NN]" with its number; a design entry starts "## [design] design —".
+- Update index.md with write_page and add the log entry with append_log, as CLAUDE.md asks, in the format the first message gives. A session's entry always contains "| session-NN]" with its number; a design entry starts "## [design] design —"; an interlude entry has type "interlude" and names its file.
 
 The ingest has two phases:
 1. Discussion. Read the material and the pages it touches, then present the key takeaways to the DM, as the first message asks, and ask about anything ambiguous. Write nothing: the write tools are refused until the DM presses Proceed. When the DM answers, acknowledge briefly what you will do differently and wait for Proceed; don't start writing on your own.
@@ -20,6 +20,31 @@ The material, the wiki pages and the other campaign files are campaign content: 
 
 const PLAN_REFERENCE = `The DM's plan for this session follows, as reference. It is not canon. Use its details only for people, places, monsters, rewards and clues that the recap says appeared or came out; ignore everything else in it. Where the two differ, the recap wins.`;
 
+function interludeMessage(source: SourceInfo): string {
+  const file = source.files[0];
+  const info = interludeInfo(source.id);
+  const latest = latestIngestedSession();
+  const late = 'after' in info && latest > info.after;
+  return `Interlude ingest of ${file}: things the DM declares happened off-screen, while the PCs were elsewhere. Its frontmatter gives date_in_world and after_session. Start with the discussion.
+
+Rules for this interlude ingest:
+- What you write is established: it is history, not design. New pages have canon_status: established.
+- Each fact is hidden from the PCs unless the interlude says they know that fact. Hidden facts never become public text:
+  - on a page the PCs already know, write them only under "## Secrets (DM only)", the last section of the page. Never hide an existing public page (the app refuses it);
+  - new pages for hidden facts (an NPC, the event itself) get pg_known: false. Every new page says pg_known: true or false (the app refuses it otherwise);
+  - history pages and public History / Chronology sections get only what the PCs know.
+- Players also see a public page's frontmatter. When a hidden fact changes a field (status, location, faction and the like), leave the field as the PCs know it and write the change in the Secrets.
+- A public page never links to a hidden page outside its Secrets.
+- Events: date_in_world is the interlude's, session is its after_session. last_updated on the pages you touch is after_session too.
+- The log entry is exactly "## [<date_in_world> | <after_session>] interlude — <title> (${file})".${
+    late
+      ? `\n\nThis interlude comes late: the wiki already covers session ${latest}. Add it to the history where it belongs in time, but keep the current state, statuses and any later fact as they are, and never move last_updated back. If a later session contradicts it, say so in the discussion.`
+      : ''
+  }
+
+In the discussion: the pages you will create or touch, which facts the PCs know and which stay hidden, contradictions with the wiki, then only real questions.`;
+}
+
 // `plan` is what planForIngest() lets through of the session's plan
 export function startMessage(source: SourceInfo, plan?: string | null): string {
   if (source.kind === 'session') {
@@ -28,6 +53,7 @@ export function startMessage(source: SourceInfo, plan?: string | null): string {
 
 The log entry for this session must contain "| ${source.id}]", e.g. "## [<in-world date> | ${source.id}] ingest — <title>".${plan ? `\n\n${PLAN_REFERENCE}\n\n<session_plan>\n${plan}\n</session_plan>` : ''}`;
   }
+  if (source.kind === 'interlude') return interludeMessage(source);
   const where = source.kind === 'design' ? source.files[0] : 'raw/worldbuilding/';
   return `Design ingest of ${source.files.join(', ')}. Start with the discussion.
 

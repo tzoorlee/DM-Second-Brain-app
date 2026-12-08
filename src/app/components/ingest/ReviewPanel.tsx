@@ -17,6 +17,12 @@ export function leftOut(changes: Change[]): { pending: string[]; asked: string[]
   return { pending: open.filter(c => !c.note).map(c => c.path), asked: open.filter(c => c.note).map(c => c.path) };
 }
 
+// Where an interlude changes what players see: the pages to check first
+export const publicFirst = (changes: Change[], publicChanges: string[]): Change[] => [
+  ...changes.filter(c => publicChanges.includes(c.path)),
+  ...changes.filter(c => !publicChanges.includes(c.path)),
+];
+
 const mark = (c: Change) => (c.review === 'approved' ? '✓' : c.review === 'rejected' ? '✗' : c.note ? '✎' : '•');
 
 interface ReviewPanelProps {
@@ -28,7 +34,7 @@ interface ReviewPanelProps {
 }
 
 export default function ReviewPanel({ view, busy, onChanged, onRequestChanges, onApplied }: ReviewPanelProps) {
-  const [selected, setSelected] = useState<string | null>(view.changes[0]?.path ?? null);
+  const [selected, setSelected] = useState<string | null>(publicFirst(view.changes, view.publicChanges)[0]?.path ?? null);
   const [page, setPage] = useState<{ before: string | null; after: string | null } | null>(null);
   const [note, setNote] = useState('');
   const [asking, setAsking] = useState(false);
@@ -106,9 +112,15 @@ export default function ReviewPanel({ view, busy, onChanged, onRequestChanges, o
       </div>
       {view.summary && <p className="ingest-summary">{view.summary}</p>}
 
+      {view.publicChanges.length > 0 && (
+        <div className="studio-issue warning" role="status">
+          {view.publicChanges.length} page{view.publicChanges.length === 1 ? ' changes' : 's change'} what players see: check {view.publicChanges.length === 1 ? 'it' : 'them'} first.
+        </div>
+      )}
+
       <div className="ingest-changes">
         {GROUPS.map(g => {
-          const items = view.changes.filter(g.of);
+          const items = publicFirst(view.changes.filter(g.of), view.publicChanges);
           if (!items.length) return null;
           return (
             <div key={g.title}>
@@ -123,6 +135,7 @@ export default function ReviewPanel({ view, busy, onChanged, onRequestChanges, o
                       onClick={() => select(c.path)}
                     >
                       <span aria-hidden="true">{mark(c)}</span> {c.kind === 'moved' ? `${c.from} → ${c.path}` : c.path}
+                      {view.publicChanges.includes(c.path) && <span className="ingest-public">Players will see this</span>}
                     </button>
                   </li>
                 ))}
@@ -152,6 +165,9 @@ export default function ReviewPanel({ view, busy, onChanged, onRequestChanges, o
             </form>
           )}
           {change.note && !asking && <p className="studio-step-usage">Asked: {change.note}</p>}
+          {view.publicChanges.includes(change.path) && (
+            <p className="ingest-public">Players will see this: check that the text and fields above &quot;Secrets (DM only)&quot; hold only what their characters know.</p>
+          )}
           {page ? <DiffView before={page.before} after={page.after} /> : <p className="studio-step-usage">Loading…</p>}
         </div>
       )}

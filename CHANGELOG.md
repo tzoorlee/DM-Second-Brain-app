@@ -7,6 +7,20 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.14.0] - 2026-12-08
+
+### Added
+
+- Interlude ingest in the app, from the World Studio, the Ingest page and "Where we left off". Hidden facts stay out of public pages, and the review marks the pages where what players see changes.
+- Interludes written by hand with a wrong name or frontmatter are listed with what to fix.
+
+### Fixed
+
+- The log line of an interlude no longer makes the session it follows look ingested. If you ingested interludes from a terminal, check the Ingest page for sessions that were skipped.
+- A hidden page with invalid frontmatter could become visible in Player Safe after another page changed. It is now never shown until it is fixed.
+- A page's title is never taken from its DM-only section.
+- Renaming or deleting a file while its ingest is open no longer blocks every other ingest.
+
 ## [0.13.0] - 2026-12-08
 
 ### Added

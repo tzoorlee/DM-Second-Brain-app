@@ -82,7 +82,6 @@ export default function BriefPanel({ draft, aiAvailable, onReuse, onOpenItem, on
           {brief.warnings.map(w => (
             <li key={w.text}>
               {w.text} {w.ingestId && <Link href={`/ingest?source=${w.ingestId}`}>Ingest it →</Link>}
-              {w.command && <pre className="studio-command">{w.command}</pre>}
             </li>
           ))}
         </ul>

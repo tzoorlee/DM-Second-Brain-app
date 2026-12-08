@@ -7,7 +7,7 @@ const LABELS: Record<SourceInfo['status'], string> = {
   'not-ingested': 'Not ingested',
   'in-progress': 'In progress',
   ingested: 'Ingested',
-  'invalid-name': 'Rename to YYYY-MM-DD-<slug>.md',
+  'invalid-name': 'To fix',
 };
 
 interface SourceListProps {
@@ -36,7 +36,7 @@ function Group({ title, sources, current, onSelect, empty }: SourceListProps & {
                 <span className="studio-step-mark" aria-hidden="true">{MARKS[s.status]}</span>
                 <span className="studio-step-title">
                   {s.title}
-                  <span className="studio-step-usage">{LABELS[s.status]}</span>
+                  <span className="studio-step-usage">{s.status === 'invalid-name' ? s.note : LABELS[s.status]}</span>
                 </span>
               </button>
             </li>
@@ -47,7 +47,7 @@ function Group({ title, sources, current, onSelect, empty }: SourceListProps & {
   );
 }
 
-// Sessions and design material, each its own queue
+// Sessions, interludes and design material, each its own queue
 export default function SourceList({ sources, current, onSelect }: SourceListProps) {
   return (
     <nav className="studio-steps" aria-label="What to ingest">
@@ -59,8 +59,15 @@ export default function SourceList({ sources, current, onSelect }: SourceListPro
         empty="No recaps in raw/sessions/ yet. Save one from the dashboard."
       />
       <Group
+        title="Interludes"
+        sources={sources.filter(s => s.kind === 'interlude')}
+        current={current}
+        onSelect={onSelect}
+        empty="No interludes yet. Write them in the World Studio."
+      />
+      <Group
         title="Design"
-        sources={sources.filter(s => s.kind !== 'session')}
+        sources={sources.filter(s => s.kind.startsWith('design'))}
         current={current}
         onSelect={onSelect}
         empty="No design files in raw/worldbuilding/ yet. Write them in the World Studio."

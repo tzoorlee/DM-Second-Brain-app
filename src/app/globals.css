@@ -1453,6 +1453,12 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   text-decoration: line-through;
 }
 
+.ingest-public {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--accent-gold);
+}
+
 .ingest-page,
 .ingest-note {
   display: flex;
