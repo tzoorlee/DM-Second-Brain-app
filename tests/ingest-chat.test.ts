@@ -32,7 +32,7 @@ describe('Ingest chat', () => {
 
   it('finds the ingest id of a Studio item file', () => {
     expect(idForItemFile('raw/worldbuilding/2026-10-05-the-old-mill.md')).toBe('design-2026-10-05-the-old-mill');
-    expect(idForItemFile('raw/interludes/2026-10-05-the-storm.md')).toBeNull();
+    expect(idForItemFile('raw/interludes/2026-10-05-the-storm.md')).toBe('interlude-2026-10-05-the-storm');
     expect(idForItemFile('raw/worldbuilding/regions.md')).toBeNull();
   });
 

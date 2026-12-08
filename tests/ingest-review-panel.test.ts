@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leftOut } from '../src/app/components/ingest/ReviewPanel';
+import { leftOut, publicFirst } from '../src/app/components/ingest/ReviewPanel';
 
 describe('Review panel', () => {
   it('counts pages left out of apply, including those with a change request not sent', () => {
@@ -11,5 +11,10 @@ describe('Review panel', () => {
         { path: 'd.md', kind: 'changed', review: 'rejected' },
       ]),
     ).toEqual({ pending: ['b.md'], asked: ['c.md'] });
+  });
+
+  it('puts the pages that change what players see first', () => {
+    const c = (path: string) => ({ path, kind: 'new', review: 'pending' }) as const;
+    expect(publicFirst([c('a'), c('b'), c('c'), c('d')], ['d', 'b']).map(x => x.path)).toEqual(['b', 'd', 'a', 'c']);
   });
 });

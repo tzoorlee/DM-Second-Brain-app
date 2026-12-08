@@ -18,6 +18,8 @@ export interface IngestOverview {
 export type IngestView = IngestState & {
   sourceChanged: boolean;
   linkWarnings: { from: string; to: string }[];
+  // Pages of an interlude that change what players can see
+  publicChanges: string[];
   conflicts: string[];
 };
 
@@ -77,10 +79,10 @@ export const ingestApi = {
   requestChanges: (id: string, onEvent: (e: IngestEvent) => void) => stream(`/api/ingest/${id}/changes`, {}, onEvent),
 };
 
-// The ingest id of a Studio item's file: a dated design file (+ Prepare). Interludes have none yet.
+// The ingest id of a Studio item's file: a dated design file (+ Prepare) or an interlude
 export function idForItemFile(file: string): string | null {
-  const m = /^raw\/worldbuilding\/(\d{4}-\d{2}-\d{2}-[a-z0-9-]+)\.md$/.exec(file);
-  return m ? `design-${m[1]}` : null;
+  const m = /^raw\/(worldbuilding|interludes)\/(\d{4}-\d{2}-\d{2}-[a-z0-9-]+)\.md$/.exec(file);
+  return m ? `${m[1] === 'interludes' ? 'interlude' : 'design'}-${m[2]}` : null;
 }
 
 // The source to show: the one asked for if it exists, else the open ingest, the first not

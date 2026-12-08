@@ -96,6 +96,7 @@ export default function IngestChat({ session, view, aiAvailable, terminalCommand
               The agent reads the material, discusses it with you, then prepares the wiki changes. Nothing reaches the wiki until you review and
               apply them.
             </p>
+            {session.note && <div className="studio-issue warning" role="status">{session.note} You can ingest this one anyway.</div>}
             {phase === 'discarded' && <p className="studio-step-usage">The previous ingest of this was discarded.</p>}
             <div>
               <button type="button" onClick={onStart} disabled={live.busy}>{live.busy ? 'Starting…' : 'Start ingest'}</button>
