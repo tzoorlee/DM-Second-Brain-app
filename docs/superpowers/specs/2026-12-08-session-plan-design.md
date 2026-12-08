@@ -77,7 +77,7 @@ Each clue is a checkbox line, readable in any editor:
 - `- [-] text`: discarded by the DM
 
 Saving a new version of a plan keeps the marks already on disk for clues whose text did
-not change. A plan is editable until its session's recap exists, then read-only.
+not change. A mark the DM changed in the draft itself wins over the file. A plan is editable until its session's recap exists, then read-only.
 
 ## 2. The brief: "Where we left off"
 

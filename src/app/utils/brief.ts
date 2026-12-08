@@ -38,6 +38,7 @@ const PC_CHARS = 1500;
 
 const field = (e: Entity, name: string) => String(e.frontmatter[name] ?? '').trim().toLowerCase();
 const pagePath = (e: Entity) => e.relativePath.split(path.sep).join('/');
+const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 const withoutTitle = (body: string) => body.replace(/^#\s+.+$/m, '').trim();
 
 // The page's first words, without headings and list marks
@@ -47,19 +48,27 @@ function toPage(e: Entity): BriefPage {
     .filter(l => l.trim() && !l.startsWith('#'))
     .map(l => l.replace(/^\s*[-*+]\s+/, '').trim())
     .join(' ');
-  return { title: e.title, path: pagePath(e), type: field(e, 'type'), summary: text.slice(0, SUMMARY_CHARS) };
+  return { title: e.title, path: pagePath(e), type: field(e, 'type'), summary: cut(text, SUMMARY_CHARS) };
+}
+
+// The first and last "## " sections, or the whole text when it has none
+function firstAndLast(body: string): [string, string] {
+  const sections = body.split(/^## .*$/m).slice(1);
+  if (!sections.length) return [withoutTitle(body), ''];
+  return [sections[0], sections.length > 1 ? sections[sections.length - 1] : ''];
 }
 
 function toPc(e: Entity): Brief['pcs'][number] {
   const sections = getSections(e.body, ['Current State', 'Relationships']);
-  // Page headings follow the campaign's language: when they are translated, the public
-  // part of the page stands in for the two sections
+  // Page headings follow the campaign's language: when they are translated, the two
+  // sections are found by their place in the template, first and last
   const translated = !/^## Current State\s*$/m.test(e.body);
+  const [state, relationships] = translated ? firstAndLast(splitDmSecrets(e.body).publicBody) : [sections['Current State'], sections.Relationships];
   return {
     title: e.title,
     path: pagePath(e),
-    state: translated ? withoutTitle(splitDmSecrets(e.body).publicBody).slice(0, PC_CHARS) : sections['Current State'].trim(),
-    relationships: sections.Relationships.trim(),
+    state: cut(state.trim(), PC_CHARS),
+    relationships: cut(relationships.trim(), PC_CHARS),
   };
 }
 

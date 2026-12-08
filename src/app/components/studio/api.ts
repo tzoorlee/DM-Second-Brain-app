@@ -43,7 +43,8 @@ export interface StudioOverview {
   steps: StepSummary[];
 }
 
-export type StepWithDraft = StepState & { draft: string };
+// `unsaved`: a session plan's draft has changes its file doesn't have yet
+export type StepWithDraft = StepState & { draft: string; unsaved?: boolean };
 
 async function json<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => ({}));

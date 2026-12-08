@@ -119,4 +119,9 @@ describe('Where we left off', () => {
     expect(res.status).toBe(200);
     expect((await res.json()).leftovers).toEqual([]);
   });
+
+  it('keeps the ties of a translated PC page however long its history grows', () => {
+    writePage(root, 'characters/pcs/nerea.md', { type: 'pc' }, `# Nerea\n\n## Stato attuale\n- Cerca Ilda\n\n## Cronologia\n${'- Evento\n'.repeat(500)}\n## Legami\n- Berto\n\n## Secrets (DM only)\n- X`);
+    expect(buildBrief().pcs).toEqual([{ title: 'Nerea', path: 'characters/pcs/nerea.md', state: '- Cerca Ilda', relationships: '- Berto' }]);
+  });
 });

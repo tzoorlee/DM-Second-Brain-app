@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import EntitySheet, { ModeSwitch } from '../components/EntitySheet';
 import { latestRequest } from '../components/latest-request';
 import NotesPanel from '../components/NotesPanel';
 import PlanView from '../components/table/PlanView';
+import { takesText } from '../components/table/takes-text';
 import { fetchInMode, useWiki } from '../components/useWiki';
 import { useSessionNotes } from '../components/useSessionNotes';
 import VaultSetup from '../components/VaultSetup';
@@ -22,8 +23,6 @@ interface PlanAnswer {
   plan: string | null;
 }
 
-const isTyping = (el: Element | null) => el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
-
 // The DM's screen during play: the session plan, the notes, and a search always at hand
 export default function TablePage() {
   const [vault, setVault] = useState<VaultInfo | null>(null);
@@ -34,6 +33,8 @@ export default function TablePage() {
   const [tab, setTab] = useState<'plan' | 'notes'>('plan');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<EntitySummary[]>([]);
+  // The query the results answer
+  const [answered, setAnswered] = useState('');
   const [active, setActive] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
   const searchRequests = useRef(latestRequest());
@@ -75,6 +76,11 @@ export default function TablePage() {
     load();
   }, [ready, mode]);
 
+  const search = useCallback(async (q: string) => {
+    const data = await fetchInMode<{ entities: EntitySummary[] }>(searchRequests.current, m => `/api/search?${new URLSearchParams({ q, mode: m })}`);
+    return data && data.entities.slice(0, 8);
+  }, []);
+
   useEffect(() => {
     if (!ready) return;
     const timer = setTimeout(async () => {
@@ -83,14 +89,15 @@ export default function TablePage() {
         setResults([]);
         return;
       }
-      const data = await fetchInMode<{ entities: EntitySummary[] }>(searchRequests.current, m => `/api/search?${new URLSearchParams({ q: query, mode: m })}`);
-      if (data) {
-        setResults(data.entities.slice(0, 8));
+      const found = await search(query);
+      if (found) {
+        setResults(found);
+        setAnswered(query);
         setActive(0);
       }
     }, 120);
     return () => clearTimeout(timer);
-  }, [ready, query, mode]);
+  }, [ready, query, mode, search]);
 
   const clearSearch = () => {
     searchRequests.current.next();
@@ -102,7 +109,7 @@ export default function TablePage() {
   // "/" goes to the search; Esc closes the results first, then the sheet
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(document.activeElement)) {
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !takesText(document.activeElement as HTMLInputElement | null)) {
         e.preventDefault();
         searchRef.current?.focus();
       } else if (e.key === 'Escape' && !e.defaultPrevented) {
@@ -123,7 +130,14 @@ export default function TablePage() {
     wiki.open(page.relativePath);
   };
 
-  const onSearchKey = (e: React.KeyboardEvent) => {
+  const onSearchKey = async (e: React.KeyboardEvent) => {
+    // Enter typed before the results caught up: search now, then open the first
+    if (e.key === 'Enter' && query.trim() && answered !== query) {
+      e.preventDefault();
+      const found = await search(query);
+      if (found?.length) pick(found[0]);
+      return;
+    }
     if (!results.length) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();

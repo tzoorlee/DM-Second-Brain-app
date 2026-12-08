@@ -1790,3 +1790,8 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
 .plan .markdown > :last-child {
   margin-bottom: 0;
 }
+
+.studio-unsaved {
+  font-size: 13px;
+  color: var(--warning);
+}

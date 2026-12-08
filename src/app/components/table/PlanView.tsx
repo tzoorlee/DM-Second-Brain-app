@@ -47,6 +47,12 @@ export default function PlanView({ plan, pending, locked, onTick, linkProps }: P
             {markdown(plan.sections[h])}
           </section>
         ))}
+        {plan.other.map((s, i) => (
+          <section key={`other-${i}`}>
+            <h3>{s.heading}</h3>
+            {markdown(s.body)}
+          </section>
+        ))}
       </div>
     </div>
   );

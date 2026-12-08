@@ -11,6 +11,7 @@ import { POST as srd } from '../src/app/api/studio/srd/route';
 import { POST as deviations } from '../src/app/api/studio/deviations/route';
 import { POST as createItemRoute } from '../src/app/api/studio/items/route';
 import type { IssueInput, StudioModel } from '../src/app/utils/studio-ai';
+import { markClue } from '../src/app/utils/session-plan';
 import { setStudioModel } from '../src/app/utils/studio-model';
 import { loadStep, saveStep } from '../src/app/utils/studio-state';
 import { getField } from '../src/app/utils/worldbible';
@@ -182,5 +183,55 @@ describe('Studio API', () => {
     expect(await res.json()).toEqual({ n: 101 });
     const overview = await (await getStudio()).json();
     expect(overview.items).toMatchObject([{ n: 101, kind: 'session', session: 1, status: 'draft', ingestCommand: null }]);
+  });
+
+  describe('session plan drafts', () => {
+    const read = async () => (await getStepRoute(req({}), ctx(101))).json();
+    const file = () => fs.readFileSync(path.join(root, 'output', 'session-01-plan.md'), 'utf-8');
+    const save = () => approve(req({ skipCheck: true }), ctx(101));
+    const withClue = (line: string) => `## Secrets and clues\n${line}\n`;
+    beforeEach(async () => {
+      await createItemRoute(req({ kind: 'session' }));
+      await putStep(put({ draft: withClue('- [ ] a') }), ctx(101));
+      await save();
+    });
+
+    it('says when changes have not reached the plan file', async () => {
+      expect((await read()).unsaved).toBe(false);
+      const res = await putStep(put({ draft: withClue('- [ ] a\n- [ ] b') }), ctx(101));
+      expect((await res.json()).unsaved).toBe(true);
+      expect((await read()).unsaved).toBe(true);
+      await save();
+      expect((await read()).unsaved).toBe(false);
+    });
+
+    it('does not count a tick made at the table as an unsaved change', async () => {
+      await putStep(put({ draft: withClue('- [ ] a') }), ctx(101));
+      markClue(1, 'a', 'revealed');
+      expect((await read()).unsaved).toBe(false);
+    });
+
+    it('keeps a discard written in the draft', async () => {
+      const { draftBase } = await read();
+      await putStep(put({ draft: withClue('- [-] a'), base: draftBase }), ctx(101));
+      await save();
+      expect(file()).toContain('- [-] a');
+    });
+
+    it('keeps a tick made after the Studio page was opened', async () => {
+      const { draftBase } = await read();
+      markClue(1, 'a', 'revealed');
+      await putStep(put({ draft: withClue('- [ ] a\n- [ ] b'), base: draftBase }), ctx(101));
+      await save();
+      expect(file()).toContain('- [x] a\n- [ ] b');
+    });
+
+    it('puts an accepted proposal under the heading the DM typed', async () => {
+      await putStep(put({ draft: '## Secrets and Clues\n- old\n' }), ctx(101));
+      saveStep({ ...loadStep(101), proposals: [{ id: 'p', section: 'Secrets and clues', newText: '- new', reason: '', status: 'pending' }] });
+      const { draft } = await (await putStep(put({ proposalId: 'p', proposalStatus: 'accepted' }), ctx(101))).json();
+      expect(draft.match(/## /g)).toHaveLength(1);
+      expect(draft).toContain('- new');
+    });
   });
 });

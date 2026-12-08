@@ -44,4 +44,31 @@ describe('Session plan format', () => {
     for (const no of ['SCENE', 'START', '- PC', 'HIDDEN', 'DROPPED']) expect(text).not.toContain(no);
     expect(planForIngest(emptyPlan(15))).toBeNull();
   });
+
+  it('reads clues typed as plain lines, and joins wrapped ones', () => {
+    expect(parsePlan(plan('The seal was fake\nThe bell is gold\n\n### Maybe\n- [x] The baron was seen\n  at the mill\n- Berto\nlies')).clues).toEqual([
+      { text: 'The seal was fake', mark: 'open' }, { text: 'The bell is gold', mark: 'open' },
+      { text: 'The baron was seen at the mill', mark: 'revealed' }, { text: 'Berto lies', mark: 'open' }]);
+    expect(setClueMark(plan('- The baron was seen\n  at the mill\n- b'), 'The baron was seen at the mill', 'revealed')).toBe(plan('- [x] The baron was seen at the mill\n- b'));
+  });
+
+  it('accepts headings in any case', () => {
+    const md = '## strong Start\nGo\n\n## Secrets and Clues\n- a\n';
+    expect(parsePlan(md).sections['Strong start'].trim()).toBe('Go');
+    expect(parsePlan(setClueMark(md, 'a', 'revealed')!).clues).toEqual([{ text: 'a', mark: 'revealed' }]);
+    expect(parsePlan(addClue(md, 'b')).clues).toHaveLength(2);
+  });
+
+  it('keeps what the DM wrote outside the eight sections, but not for ingest', () => {
+    const md = '# Plan\n\nBring snacks\n\n## Music\nDrums\n\n## NPCs\n- Berto\n';
+    expect(parsePlan(md).other).toEqual([{ heading: 'Notes', body: 'Bring snacks' }, { heading: 'Music', body: 'Drums' }]);
+    expect(parsePlan(emptyPlan(15)).other).toEqual([]);
+    expect(planForIngest(md)).not.toMatch(/snacks|Drums/);
+  });
+
+  it('lets a mark the DM changed in the draft win over the file', () => {
+    const base = plan('- [ ] a\n- [x] b\n- [ ] c');
+    const draft = plan('- [-] a\n- [ ] b\n- [ ] c');
+    expect(keepMarks(draft, plan('- [ ] a\n- [x] b\n- [x] c'), base)).toBe(plan('- [-] a\n- [ ] b\n- [x] c'));
+  });
 });

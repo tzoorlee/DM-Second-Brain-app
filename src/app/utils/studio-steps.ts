@@ -203,8 +203,18 @@ function updateClaudeConfig(bible: string): boolean {
   return true;
 }
 
+// Whether a session plan's draft holds changes its file doesn't have. Ticks made at the
+// table are in the file only, and don't count.
+export function isPlanUnsaved(n: number, draft: string | null, base?: string): boolean {
+  const step = getStep(n);
+  if (step.kind !== 'session' || draft === null) return false;
+  const onDisk = readRel(step.file!);
+  return keepMarks(draft, onDisk, base) !== onDisk;
+}
+
 // Writes an approved draft. Returns the campaign-relative paths written.
-export function writeStepContent(n: number, draft: string): string[] {
+// `base` is for session plans: see keepMarks.
+export function writeStepContent(n: number, draft: string, base?: string): string[] {
   const step = getStep(n);
   if (step.kind === 'worldbible') {
     const owned = step.headings!.filter(h => hasHeading(draft, h));
@@ -221,7 +231,7 @@ export function writeStepContent(n: number, draft: string): string[] {
     if (readRecap(step.session!) !== null) {
       throw new CampaignError(`Session ${step.session} has been played: its plan is read-only.`, 409);
     }
-    writeFileAtomic(resolveInCampaign(step.file!), keepMarks(draft, readRel(step.file!)));
+    writeFileAtomic(resolveInCampaign(step.file!), keepMarks(draft, readRel(step.file!), base));
     return [step.file!];
   }
   if (step.kind === 'file' || step.kind === 'prepare' || step.kind === 'interlude' || step.kind === 'inherited') {

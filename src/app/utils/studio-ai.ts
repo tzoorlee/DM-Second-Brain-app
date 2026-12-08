@@ -351,16 +351,18 @@ export async function approveStep(
     if (issues.length) {
       // Read after the check: the conversation may have moved on meanwhile
       const current = loadStep(n);
-      saveStep({ ...current, draft, inconsistencies: [...current.inconsistencies.filter(i => i.status !== 'open'), ...issues] });
+      const draftBase = current.draft === null && step.kind === 'session' ? draft : current.draftBase;
+      saveStep({ ...current, draft, draftBase, inconsistencies: [...current.inconsistencies.filter(i => i.status !== 'open'), ...issues] });
       return { issues, ...notice };
     }
   }
   const state = loadStep(n);
-  const written = writeStepContent(n, draft);
+  const written = writeStepContent(n, draft, state.draftBase);
   saveStep({
     ...state,
     status: 'approved',
     draft: null,
+    draftBase: undefined,
     proposals: state.proposals.map(p => (p.status === 'pending' ? { ...p, status: 'rejected' } : p)),
     inconsistencies: state.inconsistencies.map(i => (i.status === 'open' ? { ...i, status: 'kept' } : i)),
   });
