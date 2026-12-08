@@ -7,6 +7,15 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.14.1] - 2026-12-08
+
+### Fixed
+
+- Design ingest no longer shows the DM's plans in Player Safe. New events, adventures and quests stay hidden until they are played, plans and notes to the DM go under "Secrets (DM only)", and the review marks the pages players will see. **If you ingested your world with an earlier version, check it in Player Safe**: later ingests clean only the pages they touch.
+- Leftover clues that a later plan words differently are listed apart, as probably covered, instead of coming back as new. The AI copies a reused clue word for word.
+- The World Studio follows the language and setting chosen in Basics before that step is approved. The fields of Basics and House rules are saved as you leave them.
+- Minor warnings no longer stop a step or plan from being saved, what you chose to keep is not reported again, and homebrew worlds are not compared with published lore.
+
 ## [0.14.0] - 2026-12-08
 
 ### Added

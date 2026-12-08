@@ -3,7 +3,7 @@ import path from 'path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GET } from '../src/app/api/studio/brief/route';
 import { briefText, buildBrief } from '../src/app/utils/brief';
-import { addClue, emptyPlan } from '../src/app/utils/plan-format';
+import { addClue, emptyPlan, setClueMark } from '../src/app/utils/plan-format';
 import { openSessionPlan } from '../src/app/utils/studio-items';
 import { loadStep, saveStep } from '../src/app/utils/studio-state';
 import { isolateEnv, makeCampaign, makeTempDir, writePage } from './helpers';
@@ -110,6 +110,13 @@ describe('Where we left off', () => {
     const text = briefText(buildBrief());
     expect(text).toContain('the seal was fake');
     expect(text).toMatch(/Find Ilda.*stalled/);
+  });
+
+  it('does not offer the AI a clue that a later plan already words differently', () => {
+    write('output/session-13-plan.md', addClue(emptyPlan(13), 'Captain Orsik secretly sold the harbour keys'));
+    write('output/session-14-plan.md', setClueMark(addClue(emptyPlan(14), 'Orsik secretly sold the harbour keys'), 'Orsik secretly sold the harbour keys', 'revealed')!);
+    expect(buildBrief().leftovers).toHaveLength(1);
+    expect(briefText(buildBrief())).not.toContain('Captain Orsik');
   });
 
   it('is served with the open draft taken into account', async () => {

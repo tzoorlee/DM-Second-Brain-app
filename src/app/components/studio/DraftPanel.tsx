@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { idForItemFile } from '../ingest/api';
 import { addClue } from '../../utils/plan-format';
 import { StepWithDraft, studioApi } from './api';
@@ -34,6 +34,8 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
   // Session plans and fronts: the file this text started from, so ticks made meanwhile are kept
   const [base, setBase] = useState(step.draftBase);
   const [dirty, setDirty] = useState(false);
+  // Counts the edits, so a save that ends after a newer one doesn't mark it as saved
+  const edits = useRef(0);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ kind: 'ok' | 'issues' | 'error'; message: string } | null>(null);
 
@@ -48,6 +50,7 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
   }, [dirty]);
 
   const edit = (next: string) => {
+    edits.current++;
     setText(next);
     setDirty(true);
     setResult(null);
@@ -56,10 +59,13 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
 
   const save = async () => {
     if (!dirty) return;
+    const saving = edits.current;
     await studioApi.update(step.n, { draft: text, base });
-    setDirty(false);
+    if (edits.current === saving) setDirty(false);
     if (plan) onChanged();
   };
+
+  const saveOnBlur = () => save().catch(err => setResult({ kind: 'error', message: (err as Error).message }));
 
   // Saved at once: the textarea saves on blur, and a click on Reuse never blurs it
   const reuse = async (clue: string) => {
@@ -98,10 +104,10 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
         setText(fresh.draft);
         setBase(fresh.draftBase);
       }
-      if (res.issues?.length) {
+      if (res.issues?.length && !res.written) {
         setResult({ kind: 'issues', message: `${res.notice ? `${res.notice} ` : ''}${res.issues.length} inconsistenc${res.issues.length === 1 ? 'y' : 'ies'} found: see the chat. Fix them, or ${plan ? 'save' : 'approve'} anyway.` });
       } else {
-        setResult({ kind: 'ok', message: [res.written?.length ? `Saved: ${res.written.join(', ')}` : 'Step approved.', res.notice].filter(Boolean).join(' ') });
+        setResult({ kind: 'ok', message: [res.written?.length ? `Saved: ${res.written.join(', ')}` : 'Step approved.', res.issues?.length && `${res.issues.length} to check in the chat.`, res.notice].filter(Boolean).join(' ') });
       }
     } catch (err) {
       setResult({ kind: 'error', message: (err as Error).message });
@@ -130,8 +136,8 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
         <span className="studio-draft-file">{fileLabel}</span>
       </header>
 
-      {step.n === 1 && <BasicsForm draft={text} onChange={edit} />}
-      {step.n === 5 && <RulesChecklist draft={text} onChange={edit} />}
+      {step.n === 1 && <div onBlur={saveOnBlur}><BasicsForm draft={text} onChange={edit} /></div>}
+      {step.n === 5 && <div onBlur={saveOnBlur}><RulesChecklist draft={text} onChange={edit} /></div>}
 
       {plan && !readOnly && <BriefPanel draft={text} aiAvailable={aiAvailable} onReuse={reuse} onOpenItem={onOpenItem} onChanged={onChanged} />}
 
@@ -153,7 +159,7 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
         className="studio-draft-text"
         value={text}
         onChange={e => edit(e.target.value)}
-        onBlur={() => save().catch(err => setResult({ kind: 'error', message: (err as Error).message }))}
+        onBlur={saveOnBlur}
         aria-label="Draft text"
         readOnly={readOnly}
         spellCheck

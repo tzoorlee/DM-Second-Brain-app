@@ -202,7 +202,7 @@ describe('Ingest API', () => {
       const body = await (await overview()).json();
       expect(body.sources.map((s: { id: string }) => s.id)).toEqual(['session-01', 'session-02', 'design-initial']);
       await events(await start(json('POST'), ctx('design-initial')));
-      const page = '---\ntype: region\nname: "North"\ncanon_status: prepared\nfirst_seen: design\n---\n\n# North\n';
+      const page = '---\ntype: region\nname: "North"\ncanon_status: prepared\nfirst_seen: design\npg_known: true\n---\n\n# North\n';
       replies = [[toolUse('write_page', { path: 'regions/north.md', content: page }), toolUse('finish', { summary: 'North.' })]];
       await events(await chat(json('POST', { proceed: true }), ctx('design-initial')));
       await putIngest(json('PUT', { approveAll: true }), ctx('design-initial'));

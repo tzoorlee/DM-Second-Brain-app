@@ -36,10 +36,10 @@ export function originalOf(s: IngestState, path: string): { path: string; conten
   return { path: from, content: readReal(from) };
 }
 
-// The staged pages of an interlude that change what players see. Other ingests are about
-// what happened at the table: there nearly every page would be listed.
+// The staged pages of an interlude or a design ingest that change what players see. A
+// session is about what happened at the table: there nearly every page would be listed.
 export function publicChanges(s: IngestState): string[] {
-  if (kindOf(s.id) !== 'interlude') return [];
+  if (kindOf(s.id) === 'session') return [];
   return s.changes
     .filter(c => {
       const before = originalOf(s, c.path);

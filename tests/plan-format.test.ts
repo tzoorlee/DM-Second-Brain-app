@@ -34,6 +34,21 @@ describe('Session plan format', () => {
     expect(leftoverClues(plans)).toEqual([{ session: 14, text: 'b' }, { session: 13, text: 'c' }]);
     expect(leftoverClues(plans, plan('- [ ] c'))).toEqual([{ session: 14, text: 'b' }]);
   });
+  it('points out a leftover clue that a later plan words differently, without hiding it', () => {
+    const plans = [
+      { session: 1, markdown: plan('- [ ] Ottavio Crane ha ceduto Piero agli Specchi in cambio di un anno di sconto.\n- [ ] Nel registro il debito di Marco risulta saldato, anche se lo aveva rinnovato.') },
+      { session: 3, markdown: plan('- [x] Crane ha ceduto [[piero|Piero]] agli Specchi, in cambio di un anno di sconto\n- [ ] Nel registro la riga di Piero risulta saldata, anche se era un bambino.') },
+    ];
+    const left = leftoverClues(plans);
+    expect(left).toHaveLength(3);
+    expect(left.filter(c => c.like)).toEqual([
+      expect.objectContaining({ session: 1, text: expect.stringContaining('Ottavio'), like: { session: 3, text: expect.stringContaining('[[piero|Piero]]'), mark: 'revealed' } }),
+    ]);
+    // Reworded in the draft being written
+    expect(leftoverClues(plans, plan('- [ ] Il debito di Marco nel registro risulta saldato, anche se lo aveva appena rinnovato')).find(c => c.text.includes('Marco'))?.like).toMatchObject({ session: null, mark: 'open' });
+    // Too short to tell
+    expect(leftoverClues([{ session: 1, markdown: plan('- [ ] The baron lies') }, { session: 2, markdown: plan('- [x] The baron lies often') }])[0].like).toBeUndefined();
+  });
   it('gives ingest only revealed clues and the four reference sections', () => {
     const md = emptyPlan(15).replace('## Scenes\n', '## Scenes\n- SCENE\n').replace('## Strong start\n', '## Strong start\nSTART\n')
       .replace('## Characters\n', '## Characters\n- PC\n').replace('## Secrets and clues\n', '## Secrets and clues\n- [x] OUT\n- [ ] HIDDEN\n- [-] DROPPED\n')

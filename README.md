@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.14.0-blue)
+![version](https://img.shields.io/badge/version-0.14.1-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -121,7 +121,8 @@ an AI partner next to a live draft of the file it writes:
   you have played, with the wiki);
 - **Approve step** runs a last coherence check and writes the draft to `raw/`
   (`world-bible.md` by section, `house-rules.md`, `worldbuilding/`); the AI never writes
-  files itself;
+  files itself. A contradiction stops the save until you fix it or save anyway; a minor
+  doubt doesn't. What you choose to keep is not reported again;
 - the SRD step downloads the 2014 (5.1) or 2024 (5.2.1) rules reference into `raw/srd/`,
   from pinned CC-BY-4.0 markdown conversions, with the attribution;
 - the summary gives you the command for the agent's design ingest.
@@ -194,7 +195,10 @@ terminal with `claude "ingest raw/sessions/session-NN.md"`, following the campai
 
 The agent follows the template's DESIGN INGEST. New pages are `prepared` with
 `first_seen: design` (the app refuses others), events aren't dated as having happened, and
-anything that contradicts an `established` page is flagged, not written. A file named with
+anything that contradicts an `established` page is flagged, not written. Players see only
+what people of the starting area know: new events, adventures and quests stay hidden until
+the PCs meet them in a session, and the review marks every page with **Players will see
+this**. A file named with
 a date but not `YYYY-MM-DD-<slug>.md` is listed for you to rename.
 
 **Interludes** (`raw/interludes/`, from **+ Interlude** or written by hand) are history the

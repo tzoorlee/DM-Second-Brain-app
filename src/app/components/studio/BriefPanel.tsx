@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import type { Brief, BriefPage } from '../../utils/brief';
-import { parsePlan } from '../../utils/plan-format';
+import { type LeftoverClue, parsePlan } from '../../utils/plan-format';
 import EntitySheet from '../EntitySheet';
 import { useWiki } from '../useWiki';
 import WikiMarkdown from '../WikiMarkdown';
@@ -63,6 +63,26 @@ export default function BriefPanel({ draft, aiAvailable, onReuse, onOpenItem, on
   // The server knows the saved draft; this one may have newer clues
   const inDraft = new Set(parsePlan(draft).clues.map(c => c.text));
   const leftovers = brief.leftovers.filter(c => !inDraft.has(c.text));
+  const fresh = leftovers.filter(c => !c.like);
+  const covered = leftovers.filter(c => c.like);
+  const likeNote = ({ session, text, mark }: NonNullable<LeftoverClue['like']>) =>
+    `${session === null ? 'In this plan' : mark === 'open' ? `In the plan of session ${session}` : `${mark === 'revealed' ? 'Revealed' : 'Discarded'} in session ${session}`} as: ${text}`;
+  const clues = (list: LeftoverClue[]) => (
+    <ul>
+      {list.map(c => (
+        <li key={c.text} className="brief-clue">
+          <span>
+            {c.text} <small>session {c.session}</small>
+            {c.like && <><br /><small>{likeNote(c.like)}</small></>}
+          </span>
+          <span>
+            <button type="button" onClick={() => onReuse(c.text)}>Reuse</button>
+            <button type="button" className="secondary" onClick={() => discard(c.session, c.text)}>Discard</button>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
   const pageLink = (p: { title: string; path: string }) => (
     <button type="button" className="link-button" onClick={() => wiki.open(p.path)}>{p.title}</button>
   );
@@ -99,19 +119,8 @@ export default function BriefPanel({ draft, aiAvailable, onReuse, onOpenItem, on
           </div>
         ))}
       </Group>
-      <Group title="Leftover clues" count={leftovers.length}>
-        <ul>
-          {leftovers.map(c => (
-            <li key={c.text} className="brief-clue">
-              <span>{c.text} <small>session {c.session}</small></span>
-              <span>
-                <button type="button" onClick={() => onReuse(c.text)}>Reuse</button>
-                <button type="button" className="secondary" onClick={() => discard(c.session, c.text)}>Discard</button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Group>
+      <Group title="Leftover clues" count={fresh.length}>{clues(fresh)}</Group>
+      <Group title="Leftover clues probably covered" count={covered.length}>{clues(covered)}</Group>
       <Group title="Open quests" count={brief.quests.length}>
         <ul>
           {brief.quests.map(q => (
