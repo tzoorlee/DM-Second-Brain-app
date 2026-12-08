@@ -180,6 +180,7 @@ First look for "in-play" and "stopped" in the recaps. Otherwise suggest nothing 
 For each move give:
 - front: the front's name, exactly as written.
 - reason: one sentence for the DM, naming the session it comes from.
+- title: only for "off-screen", otherwise an empty string. A short title for the interlude, three to six words naming what happened, without a final full stop. Not the sign copied whole.
 - interlude: only for "off-screen", otherwise an empty string. Two or three plain sentences telling what happened, ready for the DM to edit, then a last line saying that the player characters don't know. Do not reveal later signs or contradict the files.
 
-Write reason and interlude in the campaign's output language (## Campaign in the world bible; if unset, the language of the recaps). Keep names as written.`;
+Write reason, title and interlude in the campaign's output language (## Campaign in the world bible; if unset, the language of the recaps). Keep names as written.`;

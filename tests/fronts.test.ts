@@ -181,6 +181,23 @@ describe('fronts', () => {
     expect(frontsView().reminders).toHaveLength(1);
   });
 
+  it.each([
+    ['the title the AI gave', 'Boats stop; nets rot on the quay.', 'Le barche ferme.', 'Le barche ferme'],
+    ['a short sign when there is no title', 'Boats stop.', undefined, 'Boats stop'],
+    ['the first part of a long sign', 'In tutto il borgo i riflessi arrivano in ritardo; gli specchi coperti della Torre si incrinano da soli.', '', 'In tutto il borgo i riflessi arrivano in ritardo'],
+    ['whole words of a long sign', 'The fishermen of the old harbour leave their boats and walk north without a word', '', 'The fishermen of the old harbour leave their boats and walk…'],
+    ['the sign when the title cannot name a file', 'Boats stop', '海', 'Boats stop'],
+    ['a plain title when neither can', '船が止まる', '', 'Interlude after session-14'],
+  ])('titles the interlude with %s', async (_what, sign, title, expected) => {
+    write('output/fronts.md', `# Fronts\n\n## Baron\n- [ ] ${sign}\n`);
+    recap(14);
+    const [{ id }] = (await checkFronts(fake(() => [{ ...move('Baron'), title } as FrontMove]).model)).suggestions;
+    const { item } = acceptSuggestion(id, '1492');
+    expect(listItems().find(i => i.n === item)!.title).toBe(expected);
+    expect(loadStep(item!).draft).toContain(`\n# ${expected}\n`);
+    expect(frontsView().reminders).toMatchObject([{ sign }]);
+  });
+
   it('"not yet" drops a suggestion; unanswered ones wait for the next check', async () => {
     recap(14);
     const { model } = fake(call => (call === 1 ? [move('Baron'), move('Guild')] : [move('Baron', 'in-play')]));
