@@ -38,6 +38,18 @@ describe('atlas API', () => {
     expect((await (await send('POST', { name: 'City', place: 'carda' })).json()).id).toMatch(/^[a-f0-9]{8}$/);
   });
 
+  it('keeps how a picture was drawn, and refuses nonsense', async () => {
+    const drawing = { generator: 'dungeon', name: '', people: null, choices: ['tomb', 'nonsense'], seed: 5 };
+    for (const bad of ['{', '{}', JSON.stringify({ ...drawing, seed: 0 })]) {
+      expect((await send('POST', { name: 'Crypt', drawing: bad })).status).toBe(400);
+    }
+    expect((await view({ mode: 'dm' })).maps).toEqual([]);
+    const { id } = await (await send('POST', { name: 'Crypt', drawing: JSON.stringify(drawing) })).json();
+    expect((await view({ mode: 'dm' })).maps[0].drawing).toEqual({ ...drawing, choices: ['tomb'] });
+    expect((await send('PUT', { id, drawing: JSON.stringify({ ...drawing, seed: 6 }) })).status).toBe(200);
+    expect((await view({ mode: 'dm' })).maps[0].drawing.seed).toBe(6);
+  });
+
   it('treats a missing or unknown mode as a player', async () => {
     const id = await create();
     const modes: Record<string, string>[] = [{}, { mode: 'DM' }, { mode: 'player' }];

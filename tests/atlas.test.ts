@@ -176,6 +176,34 @@ describe('atlas', () => {
     expect(only('dm').v).not.toBe(1000000);
   });
 
+  it('remembers how a map was drawn, for the DM only', () => {
+    const drawing = { generator: 'city' as const, name: 'Carda', people: 9000, choices: ['walls'], seed: 48151623 };
+    const id = createMap('Carda', 'carda', PNG, drawing);
+    setPin(id, 'vetralba', 1, 1);
+    updateMap(id, { shown: true });
+    expect(only('dm').drawing).toEqual(drawing);
+    expect(JSON.stringify(atlasView('player'))).toMatch(/Vetralba(?!.*(drawing|48151623))/);
+    setImage(id, 'players', JPG);
+    expect(only('dm').drawing).toEqual(drawing);
+    setImage(id, 'dm', PNG2, { ...drawing, seed: 2 });
+    expect(only('dm')).toMatchObject({ drawing: { seed: 2 }, pins: [{ page: 'vetralba' }] });
+    // Another picture, not drawn like that, even with the same file name
+    setImage(id, 'dm', PNG);
+    expect(only('dm').drawing).toBeUndefined();
+    setImage(id, 'dm', JPG, drawing);
+    expect(only('dm').drawing).toEqual(drawing);
+  });
+
+  it('opens a map whose drawing is missing or broken', () => {
+    createMap('x', null, PNG);
+    const good = JSON.parse(fs.readFileSync(file(), 'utf-8'));
+    for (const drawing of [undefined, {}, { generator: 'spaceship' }, { generator: 'city', name: '', people: 1.5, choices: [], seed: 1 }]) {
+      fs.writeFileSync(file(), JSON.stringify({ ...good, maps: [{ ...good.maps[0], drawing }] }));
+      expect(only('dm').name).toBe('x');
+      expect(only('dm').drawing).toBeUndefined();
+    }
+  });
+
   it('shows the party flag only on a map the mode can see', () => {
     const id = createMap('World', null, PNG);
     setParty({ map: id, x: 5, y: 6 });

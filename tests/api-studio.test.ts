@@ -35,6 +35,9 @@ const fake: StudioModel = {
   async checkCoherence() {
     return issues;
   },
+  async suggestDrawing() {
+    return { generator: 'city', people: null, choices: [], reason: '' };
+  },
   async checkFronts() {
     return [];
   },

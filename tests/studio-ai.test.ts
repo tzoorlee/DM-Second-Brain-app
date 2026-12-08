@@ -47,6 +47,9 @@ class FakeModel implements StudioModel {
     this.coherencePrompts.push(prompt);
     return this.issues;
   }
+  async suggestDrawing() {
+    return { generator: 'city', people: null, choices: [], reason: '' };
+  }
   async checkFronts() {
     return [];
   }

@@ -7,6 +7,7 @@ import { ImageExt, imageType } from './image-type';
 import { EntitySummary, searchEntities, SearchMode } from './search';
 import { resolveInCampaign, writeFileAtomic } from './studio-steps';
 import { getCampaignRoot } from './vault';
+import { cleanChoices, Drawing, GENERATOR_IDS, MAX_PEOPLE, MAX_SEED } from './watabou';
 
 // The campaign's maps: output/maps/atlas.json and the pictures next to it. This module
 // alone decides what players see. The AI and the ingest never read these files.
@@ -27,6 +28,16 @@ const imageName = z.string().regex(/^[a-z0-9]+(-players)?\.(png|jpg|webp)$/);
 
 const slug = z.string().transform(toSlug);
 
+const DrawingSchema = z
+  .object({
+    generator: z.enum(GENERATOR_IDS),
+    name: z.string().max(100),
+    people: z.int().min(1).max(MAX_PEOPLE).nullable(),
+    choices: z.array(z.string()),
+    seed: z.int().min(1).max(MAX_SEED),
+  })
+  .transform(d => ({ ...d, choices: cleanChoices(d.generator, d.choices) }));
+
 const MapSchema = z.object({
   id: z.string().regex(/^[a-z0-9]+$/),
   name: z.string(),
@@ -36,6 +47,8 @@ const MapSchema = z.object({
   // What players see instead of `image`
   playersImage: imageName.nullable(),
   shown: z.boolean(),
+  // How `image` was drawn, to draw it again
+  drawing: DrawingSchema.nullable().default(null).catch(null),
   pins: z.array(z.object({ page: slug, x: percent, y: percent })),
   // Two maps with one file would change each other's picture
 }).refine(m => m.image.startsWith(`${m.id}.`) && (m.playersImage?.startsWith(`${m.id}-players.`) ?? true));
@@ -75,6 +88,7 @@ export interface MapView {
   // DM view only
   shown?: boolean;
   hasPlayersImage?: boolean;
+  drawing?: Drawing;
 }
 
 export interface AtlasView {
@@ -140,7 +154,7 @@ export function atlasView(mode: SearchMode): AtlasView {
         map: maps.find(m => m.id !== map.id && m.place === p.page)?.id ?? null,
         ...(mode === 'dm' ? { hidden: !wiki.isPublic(p.page) } : {}),
       })),
-      ...(mode === 'dm' ? { shown: map.shown, hasPlayersImage: map.playersImage !== null } : {}),
+      ...(mode === 'dm' ? { shown: map.shown, hasPlayersImage: map.playersImage !== null, drawing: map.drawing ?? undefined } : {}),
     })),
     party: maps.some(m => m.id === atlas.party?.map) ? atlas.party : null,
   };
@@ -174,6 +188,14 @@ function checkImage(bytes: Uint8Array): ImageExt {
   return ext;
 }
 
+export function parseDrawing(json: string): Drawing {
+  try {
+    return DrawingSchema.parse(JSON.parse(json));
+  } catch {
+    throw new CampaignError('Those drawing choices are not valid.', 400);
+  }
+}
+
 function cleanName(name: string): string {
   const clean = name.replace(/\s+/g, ' ').trim().slice(0, 100);
   if (!clean) throw new CampaignError('Give the map a name.', 400);
@@ -201,12 +223,12 @@ const removeImage = (name: string | null) => {
   if (name) fs.rmSync(resolveInCampaign(`${DIR}/${name}`), { force: true });
 };
 
-export function createMap(name: string, place: string | null, bytes: Uint8Array): string {
+export function createMap(name: string, place: string | null, bytes: Uint8Array, drawing: Drawing | null = null): string {
   const atlas = readAtlas();
   const ext = checkImage(bytes);
   const id = crypto.randomBytes(4).toString('hex');
   const map: StoredMap = {
-    id, name: cleanName(name), place: place === null ? null : existingPage(place), image: `${id}.${ext}`, playersImage: null, shown: false, pins: [],
+    id, name: cleanName(name), place: place === null ? null : existingPage(place), image: `${id}.${ext}`, playersImage: null, shown: false, drawing, pins: [],
   };
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.image}`), bytes);
   saveAtlas({ ...atlas, maps: [...atlas.maps, map] });
@@ -214,12 +236,13 @@ export function createMap(name: string, place: string | null, bytes: Uint8Array)
 }
 
 // A new picture is never on the players' screen before the DM shows it again
-export function setImage(id: string, version: ImageVersion, bytes: Uint8Array): void {
+export function setImage(id: string, version: ImageVersion, bytes: Uint8Array, drawing: Drawing | null = null): void {
   const { atlas, map } = open(id);
   const ext = checkImage(bytes);
   const key = version === 'players' ? 'playersImage' : 'image';
   const old = map[key];
   if (version === 'players' || !map.playersImage) map.shown = false;
+  if (version === 'dm') map.drawing = drawing;
   const next = `${id}${version === 'players' ? '-players' : ''}.${ext}`;
   // With the same file name, the map must be hidden before the picture changes
   if (old === next) saveAtlas(atlas);
