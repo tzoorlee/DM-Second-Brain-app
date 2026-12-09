@@ -177,7 +177,8 @@ export function cityWarnings(plan: CityPlan): { id: string; problem: 'water' | '
   for (const p of plan.places) {
     const at: Point = [(p.x * CITY_WIDTH) / 100, (p.y * CITY_HEIGHT) / 100];
     const cell = city.cells.reduce((m, c) => (dist(c.seed, at) < dist(m.seed, at) ? c : m));
-    const inDistrict = cell.district >= 0 ? !plan.districts[cell.district].outside : true;
+    // A castle has no districts: what is beyond its wall is outside
+    const inDistrict = plan.size !== 'castle' && cell.district >= 0 ? !plan.districts[cell.district].outside : true;
     if (cell.water || (city.sea && inside(at, city.sea))) out.push({ id: p.page, problem: 'water' });
     else if (city.wall && inDistrict && !inside(at, city.wall)) out.push({ id: p.page, problem: 'outside' });
   }

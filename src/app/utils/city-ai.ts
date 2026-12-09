@@ -35,8 +35,8 @@ The map:
 
 A castle (size castle) is drawn the same way, larger: its curtain wall around a courtyard, a tower at each corner.
 - walls: true. squares: one, the courtyard, at 50, 50. districts: none.
-- gates: usually one, on the side the road comes from, 20 to 30 from the middle; a postern only when the text has one.
-- places: every building of the castle (the keep, a tower, the great hall, the chapel, stables, barracks, stores), 35 to 65 of x and y, the keep away from the gate. landmark: keep, tower, hall, chapel, stable, barracks, warehouse, house.
+- gates: usually one, on the side the road comes from, about 15 of x or 25 of y from the middle; a postern only when the text has one.
+- places: every building of the castle (the keep, a tower, the great hall, the chapel, stables, barracks, stores), inside the wall: 42 to 58 of x, 38 to 62 of y, the keep away from the gate. The wall has one size: what stands beyond it is outside. landmark: keep, tower, hall, chapel, stable, barracks, warehouse, house.
 - surroundings: the land outside the wall, 20 to 45 from the middle.
 
 Rules:

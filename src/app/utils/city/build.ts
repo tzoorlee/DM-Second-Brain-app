@@ -2,7 +2,7 @@ import type { Point } from '../region/geography';
 import { area, clip, dist, hash, inside, lerp, middle, nearestOn, random, shrink, toLine, toSegment } from './geometry';
 import { CityPlan, DistrictKind, Landmark, Size } from './plan';
 import { buildLand, Land, LAND_RADIUS } from './surroundings';
-import { buildCastle, Castle, CASTLE_SCALE, castleWall, MOAT_OUT, MOAT_WIDTH } from './castle';
+import { buildCastle, Castle, CASTLE_REACH, CASTLE_SCALE, castleWall, MOAT_OUT, MOAT_WIDTH } from './castle';
 import { buildVillage, Thing } from './village';
 
 export { area, dist, hash, inside, middle };
@@ -127,7 +127,12 @@ function voronoi(seeds: Point[]): Point[][] {
 
 export function buildCity(plan: CityPlan): City {
   const { inner, radius } = SIZE[plan.size];
-  const centre = P(plan.squares[0].x, plan.squares[0].y);
+  // A castle and its moat stay on the picture, wherever its courtyard is dragged
+  const square = P(plan.squares[0].x, plan.squares[0].y);
+  const centre: Point =
+    plan.size === 'castle'
+      ? [Math.min(Math.max(square[0], CASTLE_REACH), CITY_WIDTH - CASTLE_REACH), Math.min(Math.max(square[1], CASTLE_REACH), CITY_HEIGHT - CASTLE_REACH)]
+      : square;
   const spacing = radius / Math.sqrt(inner);
   const angle = (plan.water.angle * Math.PI) / 180;
   const towards: Point = [Math.cos(angle), -Math.sin(angle)];
@@ -153,7 +158,7 @@ export function buildCity(plan: CityPlan): City {
     const r = random(plan.seed, 'river');
     // Beside the main square, on a side chosen by the seed
     // A castle's river runs outside its wall
-    const aside = radius * (plan.size === 'castle' ? 1.45 : plan.size === 'village' ? 0.6 : 0.3) * (r() < 0.5 ? -1 : 1);
+    const aside = (plan.size === 'castle' ? CASTLE_REACH + 75 : radius * (plan.size === 'village' ? 0.6 : 0.3)) * (r() < 0.5 ? -1 : 1);
     river = Array.from({ length: 13 }, (_, k) => {
       const t = (k - 6) * 220;
       const bend = aside + (r() - 0.5) * 90 * Math.min(1, Math.abs(t) / 300);
@@ -161,7 +166,7 @@ export function buildCity(plan: CityPlan): City {
     });
   } else if (plan.water.kind === 'coast') {
     const r = random(plan.seed, 'coast');
-    const shore = radius * (plan.size === 'castle' ? 1.45 : 0.9);
+    const shore = plan.size === 'castle' ? CASTLE_REACH + 60 : radius * 0.9;
     const line = Array.from({ length: 15 }, (_, k): Point => {
       const t = (k - 7) * 240;
       const bend = shore + (r() - 0.5) * 70;
@@ -218,7 +223,7 @@ export function buildCity(plan: CityPlan): City {
     });
   }
   // A castle is always walled, around its buildings
-  if (fortress) wall = castleWall(plan, centre, plan.places.filter(p => p.landmark !== 'none').map(p => ({ at: P(p.x, p.y), reach: LANDMARK_SIZE[p.landmark] * CASTLE_SCALE * 1.2 })), radius * 0.6);
+  if (fortress) wall = castleWall(plan, centre);
   const village = plan.size === 'village';
   // Neither a village's houses nor a castle's courtyard stand in cells
   const open = village || fortress;

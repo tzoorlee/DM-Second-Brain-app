@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildCity, dist, inside } from '../src/app/utils/city/build';
+import { buildCity, CITY_HEIGHT, CITY_WIDTH, dist, inside } from '../src/app/utils/city/build';
+import { MOAT_WIDTH } from '../src/app/utils/city/castle';
 import { cityForPlayers, defaultCity } from '../src/app/utils/city/check';
-import { drawCity } from '../src/app/utils/city/draw';
+import { cityWarnings, drawCity } from '../src/app/utils/city/draw';
 import { toSegment } from '../src/app/utils/city/geometry';
 import type { CityPlace, CityPlan, Landmark } from '../src/app/utils/city/plan';
 
@@ -15,17 +16,61 @@ describe('castles laid out', () => {
     expect(buildCity(CASTLE)).toEqual(buildCity(CASTLE));
   });
 
-  it('rings every building with a wall of a few sides, a tower at each corner', () => {
-    for (const plan of [CASTLE, { ...CASTLE, places: [...CASTLE.places, place('far-west', 5, 50, 'tower'), place('far-east', 95, 45, 'barracks')] }]) {
+  it('has a wall of a few sides with a tower at each corner, on the picture whatever the places', () => {
+    const far = { ...CASTLE, moat: true as const, places: [...CASTLE.places, place('far-west', 5, 50, 'tower'), place('far-east', 95, 45, 'barracks'), place('corner', 66, 66, 'keep')] };
+    for (const plan of [CASTLE, far]) {
       for (let seed = 1; seed <= 20; seed++) {
         const city = buildCity({ ...plan, seed });
         const castle = city.castle!;
         expect(castle.wall.length).toBeGreaterThanOrEqual(4);
         expect(castle.wall.length).toBeLessThanOrEqual(7);
         expect(castle.towers).toHaveLength(castle.wall.length);
-        for (const l of city.landmarks) expect(inside(l.at, castle.wall)).toBe(true);
+        for (const [x, y] of [...castle.wall, ...(castle.moat ?? [])]) {
+          expect(x).toBeGreaterThan(0);
+          expect(x).toBeLessThan(CITY_WIDTH);
+          expect(y).toBeGreaterThan(0);
+          expect(y).toBeLessThan(CITY_HEIGHT);
+        }
+        for (const l of city.landmarks.filter(q => q.page === 'mastio' || q.page === 'stalle' || q.page === 'cappella')) expect(inside(l.at, castle.wall)).toBe(true);
         expect(city.houses.length).toBeGreaterThan(0);
       }
+    }
+    // What stands beyond the wall is said
+    const warned = cityWarnings(far).filter(w => w.problem === 'outside').map(w => w.id);
+    expect(warned).toEqual(expect.arrayContaining(['far-west', 'far-east']));
+  });
+
+  it('keeps the same wall and gate for players when a building is hidden', () => {
+    const plan = { ...CASTLE, places: [...CASTLE.places, place('torre-segreta', 68, 68, 'tower')] };
+    for (let seed = 1; seed <= 10; seed++) {
+      const dm = buildCity({ ...plan, seed }).castle!;
+      const players = buildCity(cityForPlayers({ ...plan, seed }, page => page !== 'torre-segreta')).castle!;
+      expect(players.wall).toEqual(dm.wall);
+      expect(players.gatehouses).toEqual(dm.gatehouses);
+    }
+  });
+
+  it('keeps the river and the sea outside the wall and the moat', () => {
+    for (let seed = 1; seed <= 15; seed++)
+      for (const kind of ['river', 'coast'] as const)
+        for (const angle of [0, 90, 200, 270]) {
+          const city = buildCity({ ...CASTLE, seed, moat: true, water: { kind, angle, harbour: false } });
+          const ring = city.castle!.moat!;
+          for (const p of ring) {
+            if (city.sea) expect(inside(p, city.sea)).toBe(false);
+            if (city.river) expect(Math.min(...city.river.slice(1).map((b, i) => toSegment(p, city.river![i], b)))).toBeGreaterThan(MOAT_WIDTH / 2 + 10);
+          }
+        }
+  });
+
+  it('draws no keep of its own over the well or a building when the courtyard is full', () => {
+    const full = { ...CASTLE, places: Array.from({ length: 20 }, (_, i) => place(`p${i}`, 42 + (i % 5) * 4, 40 + Math.floor(i / 5) * 6, 'house')) };
+    for (let seed = 1; seed <= 30; seed++) {
+      const city = buildCity({ ...full, seed });
+      const keep = city.castle!.keep;
+      if (!keep) continue;
+      expect(dist(keep.at, city.squares[0])).toBeGreaterThan(keep.size);
+      for (const l of city.landmarks) expect(dist(keep.at, l.at)).toBeGreaterThan(l.size);
     }
   });
 

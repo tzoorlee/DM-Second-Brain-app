@@ -1,5 +1,5 @@
 import type { Point } from '../region/geography';
-import { dist, inside, lerp, middle, random, toSegment } from './geometry';
+import { dist, inside, random, toSegment } from './geometry';
 import type { CityPlan, DistrictKind } from './plan';
 import type { Thing } from './village';
 
@@ -43,15 +43,20 @@ const grown = (poly: Point[], centre: Point, by: number): Point[] =>
     return [p[0] + ((p[0] - centre[0]) / d) * by, p[1] + ((p[1] - centre[1]) / d) * by];
   });
 
-// A polygon of 4 to 7 sides, around every point with room to spare
-export function castleWall(plan: CityPlan, centre: Point, points: { at: Point; reach: number }[], least: number): Point[] {
+// The farthest a wall corner stands from the middle, and the moat beyond it: the castle and its
+// water are kept on the picture, and the river and the sea beyond them
+export const WALL_INNER = 230;
+export const CASTLE_REACH = (WALL_INNER / Math.cos(Math.PI / 4)) * 1.12 + 46 + 34 / 2 + 3;
+
+// A polygon of 4 to 7 sides, its size from the seed alone: never from the places, so a hidden
+// building changes nothing of the players' wall, and a place dragged away doesn't pull it off the
+// picture. What stands beyond it is warned.
+export function castleWall(plan: CityPlan, centre: Point): Point[] {
   const r = random(plan.seed, 'castle-wall');
   const sides = 4 + Math.floor(r() * 4);
   const turn = r() * Math.PI * 2;
-  // A regular polygon whose inner circle holds every point and its reach
-  const inner = Math.max(least, ...points.map(p => dist(p.at, centre) + p.reach + WALK + 24));
-  const out = inner / Math.cos(Math.PI / sides);
-  // Corners pushed out a little each, never in: the polygon only grows
+  const out = WALL_INNER / Math.cos(Math.PI / sides);
+  // Corners pushed out a little each
   return Array.from({ length: sides }, (_, k): Point => {
     const a = turn + (k / sides) * Math.PI * 2;
     const rad = out * (1 + r() * 0.12);
@@ -91,7 +96,7 @@ export function buildCastle({ plan, centre, wall, gates, landmarks, keepSize }: 
       }
       if (keep) break;
     }
-    keep ??= { at: lerp(centre, middle(courtyard), 0.5), size: keepSize * 0.6 };
+    // No room: no keep of its own, rather than one on the well or on a building
   }
   const taken = [...landmarks.map(l => ({ at: l.at, size: l.size })), ...(keep ? [keep] : [])];
 
