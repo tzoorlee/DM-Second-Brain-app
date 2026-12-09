@@ -27,6 +27,8 @@ import type { CampaignsInfo } from '../utils/campaigns';
 import type { Geography } from '../utils/region/geography';
 import type { Drawing } from '../utils/watabou';
 
+const LEAVE = 'Leave the Atlas? A map you are working on is not saved.';
+
 type VaultInfo = { ok: true } | { ok: false; problem: string; message: string };
 
 export default function AtlasPage() {
@@ -139,6 +141,31 @@ function Atlas() {
     };
     init();
   }, [ready, mode]);
+
+  // Reload, close and Back ask first. Back needs an entry of its own to stop at.
+  const unsaved = region.land !== null && isChanged(region.land);
+  const stop = useRef(false);
+  useEffect(() => {
+    if (!unsaved) return;
+    const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    const onBack = () => {
+      stop.current = false;
+      if (!window.confirm(LEAVE)) return addStop();
+      window.removeEventListener('popstate', onBack);
+      window.history.back();
+    };
+    const addStop = () => {
+      if (!stop.current) window.history.pushState(window.history.state, '', window.location.href);
+      stop.current = true;
+    };
+    addStop();
+    window.addEventListener('beforeunload', onUnload);
+    window.addEventListener('popstate', onBack);
+    return () => {
+      window.removeEventListener('beforeunload', onUnload);
+      window.removeEventListener('popstate', onBack);
+    };
+  }, [unsaved]);
 
   if (!vault) return null;
   if (!vault.ok) return <VaultSetup problem={vault.problem} message={vault.message} campaigns={campaigns} />;
@@ -256,20 +283,23 @@ function Atlas() {
     if (!land) return;
     const { now } = land.history;
     let id = '';
+    region.update(land.key, () => ({ error: '' }));
     const done = await edit(async () => {
       try {
         id = await saveRegion(land, now);
       } catch (err) {
-        if (!land.id || !/no longer exists|picture of its own/.test((err as Error).message)) throw err;
-        region.update(land.key, () => ({ id: null }));
-        throw new Error('That map was deleted or has another picture now. Save again to keep this land as a new map.');
+        // Kept with the land: the DM reads it also after a moment in Player Safe
+        const { message } = err as Error;
+        const gone = land.id !== null && /no longer exists|picture of its own/.test(message);
+        region.update(land.key, () =>
+          gone ? { id: null, error: 'That map was deleted or has another picture now. Save again to keep this land as a new map.' } : { error: message },
+        );
+        return null;
       }
-      // Saved: from now on it is this map, also if Player Safe is on
-      region.update(land.key, () => ({ id, saved: now }));
+      region.close();
       return readAsDm();
     });
-    if (!done) return;
-    region.close();
+    if (!done || !id) return;
     setMapId(id);
     show('card');
   };
@@ -325,7 +355,7 @@ function Atlas() {
     <div className="atlas-screen">
       <header className="table-header atlas-header glass">
         <Link href={asked.table ? '/table' : '/'} className="studio-back" onClick={e => {
-          if (region.land && isChanged(region.land) && !window.confirm('Leave the Atlas? A map you are working on is not saved.')) e.preventDefault();
+          if (unsaved && !window.confirm(LEAVE)) e.preventDefault();
         }}>← {asked.table ? 'Table' : 'Dashboard'}</Link>
         <h1>Atlas</h1>
         {map && atlas && !land && (

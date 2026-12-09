@@ -111,11 +111,31 @@ describe('region maps in the atlas', () => {
     expect(atlasView('player').maps).toHaveLength(1);
     removePlayersImage(id);
     expect(only('dm').region).toEqual({ outdated: true });
+    // Never the DM's picture, with its hidden places
+    updateMap(id, { shown: true });
+    expect(atlasView('player').maps).toEqual([]);
+    expect(readImage(id, 'player', 'dm')).toBeNull();
     setImage(id, 'dm', JPG);
     expect(only('dm').region).toBeUndefined();
     expect(fs.existsSync(file(`${id}-land.json`))).toBe(false);
     expect(status(() => readRegion(id))).toBe(404);
     expect(status(() => save(LAND, id))).toBe(409);
+  });
+
+  it('drops the drawn players’ picture with its land', () => {
+    for (const bytes of [PNG, JPG]) {
+      const id = save();
+      updateMap(id, { shown: true });
+      setImage(id, 'dm', bytes);
+      expect(only('dm')).toMatchObject({ shown: false, hasPlayersImage: false });
+      expect(fs.readdirSync(file('.'))).toHaveLength(2);
+      deleteMap(id);
+    }
+  });
+
+  it('saves a new land also when the page it is the map of is gone', () => {
+    saveRegion({ ...input(LAND), place: 'renamed' });
+    expect(only('dm').place).toBeNull();
   });
 
   it('keeps the atlas working when the land can’t be read', () => {

@@ -183,7 +183,9 @@ function keepClear(points: { at: Point; room: number }[]) {
   const cells = new Map<string, typeof points>();
   for (const p of points) {
     const key = `${Math.floor(p.at[0] / SIZE)},${Math.floor(p.at[1] / SIZE)}`;
-    cells.set(key, [...(cells.get(key) ?? []), p]);
+    const cell = cells.get(key);
+    if (cell) cell.push(p);
+    else cells.set(key, [p]);
   }
   return ([x, y]: Point, size: number) => {
     for (let c = Math.floor(x / SIZE) - 1; c <= Math.floor(x / SIZE) + 1; c++) {

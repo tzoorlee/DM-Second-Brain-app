@@ -115,7 +115,7 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
       </p>
       {map.shown && placeHidden && <p className="studio-error">Players don&apos;t see this map yet: they don&apos;t know the place it belongs to.</p>}
       {picture(map.hasPlayersImage ? 'Replace the players’ version' : 'Add a version for players', 'players')}
-      {map.hasPlayersImage && (
+      {map.hasPlayersImage && !map.region && (
         <button type="button" className="secondary" disabled={busy} onClick={() => onChange({ action: 'remove-players-image', id: map.id })}>Remove the players’ version</button>
       )}
 
@@ -129,7 +129,7 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
         submitLabel="Save"
         onSubmit={(name, page) => onChange({ action: 'update', id: map.id, name, place: page })}
       />
-      {picture(map.region ? 'Use another picture (pins stay, the land is lost)' : 'Replace the picture (pins stay)', 'dm')}
+      {picture(map.region ? 'Use another picture (pins stay, the land and the players’ picture are lost)' : 'Replace the picture (pins stay)', 'dm')}
       {deleting ? (
         <div className="atlas-chosen">
           <span>Delete this map, its pictures and its pins? This can&apos;t be undone. Wiki pages stay.</span>

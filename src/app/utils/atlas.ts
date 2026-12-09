@@ -132,8 +132,11 @@ function wikiFor(mode: SearchMode) {
     isPublic,
     seesPage: (slug: string) => mode === 'dm' || isPublic(slug),
     // A map of a page players can't see, or that is gone, stays hidden even if shown. So does
-    // one whose players' picture has the mark of such a page, or its land or its road.
-    seesMap: (map: StoredMap) => mode === 'dm' || (map.shown && (map.place === null || isPublic(map.place)) && (map.region?.pages.every(isPublic) ?? true)),
+    // one whose players' picture has the mark of such a page, or its land or its road, and one
+    // drawn from its land without that picture: the DM's has the hidden places.
+    seesMap: (map: StoredMap) =>
+      mode === 'dm' ||
+      (map.shown && (map.place === null || isPublic(map.place)) && (map.region === null || (map.playersImage !== null && map.region.pages.every(isPublic)))),
   };
 }
 
@@ -280,8 +283,10 @@ export function setImage(id: string, version: ImageVersion, bytes: Uint8Array, d
   const old = map[key];
   if (version === 'players' || !map.playersImage) map.shown = false;
   if (version === 'dm') map.drawing = drawing;
-  // The land no longer tells what is in this picture
+  // The land no longer tells what is in this picture. The players' one drawn from it goes too.
   const wasRegion = map.region !== null;
+  const drawn = version === 'dm' && map.region?.key ? map.playersImage : null;
+  if (drawn) Object.assign(map, { playersImage: null, shown: false });
   if (map.region) map.region = version === 'dm' ? null : { pages: [], key: null };
   const next = `${id}${version === 'players' ? '-players' : ''}.${ext}`;
   // With the same file name, the map must be hidden before the picture changes
@@ -292,6 +297,7 @@ export function setImage(id: string, version: ImageVersion, bytes: Uint8Array, d
     saveAtlas(atlas);
     removeImage(old);
   }
+  removeImage(drawn);
   if (wasRegion && !map.region) removeLand(id);
 }
 
@@ -400,7 +406,8 @@ export function saveRegion({ id, name, place, geography, image, playersImage, pl
   const map: StoredMap = {
     id: mapId,
     name: old?.name ?? cleanName(name),
-    place: old ? old.place : place === null ? null : existingPage(place),
+    // The page may have been renamed while the DM was drawing
+    place: old ? old.place : place !== null && wikiFor('dm').find(toSlug(place)) ? toSlug(place) : null,
     image: `${mapId}.${ext}`,
     playersImage: `${mapId}-players.${playersExt}`,
     shown: false,

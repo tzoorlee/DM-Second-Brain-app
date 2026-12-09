@@ -84,5 +84,9 @@ describe('region drawing', () => {
     const start = performance.now();
     drawRegion(land({ areas, places, lines }));
     expect(performance.now() - start).toBeLessThan(1000);
+    const zigzag = lines.map((l, i) => ({ ...l, via: Array.from({ length: 30 }, (_, k): [number, number] => [k % 2 ? 110 : -10, (k * 13 + i) % 100]) }));
+    const again = performance.now();
+    drawRegion(land({ lines: zigzag, places }));
+    expect(performance.now() - again).toBeLessThan(3000);
   });
 });
