@@ -64,6 +64,14 @@ export function toPicture(plan: InteriorPlan, floorId: string, [x, y]: [number, 
   return [f.x + (x / 100) * f.w, f.y + (y / 100) * f.h];
 }
 
+// A point of the picture, in percent, to percent of a floor: where a pin was dragged to
+export function fromPicture(plan: InteriorPlan, floorId: string, [x, y]: [number, number]): [number, number] {
+  const f = floorFrames(plan).find(q => q.id === floorId);
+  if (!f) return [50, 50];
+  const clamp = (n: number) => Math.round(Math.min(100, Math.max(0, n)) * 10) / 10;
+  return [clamp(((x - f.x) / f.w) * 100), clamp(((y - f.y) / f.h) * 100)];
+}
+
 export function interiorWarnings(plan: InteriorPlan): { id: string; problem: 'cramped' }[] {
   return buildInterior(plan).flatMap(f => f.cramped.map(id => ({ id, problem: 'cramped' as const })));
 }
