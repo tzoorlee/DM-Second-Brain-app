@@ -297,10 +297,30 @@ function interiorParts(map: StoredMap, mode: SearchMode, isPublic: (page: string
   };
 }
 
+// The pages in a building's secret rooms and floors: players get no pin for them, even
+// when they know the page
+function secretPages(map: StoredMap): Set<string> {
+  if (!map.interior) return new Set();
+  try {
+    const plan = readInteriorPlan(map.id);
+    const open = new Set(interiorPins(interiorForPlayers(plan, () => true)).map(p => p.page));
+    return new Set(interiorPins(plan).map(p => p.page).filter(page => !open.has(page)));
+  } catch {
+    return new Set();
+  }
+}
+
+// The pins of a map someone sees
+function pinsSeen(map: StoredMap, mode: SearchMode, wiki: ReturnType<typeof wikiFor>) {
+  const secret = mode === 'dm' ? new Set<string>() : secretPages(map);
+  return map.pins.filter(p => wiki.seesPage(p.page) && !secret.has(p.page));
+}
+
 export function atlasView(mode: SearchMode): AtlasView {
   const atlas = readAtlas();
   const wiki = wikiFor(mode);
   const maps = atlas.maps.filter(wiki.seesMap);
+  const seen = new Map(maps.map(m => [m.id, pinsSeen(m, mode, wiki)]));
   const page = (slug: string) => {
     const found = wiki.find(slug);
     return { page: slug, title: found?.title ?? slug, relativePath: found?.relativePath ?? null };
@@ -316,8 +336,8 @@ export function atlasView(mode: SearchMode): AtlasView {
       v: fs.statSync(imagePath(imageFor(map, mode)!), { throwIfNoEntry: false })?.mtimeMs ?? 0,
       above: drawnFrom(map) !== null,
       labels: [...city.labels, ...inside.labels],
-      up: maps.find(m => m.id !== map.id && map.place !== null && m.pins.some(p => p.page === map.place))?.id ?? null,
-      pins: map.pins.filter(p => wiki.seesPage(p.page)).map(p => ({
+      up: maps.find(m => m.id !== map.id && map.place !== null && seen.get(m.id)!.some(p => p.page === map.place))?.id ?? null,
+      pins: seen.get(map.id)!.map(p => ({
         ...page(p.page),
         ...inside.at(p),
         type: wiki.find(p.page)?.frontmatter.type,
@@ -346,7 +366,7 @@ export function mapFor(relativePath: string, mode: SearchMode): string | null {
   const wiki = wikiFor(mode);
   if (!wiki.seesPage(slug)) return null;
   const visible = maps.filter(wiki.seesMap);
-  return (visible.find(m => m.place === slug) ?? visible.find(m => m.pins.some(p => p.page === slug)))?.id ?? null;
+  return (visible.find(m => m.place === slug) ?? visible.find(m => pinsSeen(m, mode, wiki).some(p => p.page === slug)))?.id ?? null;
 }
 
 // Players always get their own version, whatever they ask for. A hidden map answers like a

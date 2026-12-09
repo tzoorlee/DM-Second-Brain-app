@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GET, POST } from '../src/app/api/atlas/interior/route';
-import { atlasView, createMap, interiorKey, playersInterior, readInterior, removePlayersImage, saveInterior, setImage, updateMap } from '../src/app/utils/atlas';
+import { atlasView, createMap, mapFor, interiorKey, playersInterior, readInterior, removePlayersImage, saveInterior, setImage, updateMap } from '../src/app/utils/atlas';
 import { defaultInterior } from '../src/app/utils/interior/check';
 import { floorFrames, toPicture } from '../src/app/utils/interior/draw';
 import type { InteriorPlan } from '../src/app/utils/interior/plan';
@@ -91,6 +91,32 @@ describe('interior maps in the atlas', () => {
     const players = playersInterior(secret);
     expect(only('player').pins.map(p => [p.page, p.x, p.y])).toEqual([['cucina', ...toPicture(players, ground.id, [kitchen.x, kitchen.y])]]);
     expect(floorFrames(players)).toHaveLength(2);
+  });
+
+  it('never pins for players a page they know in a secret room or on a secret floor', () => {
+    page('cripta');
+    page('covo');
+    const secret: InteriorPlan = {
+      ...PLAN,
+      floors: PLAN.floors.map(f =>
+        f.level === 'cellar'
+          ? { ...f, secret: true, rooms: f.rooms.map(r => ({ ...r, page: 'cripta' })) }
+          : f.level === 'ground'
+            ? { ...f, rooms: f.rooms.map(r => (r.page === 'nascondiglio' ? { ...r, page: 'covo', secret: true } : r)) }
+            : f,
+      ),
+    };
+    const id = save(secret);
+    updateMap(id, { shown: true });
+    expect(only('player').pins.map(p => p.page)).toEqual(['cucina']);
+    expect(only('dm').pins.map(p => p.page).sort()).toEqual(['covo', 'cripta', 'cucina']);
+    // Nor does a map of the crypt lead up to this building, nor its page to this map
+    const crypt = createMap('Cripta', 'cripta', PNG);
+    updateMap(crypt, { shown: true });
+    expect(atlasView('player').maps.find(m => m.id === crypt)!.up).toBe(null);
+    expect(atlasView('dm').maps.find(m => m.id === crypt)!.up).toBe(id);
+    expect(mapFor('locations/places/covo.md', 'player')).toBe(null);
+    expect(mapFor('locations/places/covo.md', 'dm')).toBe(id);
   });
 
   it('is out of date when players learn of a page, until it is drawn again', () => {

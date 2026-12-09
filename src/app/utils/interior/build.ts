@@ -263,7 +263,8 @@ const DEPTH: Partial<Record<TopSymbol, number>> = {
 };
 
 // Furniture of a room in its rectangles, clear of doors, stairs and each other
-function furnish(kind: RoomKind, craft: Craft | null, rects: Rect[], clear: { at: Point; r: number }[], r: () => number): Thing[] {
+// `inside`: a point is in the room. Pieces against a wall stand only where there is one.
+function furnish(kind: RoomKind, craft: Craft | null, rects: Rect[], clear: { at: Point; r: number }[], r: () => number, inside: (p: Point) => boolean): Thing[] {
   const pieces = kind === 'workshop' ? CRAFT[craft ?? 'other'] : PIECES[kind];
   const metres = rects.reduce((s, q) => s + rectArea(q), 0) / (UNIT * UNIT);
   const placed: { at: Point; r: number }[] = [...clear];
@@ -286,12 +287,20 @@ function furnish(kind: RoomKind, craft: Craft | null, rects: Rect[], clear: { at
         const [w, h] = [rect.x1 - rect.x0, rect.y1 - rect.y0];
         if (Math.min(w, h) < reach * 2.2) continue;
         const inset = deep + 6;
+        const wall = (p: Point) => !inside(p);
         if (where === 'corner')
-          for (const [cx, cy] of corners(rect)) spots.push({ at: [cx + Math.sign(rect.x0 + w / 2 - cx) * (size + 6), cy + Math.sign(rect.y0 + h / 2 - cy) * (deep + 6)], angle: 0, rect });
+          for (const [cx, cy] of corners(rect)) {
+            const [sx, sy] = [Math.sign(rect.x0 + w / 2 - cx), Math.sign(rect.y0 + h / 2 - cy)];
+            const at: Point = [cx + sx * (size + 6), cy + sy * (deep + 6)];
+            if (wall([cx - sx * 3, at[1]]) && wall([at[0], cy - sy * 3])) spots.push({ at, angle: 0, rect });
+          }
         else if (where === 'wall')
           for (const t of [0.2, 0.4, 0.6, 0.8]) {
-            spots.push({ at: [rect.x0 + w * t, rect.y0 + inset], angle: 0, rect }, { at: [rect.x0 + w * t, rect.y1 - inset], angle: Math.PI, rect });
-            spots.push({ at: [rect.x0 + inset, rect.y0 + h * t], angle: -Math.PI / 2, rect }, { at: [rect.x1 - inset, rect.y0 + h * t], angle: Math.PI / 2, rect });
+            const [x, y] = [rect.x0 + w * t, rect.y0 + h * t];
+            if (wall([x, rect.y0 - 3])) spots.push({ at: [x, rect.y0 + inset], angle: 0, rect });
+            if (wall([x, rect.y1 + 3])) spots.push({ at: [x, rect.y1 - inset], angle: Math.PI, rect });
+            if (wall([rect.x0 - 3, y])) spots.push({ at: [rect.x0 + inset, y], angle: -Math.PI / 2, rect });
+            if (wall([rect.x1 + 3, y])) spots.push({ at: [rect.x1 - inset, y], angle: Math.PI / 2, rect });
           }
         else
           for (const tx of [0.5, 0.3, 0.7, 0.2, 0.8])
@@ -419,7 +428,10 @@ function buildFloor(plan: InteriorPlan, floor: Floor, index: number): BuiltFloor
     grew = false;
     for (const id of ids) {
       if (seen.has(id)) continue;
-      const from = near(id).filter(n => seen.has(n)).sort()[0];
+      // A secret room's door is on the room players see it joined to, so that it goes with the wall
+      const from = byId.get(id)!.secret
+        ? near(id).filter(n => seen.has(n)).sort((a, b) => (touch.get(id < b ? `${id}|${b}` : `${b}|${id}`) ?? 0) - (touch.get(id < a ? `${id}|${a}` : `${a}|${id}`) ?? 0) || a.localeCompare(b))[0]
+        : near(id).filter(n => seen.has(n)).sort()[0];
       if (from === undefined) continue;
       door(from, id, byId.get(id)!.secret || byId.get(from)!.secret);
       seen.add(id);
@@ -472,7 +484,9 @@ function buildFloor(plan: InteriorPlan, floor: Floor, index: number): BuiltFloor
   const sameGroup = (a: string, b: string | null) => b !== null && root.get(a) === root.get(b);
   const shownDoors = doors
     .filter(d => !sameGroup(d.between[0], d.between[1]))
-    .map(d => (floor.rooms.some(r => r.hidden) ? { ...d, secret: false, between: [root.get(d.between[0])!, d.between[1] === null ? null : root.get(d.between[1])!] as [string, string | null] } : d));
+    .map(d => (floor.rooms.some(r => r.hidden) ? { ...d, secret: false, between: [root.get(d.between[0])!, d.between[1] === null ? null : root.get(d.between[1])!] as [string, string | null] } : d))
+    // Two rooms joined by one door, the first made
+    .filter((d, i, all) => d.between[1] === null || all.findIndex(q => q.between[1] !== null && [...q.between].sort().join('|') === [...d.between].sort().join('|')) === i);
   const walls: Point[][] = [...segments.entries()].filter(([k]) => { const [a, b] = k.split('|'); return !sameGroup(a, b); }).flatMap(([, s]) => s.map(q => [q[0], q[1]]));
 
   // Furniture, room by room
@@ -481,8 +495,8 @@ function buildFloor(plan: InteriorPlan, floor: Floor, index: number): BuiltFloor
     ...stairs.flatMap(s => { const [a, , c] = s.poly; const m: Point = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]; return [{ at: m, r: Math.max(c[0] - a[0], c[1] - a[1]) / 2 + 12 }, { at: a, r: 20 }, { at: c, r: 20 }]; }),
   ];
   const things = [...groups.entries()].flatMap(([id, members]) => {
-    const kind = byId.get(id)!.kind;
-    return members.flatMap(m => furnish(kind, plan.craft, rooms.get(m)!, clear, key('furniture', id, m)));
+    const own = members.flatMap(m => rooms.get(m)!);
+    return furnish(byId.get(id)!.kind, plan.craft, own, clear, key('furniture', id), p => own.some(q => inRect(p, q)));
   });
 
   const cramped = ids.filter(id => {

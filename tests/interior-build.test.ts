@@ -123,4 +123,48 @@ describe('interior builder', () => {
     expect(plGround.rooms.map(r => r.poly)).toEqual(dmGround.rooms.map(r => r.poly));
     expect(plGround.walls).toEqual(dmGround.walls);
   });
+
+  describe('a secret room leaves no trace for players', () => {
+    const inside = (p: [number, number], poly: [number, number][]) => {
+      let c = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++)
+        if (poly[i][1] > p[1] !== poly[j][1] > p[1] && p[0] < ((poly[j][0] - poly[i][0]) * (p[1] - poly[i][1])) / (poly[j][1] - poly[i][1]) + poly[i][0]) c = !c;
+      return c;
+    };
+    const near = (p: [number, number], [a, b]: [number, number][]) => {
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+    };
+    const key = (w: [number, number][]) => w.map(p => p.map(n => n.toFixed(1)).join(',')).sort().join('|');
+    const cases = (['tavern', 'manor', 'temple', 'shop'] as const).flatMap(kind =>
+      Array.from({ length: 12 }, (_, s) => s + 1).flatMap(seed => {
+        const base = defaultInterior(kind, seed);
+        const ground = base.floors.find(f => f.level === 'ground')!;
+        return ground.rooms.map(secret => ({ ...base, floors: base.floors.map(f => (f === ground ? { ...f, rooms: f.rooms.map(r => (r.id === secret.id ? { ...r, secret: true } : r)) } : f)) }));
+      }),
+    );
+
+    it('has no door where the secret door was, and one door between two rooms', () => {
+      for (const plan of cases) {
+        const dm = buildInterior(plan).find(f => f.level === 'ground')!;
+        const players = buildInterior(interiorForPlayers(plan, () => true)).find(f => f.level === 'ground')!;
+        for (const d of dm.doors.filter(q => q.secret)) expect(players.doors.some(q => Math.hypot(q.at[0] - d.at[0], q.at[1] - d.at[1]) < 5)).toBe(false);
+        const pairs = players.doors.map(d => [...d.between].sort().join('|'));
+        expect(new Set(pairs).size).toBe(pairs.length);
+      }
+    });
+
+    it('furnishes the joined room once, and nothing stands on the wall taken away', () => {
+      for (const plan of cases) {
+        const dm = buildInterior(plan).find(f => f.level === 'ground')!;
+        const players = buildInterior(interiorForPlayers(plan, () => true)).find(f => f.level === 'ground')!;
+        const kept = new Set(players.walls.map(key));
+        const gone = dm.walls.filter(w => !kept.has(key(w)));
+        for (const t of players.things) for (const w of gone) expect(near(t.at, w)).toBeGreaterThan(t.size * 0.6);
+        for (const r of players.rooms.filter(q => q.merged === null))
+          for (const one of ['hearth', 'bar', 'altar', 'counter', 'oven']) expect(players.things.filter(t => t.kind === one && inside(t.at, r.poly)).length).toBeLessThanOrEqual(1);
+      }
+    });
+  });
 });
