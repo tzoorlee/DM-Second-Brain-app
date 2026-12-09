@@ -62,7 +62,8 @@ describe('city plan', () => {
   });
 
   it('reads a plan saved before surroundings', () => {
-    const { surroundings: _, ...old } = PLAN;
+    const old: Partial<CityPlan> = structuredClone(PLAN);
+    delete old.surroundings;
     expect(CityPlanSchema.parse(old).surroundings).toEqual([]);
     expect(CityPlanSchema.parse({ ...PLAN, size: 'village' }).size).toBe('village');
   });
