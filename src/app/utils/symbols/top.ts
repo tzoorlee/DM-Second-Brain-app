@@ -10,6 +10,7 @@ export type { Furniture } from './furniture';
 
 export const TOP_SYMBOL_IDS = [
   'palace', 'temple', 'inn', 'tower', 'wizard-tower', 'keep', 'warehouse', 'house',
+  'stable', 'barracks', 'chapel', 'hall',
   'well', 'mill', 'barn', 'haystack', 'boat', 'quarry', 'graveyard',
   ...FURNITURE_IDS.filter((id): id is Exclude<(typeof FURNITURE_IDS)[number], 'well'> => id !== 'well'),
 ] as const;
@@ -52,6 +53,24 @@ export const TOP_SYMBOLS: Record<TopSymbol, { size: number; body: string }> = {
   house: {
     size: 11,
     body: `<path d="M-8 -5.5H8V5.5H-8Z" fill="#a85a43" ${line}/><path d="M-8 0H8" ${thin}/>`,
+  },
+  // A castle's courtyard: stalls under a long roof, a long block of rooms, a small nave
+  // with its apse, a great hall with buttresses
+  stable: {
+    size: 18,
+    body: `<path d="M-9 -5H9V5H-9Z" fill="#8b5e3c" ${line}/><path d="M-9 0H9" ${thin}/><path d="M-6 0V5M-3 0V5M0 0V5M3 0V5M6 0V5" ${thin}/>`,
+  },
+  barracks: {
+    size: 20,
+    body: `<path d="M-9 -4.5H9V4.5H-9Z" fill="#9a7b5c" ${line}/><path d="M-9 0H9" ${thin}/><path d="M-4.5 -4.5V4.5M4.5 -4.5V4.5" fill="none" ${thin}/>`,
+  },
+  chapel: {
+    size: 16,
+    body: `<path d="M-9 -4.5H4V4.5H-9Z" fill="#d8ccb4" ${line}/><path d="M4 -4.5A4.5 4.5 0 0 1 4 4.5Z" fill="#b9a98f" ${line}/><path d="M-9 0H4M-5 -1.6V1.6M-6.6 0H-3.4" fill="none" ${thin}/>`,
+  },
+  hall: {
+    size: 22,
+    body: `<path d="M-9 -5H9V5H-9Z" fill="#a8a094" ${line}/><path d="M-9 0H9" ${thin}/>${[-6, -2, 2, 6].flatMap(x => [`<path d="M${x - 0.8} -6.6H${x + 0.8}V-5H${x - 0.8}Z" fill="#9c958a" ${thin}/>`, `<path d="M${x - 0.8} 5H${x + 0.8}V6.6H${x - 0.8}Z" fill="#9c958a" ${thin}/>`]).join('')}`,
   },
   well: {
     size: 7,

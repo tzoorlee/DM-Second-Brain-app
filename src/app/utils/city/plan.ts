@@ -1,9 +1,10 @@
 // The plan of a city map: the few points the AI proposes and the DM moves. The app builds
 // the city around them (build.ts). Used by the server and the browser; checks in check.ts.
 
-export const SIZES = ['village', 'town', 'small', 'medium', 'large'] as const;
+// A castle is drawn as a city is: its wall, gates and courtyard, with its buildings
+export const SIZES = ['village', 'town', 'small', 'medium', 'large', 'castle'] as const;
 export const DISTRICT_KINDS = ['market', 'rich', 'crafts', 'warehouses', 'homes', 'poor', 'harbour', 'temple', 'castle', 'park'] as const;
-export const LANDMARKS = ['palace', 'temple', 'inn', 'tower', 'wizard-tower', 'keep', 'warehouse', 'house', 'none'] as const;
+export const LANDMARKS = ['palace', 'temple', 'inn', 'tower', 'wizard-tower', 'keep', 'warehouse', 'house', 'stable', 'barracks', 'chapel', 'hall', 'none'] as const;
 // The land around a village or a city, where the wiki says what it is
 export const SURROUNDINGS = ['salt-pans', 'fields', 'pasture', 'wood', 'vineyard', 'orchard', 'marsh', 'docks', 'mill', 'quarry', 'graveyard'] as const;
 export const WATER = ['none', 'river', 'coast'] as const;
@@ -79,6 +80,9 @@ export interface CityPlan {
   gates: Gate[];
   places: CityPlace[];
   surroundings: Surrounding[];
+  // A ring of water outside a castle's wall. Only when there is one: plans saved before have
+  // none, and their pictures' keys stay the same.
+  moat?: true;
 }
 
 export const MAX_CITY = { squares: 4, districts: 40, gates: 8, places: 100, surroundings: 30, name: 60, reason: 300 };

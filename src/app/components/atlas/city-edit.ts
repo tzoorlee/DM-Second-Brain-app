@@ -69,3 +69,19 @@ export const addSurrounding = (plan: CityPlan, kind: SurroundingKind): CityPlan 
   plan.surroundings.length >= MAX_CITY.surroundings
     ? plan
     : { ...plan, surroundings: [...plan.surroundings, { id: freeCityId('l', plan.surroundings), kind, x: 50, y: 80, size: 'large', page: null, ...added }] };
+
+// A castle is always walled. Districts stay in the plan, unseen, for a castle turned back
+// into a town.
+export function setCastle(plan: CityPlan, on: boolean): CityPlan {
+  if (on) return { ...plan, size: 'castle', walls: true };
+  const rest = { ...plan, size: plan.size === 'castle' ? 'medium' : plan.size };
+  delete rest.moat;
+  return rest;
+}
+
+// Only a plan with a moat holds the field: plans without stay as they were saved
+export function setMoat(plan: CityPlan, on: boolean): CityPlan {
+  const rest = { ...plan };
+  delete rest.moat;
+  return on ? { ...rest, moat: true } : rest;
+}

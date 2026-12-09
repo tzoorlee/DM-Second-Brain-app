@@ -92,4 +92,31 @@ describe('city plan', () => {
     expect(players.surroundings.map(l => [l.id, l.reason])).toEqual([['l2', '']]);
     expect(cityPicture(plan).surroundings.every(l => l.reason === '' && !l.guess)).toBe(true);
   });
+
+  describe('castles', () => {
+    it('reads plans saved before castles, with no moat', () => {
+      // No field added to the plans saved before, nor to their key
+      expect(CityPlanSchema.parse(PLAN)).toEqual(PLAN);
+      expect('moat' in CityPlanSchema.parse(PLAN)).toBe(false);
+      expect('moat' in cleanCityPlan({ ...PLAN, moat: false }, PAGES).plan).toBe(false);
+    });
+
+    it('keeps a castle, its moat and its buildings', () => {
+      const places = (['stable', 'barracks', 'chapel', 'hall', 'keep', 'tower'] as const).map((landmark, i) => ({ page: ['palazzo', 'lair', 'piazza-della-pesa', 'carda', 'via-bianca', 'torre'][i], x: 40 + i * 3, y: 50, landmark, ...note }));
+      const castle = { ...PLAN, size: 'castle', moat: true, districts: [], places };
+      expect(CityPlanSchema.safeParse(castle).success).toBe(true);
+      const { plan } = cleanCityPlan(castle, new Set([...PAGES, 'torre']));
+      expect(plan).toMatchObject({ size: 'castle', moat: true });
+      expect(plan.places.map(p => p.landmark)).toEqual(['stable', 'barracks', 'chapel', 'hall', 'keep', 'tower']);
+    });
+
+    it('starts a castle by hand with its wall, one gate and no districts', () => {
+      const castle = defaultCity(3, 'castle');
+      expect(CityPlanSchema.safeParse(castle).success).toBe(true);
+      expect(castle).toMatchObject({ size: 'castle', walls: true, districts: [] });
+      expect(castle.moat).toBeUndefined();
+      expect(castle.gates).toHaveLength(1);
+      expect(defaultCity(3).size).toBe('medium');
+    });
+  });
 });

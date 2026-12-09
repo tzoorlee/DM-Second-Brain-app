@@ -23,6 +23,9 @@ const ids = Object.keys(TOP_SYMBOLS) as TopSymbol[];
 describe('symbol library', () => {
   it('has the village things and every landmark', () => {
     for (const id of ['well', 'mill', 'barn', 'haystack', 'boat', 'quarry', 'graveyard', 'wizard-tower', 'keep'] as const) expect(ids).toContain(id);
+    for (const id of ['stable', 'barracks', 'chapel', 'hall'] as const) expect(LANDMARKS).toContain(id);
+    const page = renderToStaticMarkup(Symbols());
+    for (const id of ['stable', 'barracks', 'chapel', 'hall']) expect(page).toContain(`href="#top-${id}"`);
     for (const l of LANDMARKS) if (l !== 'none') expect(ids).toContain(l);
   });
 

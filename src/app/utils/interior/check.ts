@@ -82,6 +82,14 @@ const USUAL: Record<Building, Partial<Record<Level, Spot[]>>> = {
     ground: [['hall', 40, 50, 'large'], ['kitchen', 85, 25, 'medium'], ['study', 85, 75, 'small'], ['library', 15, 75, 'medium']],
     upper: [['bedroom', 20, 30, 'medium'], ['bedroom', 50, 30, 'medium'], ['bedroom', 80, 30, 'medium'], ['corridor', 50, 75, 'small']],
   },
+  // A castle's keep: cells below, the lord's hall above them, his rooms on top
+  keep: {
+    cellar: [['cell', 20, 30, 'small'], ['cell', 20, 75, 'small'], ['storeroom', 70, 50, 'large']],
+    ground: [['hall', 40, 55, 'large'], ['guard-room', 85, 80, 'small'], ['armoury', 85, 25, 'small'], ['kitchen', 15, 20, 'small']],
+    upper: [['bedroom', 25, 35, 'large'], ['chapel', 80, 25, 'small'], ['study', 80, 75, 'small']],
+  },
+  // A tower: one room a floor
+  tower: { ground: [['guard-room', 50, 50, 'medium']], upper: [['study', 50, 50, 'medium']], attic: [['bedroom', 50, 50, 'medium']] },
 };
 
 const NAMES: Partial<Record<RoomKind, string>> = { 'common-room': 'Common room', 'shop-floor': 'Shop', 'guard-room': 'Guard room' };

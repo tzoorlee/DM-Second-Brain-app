@@ -72,7 +72,15 @@ describe('interior proposals', () => {
     idea = { ...IDEA, notBuilding: 'A road, not a building.' };
     const { status, body } = await post({ place: 'via-bianca' });
     expect(status).toBe(200);
-    expect(body).toEqual({ plan: null, dropped: [], notBuilding: 'A road, not a building.' });
+    expect(body).toEqual({ plan: null, dropped: [], notBuilding: 'A road, not a building.', castle: null });
+  });
+
+  it('says when the page is a castle, to draw from above', async () => {
+    idea = { ...IDEA, castle: 'A castle with a courtyard and its keep.' };
+    const { status, body } = await post({});
+    expect(status).toBe(200);
+    expect(body).toEqual({ plan: null, dropped: [], notBuilding: null, castle: 'A castle with a courtyard and its keep.' });
+    for (const text of ['keep', 'tower', 'armoury', 'cell', 'barracks', 'castle:']) expect(prompts[0]).toContain(text);
   });
 
   it('changes what the DM asks, keeping the seed, the ids and what players know', async () => {

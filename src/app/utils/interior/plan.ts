@@ -3,7 +3,7 @@ import type { Note } from '../city/plan';
 // The plan of a building's interior: what the AI proposes and the DM edits, saved as
 // output/maps/<map id>-interior.json. The app builds walls, doors, stairs and furniture.
 
-export const BUILDINGS = ['tavern', 'workshop', 'house', 'temple', 'shop', 'manor'] as const;
+export const BUILDINGS = ['tavern', 'workshop', 'house', 'temple', 'shop', 'manor', 'keep', 'tower'] as const;
 export const CRAFTS = ['smith', 'farrier', 'carpenter', 'potter', 'weaver', 'baker', 'tanner', 'other'] as const;
 // From the lowest
 export const LEVELS = ['cellar', 'ground', 'upper', 'attic'] as const;
@@ -12,6 +12,7 @@ export const ROOM_SIZES = ['small', 'medium', 'large'] as const;
 export const ROOM_KINDS = [
   'common-room', 'kitchen', 'bedroom', 'cellar', 'storeroom', 'workshop', 'shop-floor', 'hall', 'study',
   'library', 'chapel', 'nave', 'stable', 'privy', 'corridor', 'stairs', 'yard', 'guard-room',
+  'armoury', 'cell', 'barracks',
 ] as const;
 
 export type Building = (typeof BUILDINGS)[number];

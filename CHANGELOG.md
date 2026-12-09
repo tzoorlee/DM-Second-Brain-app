@@ -7,6 +7,14 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.22.0] - 2026-12-10
+
+### Added
+
+- **Castles drawn in the app**: on the card of a castle's page, **Draw its map**, then choose *A castle* (or let the AI decide: it says when a page is a castle). The AI places the gate and the buildings located directly in the castle; the app draws the curtain wall with a tower at each corner, a gatehouse at each gate, the courtyard, the outbuildings along the wall and, when asked, a moat with a bridge.
+- The keep and the towers inside: two new kinds of building, with cells, an armoury and barracks among the rooms. A keep with its own page, located in the castle, opens from its pin; **Up** goes back to the castle.
+- Stables, barracks, a chapel and a great hall in the library of symbols.
+
 ## [0.21.0] - 2026-12-10
 
 ### Added

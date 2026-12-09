@@ -12,6 +12,10 @@ export const placesIn = (entities: EntitySummary[]) => entities.filter(e => PLAC
 export const linksTo = (value: unknown, slug: string) =>
   [value].flat().some(v => typeof v === 'string' && new RegExp(`\\[\\[${slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\||#|\\]\\])`, 'i').test(v));
 
+// The page of a place and the places located directly in it: a castle's buildings
+export const placesDirectlyIn = (entities: EntitySummary[], place: string) =>
+  placesIn(entities).filter(e => slugOf(e.relativePath) === place || linksTo(e.frontmatter.location, place) || linksTo(e.frontmatter.region, place));
+
 // The page of a place and the places in it, also through others: an inn in a city of the region
 export function placesInside(entities: EntitySummary[], place: string): EntitySummary[] {
   const places = placesIn(entities);

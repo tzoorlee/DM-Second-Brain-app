@@ -525,10 +525,12 @@ const CityIdeaSchema = z.object({
   gates: z.array(z.object({ ...named, ...point.shape, road: z.string().nullable(), ...why })),
   places: z.array(z.object({ page: z.string(), ...point.shape, landmark: z.enum(LANDMARKS), ...why })),
   surroundings: z.array(z.object({ kind: z.enum(SURROUNDINGS), ...point.shape, size: z.enum(['small', 'large']), page: z.string().nullable(), ...why })),
+  moat: z.boolean(),
 });
 
 const InteriorIdeaSchema = z.object({
   notBuilding: z.string().nullable(),
+  castle: z.string().nullable(),
   kind: z.enum(BUILDINGS),
   craft: z.enum(CRAFTS).nullable(),
   size: z.enum(BUILDING_SIZES),

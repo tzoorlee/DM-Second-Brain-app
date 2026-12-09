@@ -2,6 +2,7 @@ import type { Point } from '../region/geography';
 import { area, clip, dist, hash, inside, lerp, middle, nearestOn, random, shrink, toLine, toSegment } from './geometry';
 import { CityPlan, DistrictKind, Landmark, Size } from './plan';
 import { buildLand, Land, LAND_RADIUS } from './surroundings';
+import { buildCastle, Castle, CASTLE_REACH, CASTLE_SCALE, castleWall, MOAT_OUT, MOAT_WIDTH } from './castle';
 import { buildVillage, Thing } from './village';
 
 export { area, dist, hash, inside, middle };
@@ -55,6 +56,8 @@ export interface City {
   squares: Point[];
   // Parts of the wall on the sea are not built
   seaWall: boolean[];
+  // Its towers, gatehouses, courtyard and moat, for a castle
+  castle: Castle | null;
 }
 
 const SIZE: Record<Size, { inner: number; radius: number }> = {
@@ -63,6 +66,8 @@ const SIZE: Record<Size, { inner: number; radius: number }> = {
   small: { inner: 28, radius: 215 },
   medium: { inner: 46, radius: 285 },
   large: { inner: 80, radius: 370 },
+  // Drawn at its own scale: see castle.ts
+  castle: { inner: 9, radius: 330 },
 };
 
 // Area of a house, by kind of district
@@ -79,7 +84,7 @@ const HOUSE: Record<DistrictKind, { area: number; keep: number }> = {
   park: { area: 0, keep: 0 },
 };
 
-const LANDMARK_SIZE: Record<Landmark, number> = { palace: 30, temple: 26, inn: 16, tower: 13, 'wizard-tower': 14, keep: 24, warehouse: 22, house: 11, none: 0 };
+const LANDMARK_SIZE: Record<Landmark, number> = { palace: 30, temple: 26, inn: 16, tower: 13, 'wizard-tower': 14, keep: 24, warehouse: 22, house: 11, stable: 18, barracks: 20, chapel: 16, hall: 22, none: 0 };
 
 const P = (x: number, y: number): Point => [(x * CITY_WIDTH) / 100, (y * CITY_HEIGHT) / 100];
 
@@ -122,7 +127,12 @@ function voronoi(seeds: Point[]): Point[][] {
 
 export function buildCity(plan: CityPlan): City {
   const { inner, radius } = SIZE[plan.size];
-  const centre = P(plan.squares[0].x, plan.squares[0].y);
+  // A castle and its moat stay on the picture, wherever its courtyard is dragged
+  const square = P(plan.squares[0].x, plan.squares[0].y);
+  const centre: Point =
+    plan.size === 'castle'
+      ? [Math.min(Math.max(square[0], CASTLE_REACH), CITY_WIDTH - CASTLE_REACH), Math.min(Math.max(square[1], CASTLE_REACH), CITY_HEIGHT - CASTLE_REACH)]
+      : square;
   const spacing = radius / Math.sqrt(inner);
   const angle = (plan.water.angle * Math.PI) / 180;
   const towards: Point = [Math.cos(angle), -Math.sin(angle)];
@@ -147,7 +157,8 @@ export function buildCity(plan: CityPlan): City {
   if (plan.water.kind === 'river') {
     const r = random(plan.seed, 'river');
     // Beside the main square, on a side chosen by the seed
-    const aside = radius * (plan.size === 'village' ? 0.6 : 0.3) * (r() < 0.5 ? -1 : 1);
+    // A castle's river runs outside its wall
+    const aside = (plan.size === 'castle' ? CASTLE_REACH + 75 : radius * (plan.size === 'village' ? 0.6 : 0.3)) * (r() < 0.5 ? -1 : 1);
     river = Array.from({ length: 13 }, (_, k) => {
       const t = (k - 6) * 220;
       const bend = aside + (r() - 0.5) * 90 * Math.min(1, Math.abs(t) / 300);
@@ -155,7 +166,7 @@ export function buildCity(plan: CityPlan): City {
     });
   } else if (plan.water.kind === 'coast') {
     const r = random(plan.seed, 'coast');
-    const shore = radius * 0.9;
+    const shore = plan.size === 'castle' ? CASTLE_REACH + 60 : radius * 0.9;
     const line = Array.from({ length: 15 }, (_, k): Point => {
       const t = (k - 7) * 240;
       const bend = shore + (r() - 0.5) * 70;
@@ -181,7 +192,8 @@ export function buildCity(plan: CityPlan): City {
 
   // The wall: by sector, just outside the farthest corner of the core cells
   let wall: Point[] | null = null;
-  if (plan.walls && core.length) {
+  const fortress = plan.size === 'castle';
+  if (plan.walls && core.length && !fortress) {
     const SECTORS = 28;
     const far = Array.from({ length: SECTORS }, () => radius * 0.3);
     for (const c of core) {
@@ -210,9 +222,13 @@ export function buildCity(plan: CityPlan): City {
       return [centre[0] + Math.cos(a) * rad, centre[1] + Math.sin(a) * rad];
     });
   }
+  // A castle is always walled, around its buildings
+  if (fortress) wall = castleWall(plan, centre);
   const village = plan.size === 'village';
-  for (const c of cells) c.inside = !village && !c.water && !outsideDistrict(c) && (wall ? inside(c.seed, wall) : core.includes(c));
-  for (const s of village ? [] : plan.squares) {
+  // Neither a village's houses nor a castle's courtyard stand in cells
+  const open = village || fortress;
+  for (const c of cells) c.inside = !open && !c.water && !outsideDistrict(c) && (wall ? inside(c.seed, wall) : core.includes(c));
+  for (const s of open ? [] : plan.squares) {
     const at = P(s.x, s.y);
     const c = cells.reduce((m, q) => (dist(q.seed, at) < dist(m.seed, at) ? q : m));
     for (const q of cells) if (!q.water && (q === c || dist(q.seed, at) < spacing * 0.8)) q.square = true;
@@ -283,7 +299,7 @@ export function buildCity(plan: CityPlan): City {
     return out.map(k => nodes.get(k)!.p);
   };
   const squareAt = (p: Point) => plan.squares.map(s => P(s.x, s.y)).reduce((m, q) => (dist(q, p) < dist(m, p) ? q : m));
-  const streets: Point[][] = village ? [] : [
+  const streets: Point[][] = open ? [] : [
     ...gates.map(g => [g.at, ...path(g.at, squareAt(g.at))]),
     ...plan.squares.slice(1).map(s => path(P(s.x, s.y), centre)),
     ...districts.map(d => path(d, squareAt(d))),
@@ -326,6 +342,8 @@ export function buildCity(plan: CityPlan): City {
       for (let t = 0.1; inner.length > 2 && !inside(at, inner) && t <= 1; t += 0.1) at = lerp(point, middle(poly), t);
       const room = Math.min(...poly.map((a, k) => toSegment(at, a, poly[(k + 1) % poly.length])));
       const size = Math.max(6, Math.min(LANDMARK_SIZE[p.landmark], room * 0.75));
+      // A castle's buildings stand where they are, drawn large, on no block
+      if (fortress) return { page: p.page, at: point, kind: p.landmark, size: LANDMARK_SIZE[p.landmark] * CASTLE_SCALE, cell, poly: [] as Point[] };
       if (village) {
         const vs = LANDMARK_SIZE[p.landmark] * 0.8;
         return { page: p.page, at: point, kind: p.landmark, size: vs, cell, poly: [[point[0] - vs * 1.2, point[1] - vs * 1.2], [point[0] + vs * 1.2, point[1] - vs * 1.2], [point[0] + vs * 1.2, point[1] + vs * 1.2], [point[0] - vs * 1.2, point[1] + vs * 1.2]] as Point[] };
@@ -343,6 +361,9 @@ export function buildCity(plan: CityPlan): City {
         cellOf: p => cells.indexOf(cells.reduce((m, q) => (dist(q.seed, p) < dist(m.seed, p) ? q : m))),
         landmarks,
       })
+    : null;
+  const fort = fortress
+    ? buildCastle({ plan, centre, wall: wall!, gates: gates.map(g => g.at), landmarks: landmarks.map(l => ({ at: l.at, size: l.size, kind: l.kind })), keepSize: LANDMARK_SIZE.keep * CASTLE_SCALE })
     : null;
   const roads = v ? v.roads : cityRoads();
 
@@ -387,8 +408,24 @@ export function buildCity(plan: CityPlan): City {
     }
   }
 
+  // A bridge over the moat at each gate
+  if (fort?.moat)
+    for (const g of fort.gatehouses) {
+      const t: Point = [Math.cos(g.angle), Math.sin(g.angle)];
+      const n: Point = [-t[1], t[0]];
+      const [from, to, w] = [8, MOAT_OUT + MOAT_WIDTH / 2 + 14, 11];
+      bridges.push({
+        deck: [
+          [g.at[0] + t[0] * from - n[0] * w, g.at[1] + t[1] * from - n[1] * w],
+          [g.at[0] + t[0] * to - n[0] * w, g.at[1] + t[1] * to - n[1] * w],
+          [g.at[0] + t[0] * to + n[0] * w, g.at[1] + t[1] * to + n[1] * w],
+          [g.at[0] + t[0] * from + n[0] * w, g.at[1] + t[1] * from + n[1] * w],
+        ],
+      });
+    }
+
   // Houses
-  const houses: House[] = v ? [...v.houses] : [];
+  const houses: House[] = v ? [...v.houses] : fort ? [...fort.houses] : [];
   const fields: City['fields'] = [];
   const trees: Point[] = [];
   // The DM's surroundings take the place of the generic fields
@@ -397,6 +434,12 @@ export function buildCity(plan: CityPlan): City {
     if (c.water || c.square) return;
     const r = random(plan.seed, 'cell', i);
     const d = dist(c.seed, centre);
+    if (fort) {
+      // Fields beyond the wall and the moat, apart from the roads
+      const far = fort.moat ?? wall!;
+      if (!inside(c.seed, far) && !c.poly.some(q => inside(q, far)) && d < radius * 3 && r() < 0.45 && roads.every(l => toLine(c.seed, l) > spacing * 0.5) && !underLand(c.seed)) fields.push({ poly: shrink(c.poly, () => 6, c.seed), tone: r() });
+      return;
+    }
     if (v) {
       // Fewer fields, apart from the lanes and the houses
       const clear = roads.every(lane => toLine(c.seed, lane) > spacing * 0.6) && !v.houses.some(h => dist(middle(h.poly), c.seed) < spacing * 0.7) && !v.yards.some(y => dist(middle(y), c.seed) < spacing * 0.6);
@@ -493,11 +536,12 @@ export function buildCity(plan: CityPlan): City {
       squares.some(q => dist(q, p) < margin + (village ? 36 : spacing * 0.8)) ||
       landmarks.some(l => dist(l.at, p) < margin + l.size * 1.3) ||
       (wall !== null && inside(p, wall)) ||
+      (fort?.moat != null && inside(p, fort.moat)) ||
       cells.some(c => c.inside && inside(p, c.poly)),
   });
   return {
     cells, wall, gates, streets, roads, houses, fields, trees, river, sea, piers, bridges, landmarks, squares, seaWall,
-    yards: v?.yards ?? [], things: v?.things ?? [], plazas: v ? [v.plaza] : [], lands,
+    yards: v?.yards ?? [], things: [...(v?.things ?? []), ...(fort?.things ?? [])], plazas: v ? [v.plaza] : [], lands, castle: fort,
   };
 }
 

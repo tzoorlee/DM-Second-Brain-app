@@ -34,8 +34,9 @@ export function useCity() {
   const [city, setCity] = useState<OpenCity | null>(null);
   const keys = useRef(0);
 
-  const open = (map: { id: string | null; name: string; place: string; replaces: boolean }, plan: CityPlan | null = null) => {
-    const now = plan ?? defaultCity(newSeed());
+  // A new one is a city, or a castle when asked
+  const open = (map: { id: string | null; name: string; place: string; replaces: boolean }, plan: CityPlan | null = null, size: CityPlan['size'] = 'medium') => {
+    const now = plan ?? defaultCity(newSeed(), size);
     const next: OpenCity = { ...map, key: ++keys.current, history: start(now), saved: plan, asking: false, notes: [], error: '' };
     setCity(next);
     return next;
@@ -43,12 +44,13 @@ export function useCity() {
 
   const update = (key: number, to: (city: OpenCity) => Partial<OpenCity>) => setCity(c => (c?.key === key ? { ...c, ...to(c) } : c));
 
-  // fresh: a new city from the wiki. Else, with a request, the city changed; without, what is new.
-  const ask = async (from: OpenCity, request: string | null, fresh = false) => {
+  // fresh: a new city from the wiki, or a castle. Else, with a request, the city changed;
+  // without, what is new.
+  const ask = async (from: OpenCity, request: string | null, fresh = false, castle = false) => {
     const { key, place, history: { now } } = from;
     update(key, () => ({ asking: true, notes: [], error: '' }));
     try {
-      const idea = await atlasApi.proposeCity(place, fresh ? null : now, request);
+      const idea = await atlasApi.proposeCity(place, fresh ? null : now, request, castle);
       const same = JSON.stringify(idea.plan) === JSON.stringify(now);
       update(key, c => ({ asking: false, notes: same ? ['Nothing changed.', ...idea.dropped] : idea.dropped, history: same ? c.history : change(c.history, idea.plan) }));
       return true;

@@ -19,11 +19,15 @@ interface DrawPanelProps {
   onPicture: (file: File) => Promise<string | null>;
   onSaved: (id: string) => void;
   onClose: () => void;
-  // For a city or a building: the app draws it, from the wiki or by hand
-  onDrawHere?: (byHand: boolean) => void;
+  // For a city or a building: the app draws it, from the wiki or by hand; a building's page
+  // may be drawn as a castle
+  onDrawHere?: (byHand: boolean, as: Drawn) => void;
   // What the app draws here
   drawsHere?: 'city' | 'building';
 }
+
+// What a building's page is drawn as: the AI decides, or the DM
+export type Drawn = 'any' | 'building' | 'castle';
 
 interface NumberFieldProps {
   label: string;
@@ -58,7 +62,8 @@ export default function DrawPanel({ page, map, drawing, onDrawing, busy, onPictu
   // Where the app draws the place, Watabou is folded away
   const [withWatabou, setWithWatabou] = useState(false);
   const showWatabou = !onDrawHere || withWatabou;
-  const drawnHere = drawsHere === 'city' ? !!map?.city : !!map?.interior;
+  const drawnHere = drawsHere === 'city' ? !!map?.city : !!map?.interior || !!map?.city;
+  const [as, setAs] = useState<Drawn>('any');
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -117,15 +122,29 @@ export default function DrawPanel({ page, map, drawing, onDrawing, busy, onPictu
             {drawnHere
               ? drawsHere === 'city'
                 ? 'This map is drawn here: open it to move districts, gates and places.'
-                : 'This map is drawn here: open it to move rooms and floors.'
+                : map?.city
+                  ? 'This castle is drawn here: open it to move its gates and buildings.'
+                  : 'This map is drawn here: open it to move rooms and floors.'
               : drawsHere === 'city'
                 ? 'The AI places the square, the districts, the gates and your places; the app builds the city around them, and you move what is wrong.'
-                : 'The AI reads the page and proposes the floors and rooms; the app draws walls, doors, stairs and furniture, and you move what is wrong.'}
+                : as === 'castle'
+                  ? 'The AI places the gate and the buildings located in the castle; the app builds the wall, the towers and the courtyard, and you move what is wrong.'
+                  : 'The AI reads the page and proposes the floors and rooms; the app draws walls, doors, stairs and furniture, and you move what is wrong. A castle is drawn from above.'}
             {map && !drawnHere ? ' Saving replaces the picture of this map; pins stay.' : ''}
           </p>
+          {drawsHere === 'building' && !drawnHere && (
+            <label>
+              It is
+              <select value={as} onChange={e => setAs(e.target.value as Drawn)}>
+                <option value="any">Let the AI decide</option>
+                <option value="building">A building</option>
+                <option value="castle">A castle</option>
+              </select>
+            </label>
+          )}
           <div className="atlas-actions">
-            <button type="button" disabled={busy} onClick={() => onDrawHere(false)}>{drawnHere ? (drawsHere === 'city' ? 'Edit the city' : 'Edit the building') : 'Draw it here'}</button>
-            {!drawnHere && <button type="button" className="secondary" disabled={busy} onClick={() => onDrawHere(true)}>Start by hand</button>}
+            <button type="button" disabled={busy} onClick={() => onDrawHere(false, as)}>{drawnHere ? (drawsHere === 'city' ? 'Edit the city' : map?.city ? 'Edit the castle' : 'Edit the building') : 'Draw it here'}</button>
+            {!drawnHere && <button type="button" className="secondary" disabled={busy} onClick={() => onDrawHere(true, as)}>Start by hand</button>}
           </div>
           <button type="button" className="atlas-fold" aria-expanded={withWatabou} onClick={() => setWithWatabou(w => !w)}>
             {withWatabou ? '▾' : '▸'} Or with Watabou

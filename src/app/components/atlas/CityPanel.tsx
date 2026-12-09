@@ -5,7 +5,7 @@ import { cityWarnings } from '../../utils/city/draw';
 import { CityPlace, CityPlan, District, DISTRICT_KINDS, Gate, LANDMARKS, SIZES, Surrounding, SURROUNDINGS, WATER } from '../../utils/city/plan';
 import type { EntitySummary } from '../../utils/search';
 import { newSeed } from '../../utils/watabou';
-import { addCityPlace, addDistrict, addGate, addSquare, addSurrounding, removeItem, setItem } from './city-edit';
+import { addCityPlace, addDistrict, addGate, addSquare, addSurrounding, removeItem, setCastle, setItem, setMoat } from './city-edit';
 import { slugOf } from './geometry';
 import { redo, undo } from './region-edit';
 import { CityTools, isCityChanged, OpenCity } from './useCity';
@@ -55,6 +55,7 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
   const onMap = (page: string) => p.places.some(q => q.page === page) || p.surroundings.some(l => l.page === page);
   const missing = places.filter(e => slugOf(e.relativePath) !== city.place && !onMap(slugOf(e.relativePath)));
   const village = p.size === 'village';
+  const castle = p.size === 'castle';
   const step = (to: typeof undo) => tools.update(city.key, c => ({ history: to(c.history) }));
 
   const row = (key: string, name: string, kind: string, item: { guess: boolean; reason: string }, details: React.ReactNode, warning?: string) => (
@@ -106,7 +107,9 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
           ? 'The AI is reading the wiki… it takes about a minute.'
           : playersView
             ? 'This is what players will see: no hidden places, and only the names they know.'
-            : 'Drag the square, a district’s name, a gate or a place: the city is built around them. Nothing is saved until you say so.'}
+            : castle
+              ? 'Drag a gate or a building: the wall and the courtyard are built around them. Nothing is saved until you say so.'
+              : 'Drag the square, a district’s name, a gate or a place: the city is built around them. Nothing is saved until you say so.'}
       </p>
       {replacing ? (
         <div className="atlas-chosen">
@@ -163,10 +166,12 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
           {p.places.map((q: CityPlace) => row(q.page, titleOf(q.page), q.landmark === 'none' ? 'pin only' : q.landmark, q, (
             <>
               <Choice label="Drawn as" value={q.landmark} options={LANDMARKS} name={m => (m === 'none' ? 'nothing, only its pin' : m.replace('-', ' '))} onChange={landmark => onChange(setItem(p, q.page, { landmark: landmark as CityPlace['landmark'] }))} />
-              {isHidden(q.page) && <p className="atlas-hint">Hidden from players: their picture has ordinary houses here.</p>}
+              {isHidden(q.page) && <p className="atlas-hint">{castle ? 'Hidden from players: their picture has no building here.' : 'Hidden from players: their picture has ordinary houses here.'}</p>}
+              {castle && (q.landmark === 'keep' || q.landmark === 'tower') && <p className="atlas-hint">To draw its inside, open its own page.</p>}
             </>
           ), warnings.get(q.page)))}
         </ul>
+        {castle && !p.places.some(q => q.landmark === 'keep') && <p className="atlas-hint">The keep has no page: add one located in this castle to draw its inside.</p>}
         <p className="atlas-hint">
           <a href="/atlas/symbols" target="_blank" rel="noreferrer">See every symbol</a>
         </p>
@@ -213,6 +218,8 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
           </select>
         </label>
 
+        {!castle && (
+        <>
         <h3>{village ? 'Districts (a village needs none)' : 'Districts'}</h3>
         <ul className="atlas-pages land-list">
           {p.districts.map(d => row(d.id, d.name || 'A district', d.outside ? `${d.kind}, outside` : d.kind, d, (
@@ -230,8 +237,10 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
           const next = addDistrict(p);
           add(next, next.districts[next.districts.length - 1].id);
         }}>+ District</button>
+        </>
+        )}
 
-        <h3>{village ? 'Roads in and the open space' : 'Gates and squares'}</h3>
+        <h3>{village ? 'Roads in and the open space' : castle ? 'Gates and the courtyard' : 'Gates and squares'}</h3>
         <ul className="atlas-pages land-list">
           {p.gates.map(g => row(g.id, g.name || (village ? 'A road in' : 'A gate'), village ? 'road in' : 'gate', g, (
             <>
@@ -239,25 +248,34 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
               {g.road && <p className="atlas-hint">On the road of {titleOf(g.road)}.</p>}
             </>
           )))}
-          {p.squares.map((s, i) => row(s.id, i ? `Square ${i + 1}` : village ? 'The open space' : 'Main square', 'square', s, null))}
+          {p.squares.map((s, i) => row(s.id, i ? `Square ${i + 1}` : village ? 'The open space' : castle ? 'The courtyard' : 'Main square', 'square', s, null))}
         </ul>
         <div className="atlas-actions">
           <button type="button" className="secondary" onClick={() => {
             const next = addGate(p);
             add(next, next.gates[next.gates.length - 1].id);
           }}>{village ? '+ Road in' : '+ Gate'}</button>
-          <button type="button" className="secondary" onClick={() => {
-            const next = addSquare(p);
-            add(next, next.squares[next.squares.length - 1].id);
-          }}>+ Square</button>
+          {!castle && (
+            <button type="button" className="secondary" onClick={() => {
+              const next = addSquare(p);
+              add(next, next.squares[next.squares.length - 1].id);
+            }}>+ Square</button>
+          )}
         </div>
 
-        <h3>The whole city</h3>
-        <Choice label="Size" value={p.size} options={SIZES} onChange={size => onChange({ ...p, size: size as CityPlan['size'] })} />
-        <label className="atlas-check">
-          <input type="checkbox" checked={p.walls} onChange={e => onChange({ ...p, walls: e.target.checked })} />
-          Walls
-        </label>
+        <h3>{castle ? 'The whole castle' : 'The whole city'}</h3>
+        <Choice label="Size" value={p.size} options={SIZES} onChange={size => onChange(size === 'castle' || castle ? setCastle({ ...p, size: size as CityPlan['size'] }, size === 'castle') : { ...p, size: size as CityPlan['size'] })} />
+        {castle ? (
+          <label className="atlas-check">
+            <input type="checkbox" checked={p.moat === true} onChange={e => onChange(setMoat(p, e.target.checked))} />
+            Moat
+          </label>
+        ) : (
+          <label className="atlas-check">
+            <input type="checkbox" checked={p.walls} onChange={e => onChange({ ...p, walls: e.target.checked })} />
+            Walls
+          </label>
+        )}
         <Choice label="Water" value={p.water.kind} options={WATER} onChange={kind => onChange({ ...p, water: { ...p.water, kind: kind as CityPlan['water']['kind'] } })} />
         {p.water.kind !== 'none' && (
           <>

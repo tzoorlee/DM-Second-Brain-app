@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import type { AtlasAction } from '../api/atlas/route';
 import { atlasApi } from '../components/atlas/api';
-import DrawPanel from '../components/atlas/DrawPanel';
+import DrawPanel, { Drawn } from '../components/atlas/DrawPanel';
 import { knownToPlayers, mapOf, startDrawing } from '../components/atlas/drawing';
 import EditPanel from '../components/atlas/EditPanel';
 import MapForm from '../components/atlas/MapForm';
@@ -32,7 +32,7 @@ import type { AtlasView, ImageVersion, PinView } from '../utils/atlas';
 import type { CampaignsInfo } from '../utils/campaigns';
 import type { CityPlan } from '../utils/city/plan';
 import type { InteriorPlan } from '../utils/interior/plan';
-import { placesInside } from '../utils/places';
+import { placesDirectlyIn, placesInside } from '../utils/places';
 import type { Geography } from '../utils/region/geography';
 import type { Drawing } from '../utils/watabou';
 
@@ -369,10 +369,17 @@ function Atlas() {
     return interiors.open(...args);
   };
 
-  // From a building's card: its plan if it has one, else a new building, from the wiki or by hand
-  const drawInside = async (byHand: boolean) => {
+  // From a building's card: its plan if it has one, else a new building or castle, from the
+  // wiki or by hand. The AI may answer that the page is a castle: the city editor opens for it.
+  const drawInside = async (byHand: boolean, as: Drawn = 'any') => {
     if (!entity) return;
     const place = slugOf(entity.relativePath);
+    if (placeMap?.city) return drawHere(byHand);
+    const castle = () => {
+      const next = openCity({ id: placeMap?.id ?? null, name: placeMap?.name ?? entity.title, place, replaces: placeMap !== null }, null, 'castle');
+      if (!byHand) cities.ask(next, null, true, true);
+    };
+    if (as === 'castle' && !placeMap?.interior) return castle();
     if (placeMap?.interior) {
       let plan: InteriorPlan | null = null;
       const done = await edit(async () => {
@@ -383,7 +390,10 @@ function Atlas() {
       return;
     }
     const next = openInterior({ id: placeMap?.id ?? null, name: placeMap?.name ?? entity.title, place, replaces: placeMap !== null });
-    if (!byHand) interiors.ask(next, null, true);
+    if (!byHand && (await interiors.ask(next, null, true)) === 'castle' && as === 'any') {
+      interiors.close();
+      castle();
+    }
   };
 
   const saveInteriorMap = async () => {
@@ -626,7 +636,7 @@ function Atlas() {
               key={city.key}
               city={city}
               tools={cities}
-              places={placesInside(wiki.entities, city.place)}
+              places={city.history.now.size === 'castle' ? placesDirectlyIn(wiki.entities, city.place) : placesInside(wiki.entities, city.place)}
               lands={placesIn(wiki.entities)}
               busy={busy}
               playersView={playersCity !== null}
