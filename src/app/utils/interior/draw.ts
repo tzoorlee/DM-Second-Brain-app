@@ -17,7 +17,7 @@ const TOP = 220;
 const OUTER = 14;
 const INNER = 6;
 
-const WOOD: RoomKind[] = ['common-room', 'bedroom', 'hall', 'study', 'library', 'shop-floor', 'corridor', 'guard-room', 'chapel'];
+const WOOD: RoomKind[] = ['common-room', 'bedroom', 'hall', 'study', 'library', 'shop-floor', 'corridor', 'guard-room', 'chapel', 'barracks'];
 const tone = (kind: RoomKind) => (kind === 'stable' ? 'url(#in-straw)' : kind === 'yard' ? '#c4cfa2' : WOOD.includes(kind) ? 'url(#in-planks)' : 'url(#in-flags)');
 
 const path = (points: Point[], closed = false) => 'M' + points.map(p => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L') + (closed ? 'Z' : '');

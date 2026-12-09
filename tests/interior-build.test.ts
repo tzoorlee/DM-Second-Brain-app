@@ -29,6 +29,12 @@ const reached = (f: BuiltFloor, start: string, secret: boolean) => {
   }
   return seen;
 };
+const inside = (p: [number, number], poly: [number, number][]) => {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++)
+    if (poly[i][1] > p[1] !== poly[j][1] > p[1] && p[0] < ((poly[j][0] - poly[i][0]) * (p[1] - poly[i][1])) / (poly[j][1] - poly[i][1]) + poly[i][0]) c = !c;
+  return c;
+};
 const startOf = (f: BuiltFloor) => f.doors.find(d => d.between[1] === null)?.between[0] ?? f.rooms.find(r => f.stairs.some(s => s.inRoom === r.id))!.id;
 const withSecret = (plan: InteriorPlan, id: string): InteriorPlan => ({ ...plan, floors: plan.floors.map(f => ({ ...f, rooms: f.rooms.map(r => (r.id === id ? { ...r, secret: true } : r)) })) });
 
@@ -137,7 +143,7 @@ describe('interior builder', () => {
       return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
     };
     const key = (w: [number, number][]) => w.map(p => p.map(n => n.toFixed(1)).join(',')).sort().join('|');
-    const cases = (['tavern', 'manor', 'temple', 'shop'] as const).flatMap(kind =>
+    const cases = (['tavern', 'manor', 'temple', 'shop', 'keep'] as const).flatMap(kind =>
       Array.from({ length: 12 }, (_, s) => s + 1).flatMap(seed => {
         const base = defaultInterior(kind, seed);
         const ground = base.floors.find(f => f.level === 'ground')!;
@@ -165,6 +171,49 @@ describe('interior builder', () => {
         for (const r of players.rooms.filter(q => q.merged === null))
           for (const one of ['hearth', 'bar', 'altar', 'counter', 'oven']) expect(players.things.filter(t => t.kind === one && inside(t.at, r.poly)).length).toBeLessThanOrEqual(1);
       }
+    });
+  });
+
+  describe('keeps and towers', () => {
+    it('builds them on every size, with no room too small', () => {
+      for (const kind of ['keep', 'tower'] as const)
+        for (const size of ['small', 'medium', 'large'] as const)
+          for (const seed of [1, 2, 3, 4]) {
+            const plan = { ...defaultInterior(kind, seed), size };
+            for (const f of buildInterior(plan)) {
+              expect(f.cramped).toEqual([]);
+              expect(reached(f, startOf(f), false).size).toBe(f.rooms.length);
+            }
+          }
+    });
+
+    it('starts a keep and a tower with the rooms they usually have', () => {
+      const rooms = (kind: 'keep' | 'tower') => defaultInterior(kind, 1).floors.map(f => [f.level, f.rooms.map(r => r.kind)]);
+      expect(rooms('keep')).toEqual([['cellar', ['cell', 'cell', 'storeroom']], ['ground', ['hall', 'guard-room', 'armoury', 'kitchen']], ['upper', ['bedroom', 'chapel', 'study']]]);
+      expect(rooms('tower')).toEqual([['ground', ['guard-room']], ['upper', ['study']], ['attic', ['bedroom']]]);
+      const [keep, tower] = [floorOutline(defaultInterior('keep', 1)), floorOutline(defaultInterior('tower', 1))];
+      expect(width(tower)).toBeLessThan(width(keep));
+    });
+
+    it('furnishes armouries, cells and barracks', () => {
+      const plan: InteriorPlan = { ...defaultInterior('keep', 2), floors: [{ id: 'f1', level: 'ground', secret: false, rooms: [room('r1', { kind: 'armoury', x: 25 }), room('r2', { kind: 'cell', x: 50, size: 'small' }), room('r3', { kind: 'barracks', x: 80, size: 'large' })] }] };
+      const [f] = buildInterior(plan);
+      const kinds = (id: string) => f.things.filter(t => inside(t.at, f.rooms.find(r => r.id === id)!.poly)).map(t => t.kind);
+      expect(kinds('r1')).toContain('weapon-rack');
+      expect(kinds('r2')).toContain('hay');
+      expect(kinds('r3')).toContain('bed');
+    });
+
+    it('shows players nothing of a secret cell in the cellar', () => {
+      const base = defaultInterior('keep', 5);
+      const cell = base.floors[0].rooms[1].id;
+      const plan = withSecret(base, cell);
+      const dm = buildInterior(plan)[0];
+      const players = buildInterior(interiorForPlayers(plan, () => true))[0];
+      expect(players.outline).toEqual(dm.outline);
+      expect(players.doors.some(d => d.secret)).toBe(false);
+      for (const d of dm.doors.filter(q => q.secret)) expect(players.doors.some(q => Math.hypot(q.at[0] - d.at[0], q.at[1] - d.at[1]) < 5)).toBe(false);
+      expect(players.rooms.find(r => r.id === cell)?.merged ?? 'merged').not.toBe(null);
     });
   });
 });

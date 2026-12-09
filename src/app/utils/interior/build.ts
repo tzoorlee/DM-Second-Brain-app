@@ -52,12 +52,15 @@ const DIMS: Record<Building, Record<BuildingSize, [number, number]>> = {
   temple: { small: [12, 8], medium: [16, 10], large: [20, 13] },
   shop: { small: [8, 6], medium: [10, 7], large: [12, 9] },
   manor: { small: [14, 10], medium: [18, 13], large: [22, 16] },
+  keep: { small: [14, 12], medium: [18, 15], large: [22, 18] },
+  tower: { small: [7, 7], medium: [9, 9], large: [11, 11] },
 };
 const WEIGHT = { small: 1, medium: 2, large: 4 };
 // Square metres a room needs to be what it is
 const LEAST: Record<RoomKind, number> = {
   'common-room': 15, kitchen: 6, bedroom: 6, cellar: 6, storeroom: 3, workshop: 8, 'shop-floor': 8, hall: 12, study: 5,
   library: 8, chapel: 6, nave: 25, stable: 10, privy: 1, corridor: 2, stairs: 3, yard: 10, 'guard-room': 8,
+  armoury: 5, cell: 3, barracks: 12,
 };
 // Rooms people walk through first
 const HUB: Partial<Record<RoomKind, number>> = { corridor: 0, hall: 1, 'common-room': 1, nave: 1, stairs: 1, 'shop-floor': 2, yard: 2, workshop: 3, kitchen: 4 };
@@ -253,6 +256,9 @@ const PIECES: Record<Exclude<RoomKind, 'workshop'>, Piece[]> = {
   stairs: [['chest', 'corner', 1]],
   yard: [['well', 'middle', 1], ['cart', 'wall', 1], ['hay', 'corner', 1]],
   'guard-room': [['table', 'middle', 1], ['weapon-rack', 'wall', 1], ['bed', 'wall', 2], ['chair', 'middle', 2]],
+  armoury: [['weapon-rack', 'wall', -4], ['chest', 'corner', 2], ['crate', 'corner', 1]],
+  cell: [['hay', 'corner', 1], ['bench', 'wall', 1]],
+  barracks: [['bed', 'wall', -8], ['chest', 'wall', 2], ['table', 'middle', 1], ['weapon-rack', 'wall', 1]],
 };
 
 // How deep each piece is from the wall, as a share of its size (half its width)
