@@ -13,6 +13,10 @@ Versions up to 0.3.2 were released as `dashboard/` inside the
 
 - Roads join at their crossings, and a village's roads run into its open space, instead of cutting each other with their edges.
 
+### Changed
+
+- On a city's or a village's card, **Or with Watabou** is folded away: the app draws them now. Other places open Watabou as before.
+
 ## [0.20.0] - 2026-12-10
 
 ### Added

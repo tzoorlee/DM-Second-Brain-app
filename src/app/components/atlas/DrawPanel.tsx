@@ -53,6 +53,9 @@ function NumberField({ label, max, value, onNumber }: NumberFieldProps) {
 // Opens a Watabou generator filled in for a place, and takes the picture exported there
 export default function DrawPanel({ page, map, drawing, onDrawing, busy, onPicture, onSaved, onClose, onDrawHere }: DrawPanelProps) {
   const [asking, setAsking] = useState(false);
+  // Where the app draws the place, Watabou is folded away
+  const [withWatabou, setWithWatabou] = useState(false);
+  const showWatabou = !onDrawHere || withWatabou;
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -117,103 +120,109 @@ export default function DrawPanel({ page, map, drawing, onDrawing, busy, onPictu
             <button type="button" disabled={busy} onClick={() => onDrawHere(false)}>{map?.city ? 'Edit the city' : 'Draw it here'}</button>
             {!map?.city && <button type="button" className="secondary" disabled={busy} onClick={() => onDrawHere(true)}>Start by hand</button>}
           </div>
-          <h3>Or with Watabou</h3>
+          <button type="button" className="atlas-fold" aria-expanded={withWatabou} onClick={() => setWithWatabou(w => !w)}>
+            {withWatabou ? '▾' : '▸'} Or with Watabou
+          </button>
         </>
       )}
-      <p className="atlas-hint">Choose what it is like, open it in Watabou&apos;s generator, then bring the picture back here.</p>
-      <button type="button" className="secondary" disabled={asking} onClick={suggest}>{asking ? 'Reading the page…' : '✨ Suggest from the wiki'}</button>
-      {reason && <p className="atlas-hint" role="status">{reason}</p>}
-      {error && <p className="studio-error" role="alert">{error}</p>}
+      {showWatabou && (
+        <>
+        <p className="atlas-hint">Choose what it is like, open it in Watabou&apos;s generator, then bring the picture back here.</p>
+        <button type="button" className="secondary" disabled={asking} onClick={suggest}>{asking ? 'Reading the page…' : '✨ Suggest from the wiki'}</button>
+        {reason && <p className="atlas-hint" role="status">{reason}</p>}
+        {error && <p className="studio-error" role="alert">{error}</p>}
 
-      <label>
-        Generator
-        <select
-          value={generator}
-          onChange={e => {
-            const next = e.target.value as GeneratorId;
-            set({ generator: next, choices: cleanChoices(next, choices) });
-          }}
-        >
-          {GENERATOR_IDS.map(id => <option key={id} value={id}>{GENERATORS[id].label}</option>)}
-        </select>
-      </label>
-      <label>
-        Name on the map
-        <input value={drawing.name} maxLength={100} onChange={e => set({ name: e.target.value })} />
-      </label>
-      <p className="atlas-hint">Watabou&apos;s website receives this name and the choices below. Leave it empty for a secret place.</p>
-      {people && (
         <label>
-          People
-          <NumberField label="People" max={MAX_PEOPLE} value={drawing.people} onNumber={n => set({ people: n })} />
-        </label>
-      )}
-      <div className="atlas-choices">
-        {groups.map(g => (
-          <label key={`${generator}-${g.label}`}>
-            {g.label}
-            <select value={choices.find(c => g.options.includes(c)) ?? ''} onChange={e => choose(g.options, e.target.value)}>
-              <option value="">{generator === 'city' ? 'None' : 'Any'}</option>
-              {g.options.map(o => <option key={o} value={o}>{HINTS[o] ?? o}</option>)}
-            </select>
-          </label>
-        ))}
-      </div>
-      <div className="atlas-choices">
-        {extras.map(x => (
-          <label key={`${generator}-${x}`} className="atlas-check">
-            <input type="checkbox" checked={choices.includes(x)} onChange={e => choose([x], e.target.checked ? x : '')} />
-            {HINTS[x] ?? x}
-          </label>
-        ))}
-      </div>
-      <label>
-        Seed
-        <span className="atlas-seed">
-          <NumberField label="Seed" max={MAX_SEED} value={drawing.seed} onNumber={n => n && set({ seed: n })} />
-          <button type="button" className="secondary" onClick={() => set({ seed: newSeed() })}>Another</button>
-        </span>
-      </label>
-      <a className="atlas-open" href={watabouUrl(drawing)} target="_blank" rel="noopener noreferrer">Open in Watabou ↗</a>
-
-      <h3>Bring the picture back</h3>
-      <p className="atlas-hint">There, right-click the map and export it as PNG.</p>
-      {generator === 'city' && <p className="atlas-hint">The district names are invented by the generator: you can hide them from the same menu.</p>}
-      {generator === 'dungeon' && (
-        <p className="atlas-hint">The story and the room notes are invented by the generator: hide them from the same menu first.</p>
-      )}
-      {file && map ? (
-        <div className="atlas-chosen">
-          <span>Replace the picture of “{map.name}” with {file.name}? Pins stay. {map.hasPlayersImage ? 'Players keep their own version.' : 'Players won’t see the map until you show it again.'}</span>
-          <button type="button" disabled={busy} onClick={() => save(file)}>Replace</button>
-          <button type="button" className="secondary" disabled={busy} onClick={() => setFile(null)}>Cancel</button>
-        </div>
-      ) : (
-        <label
-          className={`atlas-drop${over ? ' over' : ''}`}
-          onDragOver={e => {
-            e.preventDefault();
-            setOver(true);
-          }}
-          onDragLeave={() => setOver(false)}
-          onDrop={e => {
-            e.preventDefault();
-            setOver(false);
-            take(e.dataTransfer.files[0]);
-          }}
-        >
-          {busy ? 'Saving…' : 'Drop the picture here, or choose it'}
-          <input
-            type="file"
-            accept={IMAGE_TYPES}
-            disabled={busy}
+          Generator
+          <select
+            value={generator}
             onChange={e => {
-              const picture = e.target.files?.[0];
-              e.target.value = '';
-              if (picture) take(picture);
+              const next = e.target.value as GeneratorId;
+              set({ generator: next, choices: cleanChoices(next, choices) });
             }}
-          />
+          >
+            {GENERATOR_IDS.map(id => <option key={id} value={id}>{GENERATORS[id].label}</option>)}
+          </select>
         </label>
+        <label>
+          Name on the map
+          <input value={drawing.name} maxLength={100} onChange={e => set({ name: e.target.value })} />
+        </label>
+        <p className="atlas-hint">Watabou&apos;s website receives this name and the choices below. Leave it empty for a secret place.</p>
+        {people && (
+          <label>
+            People
+            <NumberField label="People" max={MAX_PEOPLE} value={drawing.people} onNumber={n => set({ people: n })} />
+          </label>
+        )}
+        <div className="atlas-choices">
+          {groups.map(g => (
+            <label key={`${generator}-${g.label}`}>
+              {g.label}
+              <select value={choices.find(c => g.options.includes(c)) ?? ''} onChange={e => choose(g.options, e.target.value)}>
+                <option value="">{generator === 'city' ? 'None' : 'Any'}</option>
+                {g.options.map(o => <option key={o} value={o}>{HINTS[o] ?? o}</option>)}
+              </select>
+            </label>
+          ))}
+        </div>
+        <div className="atlas-choices">
+          {extras.map(x => (
+            <label key={`${generator}-${x}`} className="atlas-check">
+              <input type="checkbox" checked={choices.includes(x)} onChange={e => choose([x], e.target.checked ? x : '')} />
+              {HINTS[x] ?? x}
+            </label>
+          ))}
+        </div>
+        <label>
+          Seed
+          <span className="atlas-seed">
+            <NumberField label="Seed" max={MAX_SEED} value={drawing.seed} onNumber={n => n && set({ seed: n })} />
+            <button type="button" className="secondary" onClick={() => set({ seed: newSeed() })}>Another</button>
+          </span>
+        </label>
+        <a className="atlas-open" href={watabouUrl(drawing)} target="_blank" rel="noopener noreferrer">Open in Watabou ↗</a>
+
+        <h3>Bring the picture back</h3>
+        <p className="atlas-hint">There, right-click the map and export it as PNG.</p>
+        {generator === 'city' && <p className="atlas-hint">The district names are invented by the generator: you can hide them from the same menu.</p>}
+        {generator === 'dungeon' && (
+          <p className="atlas-hint">The story and the room notes are invented by the generator: hide them from the same menu first.</p>
+        )}
+        {file && map ? (
+          <div className="atlas-chosen">
+            <span>Replace the picture of “{map.name}” with {file.name}? Pins stay. {map.hasPlayersImage ? 'Players keep their own version.' : 'Players won’t see the map until you show it again.'}</span>
+            <button type="button" disabled={busy} onClick={() => save(file)}>Replace</button>
+            <button type="button" className="secondary" disabled={busy} onClick={() => setFile(null)}>Cancel</button>
+          </div>
+        ) : (
+          <label
+            className={`atlas-drop${over ? ' over' : ''}`}
+            onDragOver={e => {
+              e.preventDefault();
+              setOver(true);
+            }}
+            onDragLeave={() => setOver(false)}
+            onDrop={e => {
+              e.preventDefault();
+              setOver(false);
+              take(e.dataTransfer.files[0]);
+            }}
+          >
+            {busy ? 'Saving…' : 'Drop the picture here, or choose it'}
+            <input
+              type="file"
+              accept={IMAGE_TYPES}
+              disabled={busy}
+              onChange={e => {
+                const picture = e.target.files?.[0];
+                e.target.value = '';
+                if (picture) take(picture);
+              }}
+            />
+          </label>
+        )}
+        </>
       )}
       <button type="button" className="secondary" onClick={onClose}>Close</button>
     </div>
