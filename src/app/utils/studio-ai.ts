@@ -6,7 +6,7 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import { briefText, buildBrief } from './brief';
 import { linkedPages, PLAN_TOOLS, runPlanTool } from './plan-tools';
-import { DISTRICT_KINDS, LANDMARKS, SIZES, WATER } from './city/plan';
+import { DISTRICT_KINDS, LANDMARKS, SIZES, SURROUNDINGS, WATER } from './city/plan';
 import { AREA_KINDS, GROUNDS, LINE_KINDS, MARKS } from './region/geography';
 import { getEntity, searchEntities } from './search';
 import { readRecap, recapNumbers } from './session-plan';
@@ -521,6 +521,7 @@ const CityIdeaSchema = z.object({
   districts: z.array(z.object({ ...named, kind: z.enum(DISTRICT_KINDS), ...point.shape, outside: z.boolean(), ...why })),
   gates: z.array(z.object({ ...named, ...point.shape, road: z.string().nullable(), ...why })),
   places: z.array(z.object({ page: z.string(), ...point.shape, landmark: z.enum(LANDMARKS), ...why })),
+  surroundings: z.array(z.object({ kind: z.enum(SURROUNDINGS), ...point.shape, size: z.enum(['small', 'large']), page: z.string().nullable(), ...why })),
 });
 
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';

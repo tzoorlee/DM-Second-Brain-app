@@ -3,7 +3,8 @@ import path from 'path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GET, POST } from '../src/app/api/atlas/city/route';
 import { atlasView, cityKey, createMap, playersCity, readCity, readImage, removePlayersImage, saveCity, setImage, setPin, updateMap } from '../src/app/utils/atlas';
-import { defaultCity } from '../src/app/utils/city/check';
+import crypto from 'crypto';
+import { CityPlanSchema, cityPicture, defaultCity } from '../src/app/utils/city/check';
 import type { CityPlan } from '../src/app/utils/city/plan';
 import { isolateEnv, makeCampaign, makeTempDir, writePage } from './helpers';
 
@@ -125,6 +126,30 @@ describe('city maps in the atlas', () => {
     page('palazzo', false);
     expect(status(() => saveCity(late))).toBe(409);
     expect(fs.existsSync(file('atlas.json'))).toBe(false);
+  });
+
+  it('pins the surroundings of the wiki, and hides the map when one becomes hidden', () => {
+    page('specchi');
+    const plan: CityPlan = { ...PLAN, surroundings: [{ id: 'l1', kind: 'salt-pans', x: 50, y: 85, size: 'large', page: 'specchi', ...note }, { id: 'l2', kind: 'fields', x: 10, y: 10, size: 'small', page: null, ...note }] };
+    const id = save(plan);
+    expect(only('dm').pins.map(p => [p.page, p.x, p.y])).toEqual([['palazzo', 50, 40], ['lair', 60, 60], ['specchi', 50, 85]]);
+    expect(only('dm').city).toEqual({ outdated: false, unplanned: [] });
+    setPin(id, 'specchi', 40, 80);
+    expect(readCity(id).surroundings[0]).toMatchObject({ x: 40, y: 80 });
+    updateMap(id, { shown: true });
+    expect(atlasView('player').maps).toHaveLength(1);
+    page('specchi', false);
+    expect(atlasView('player').maps).toEqual([]);
+    expect(only('dm').city?.outdated).toBe(true);
+    // Taken off the plan, its pin goes too
+    save({ ...plan, surroundings: [plan.surroundings[1]] }, id);
+    expect(only('dm').pins.map(p => p.page)).toEqual(['palazzo', 'lair']);
+  });
+
+  it('keeps the key of a city saved before surroundings', () => {
+    const old: Partial<CityPlan> = CityPlanSchema.parse(cityPicture(playersCity(PLAN)));
+    delete old.surroundings;
+    expect(cityKey(playersCity(PLAN))).toBe(crypto.createHash('sha256').update(JSON.stringify(old)).digest('hex'));
   });
 
   it('answers the editor through its route', async () => {

@@ -179,7 +179,17 @@ function readPlan(id: string): CityPlan {
 
 // Of what the players' picture of a city is drawn from: names are not in it
 // (through the schema, so that the order of the fields doesn't count)
-export const cityKey = (players: CityPlan) => crypto.createHash('sha256').update(JSON.stringify(CityPlanSchema.parse(cityPicture(players)))).digest('hex');
+// A plan with no surroundings keeps the key it had before they existed (0.19.0)
+export const cityKey = (players: CityPlan) => {
+  const { surroundings, ...rest } = CityPlanSchema.parse(cityPicture(players));
+  return crypto.createHash('sha256').update(JSON.stringify(surroundings.length ? { ...rest, surroundings } : rest)).digest('hex');
+};
+
+// The wiki pages a city's plan puts on the map, each with its pin
+const planPins = (plan: CityPlan) => [
+  ...plan.places.map(({ page, x, y }) => ({ page, x, y })),
+  ...plan.surroundings.flatMap(({ page, x, y }) => (page ? [{ page, x, y }] : [])),
+];
 
 function readLand(id: string): Geography {
   try {
@@ -218,7 +228,7 @@ function cityParts(map: StoredMap, mode: SearchMode, isPublic: (page: string) =>
     item.name ? [{ id: item.id, name: item.name, kind, x: item.x, y: item.y, ...(mode === 'dm' ? { known: item.known } : {}) }] : [];
   return {
     labels: [...seen.districts.flatMap(label('district')), ...seen.gates.flatMap(label('gate'))],
-    unplanned: map.pins.filter(pin => !plan.places.some(p => p.page === pin.page)).map(pin => pin.page),
+    unplanned: map.pins.filter(pin => !planPins(plan).some(p => p.page === pin.page)).map(pin => pin.page),
   };
 }
 
@@ -519,6 +529,10 @@ export function readCity(id: string): CityPlan {
       const pin = map.pins.find(pin => pin.page === p.page);
       return pin ? { ...p, x: pin.x, y: pin.y } : p;
     }),
+    surroundings: plan.surroundings.map(l => {
+      const pin = l.page === null ? undefined : map.pins.find(pin => pin.page === l.page);
+      return pin ? { ...l, x: pin.x, y: pin.y } : l;
+    }),
   };
 }
 
@@ -555,7 +569,8 @@ export function saveCity({ id, name, place, plan, image, playersImage, playersKe
   } catch {
     // Then the pins of removed places stay
   }
-  const gone = (page: string) => before?.places.some(p => p.page === page) && !plan.places.some(p => p.page === page);
+  const pins = planPins(plan);
+  const gone = (page: string) => before !== null && planPins(before).some(p => p.page === page) && !pins.some(p => p.page === page);
   const map: StoredMap = {
     id: mapId,
     name: old?.name ?? cleanName(name),
@@ -566,11 +581,8 @@ export function saveCity({ id, name, place, plan, image, playersImage, playersKe
     shown: old?.city?.key === key ? old.shown : false,
     drawing: null,
     region: null,
-    city: { pages: players.places.map(p => p.page), key },
-    pins: [
-      ...plan.places.map(({ page, x, y }) => ({ page, x, y })),
-      ...(old?.pins ?? []).filter(pin => !gone(pin.page) && !plan.places.some(p => p.page === pin.page)),
-    ],
+    city: { pages: planPins(players).map(p => p.page), key },
+    pins: [...pins, ...(old?.pins ?? []).filter(pin => !gone(pin.page) && !pins.some(p => p.page === pin.page))],
   };
   if (old?.shown && !map.shown) {
     old.shown = false;
