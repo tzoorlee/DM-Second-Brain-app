@@ -255,24 +255,39 @@ const PIECES: Record<Exclude<RoomKind, 'workshop'>, Piece[]> = {
   'guard-room': [['table', 'middle', 1], ['weapon-rack', 'wall', 1], ['bed', 'wall', 2], ['chair', 'middle', 2]],
 };
 
+// How deep each piece is from the wall, as a share of its size (half its width)
+const DEPTH: Partial<Record<TopSymbol, number>> = {
+  table: 0.5, chair: 0.9, bench: 0.25, bed: 0.95, chest: 0.6, wardrobe: 0.5, barrel: 0.9, crate: 0.9, sack: 0.9, shelves: 0.3,
+  hearth: 0.6, oven: 0.8, counter: 0.25, bar: 1, anvil: 0.3, forge: 0.7, workbench: 0.4, 'potters-wheel': 0.9, kiln: 1, loom: 0.6,
+  altar: 0.45, pew: 0.35, statue: 0.8, pillar: 0.9, rug: 0.6, desk: 0.5, bookcase: 0.3, 'weapon-rack': 1, stall: 1, hay: 0.9, cart: 1, well: 0.7,
+};
+
 // Furniture of a room in its rectangles, clear of doors, stairs and each other
 function furnish(kind: RoomKind, craft: Craft | null, rects: Rect[], clear: { at: Point; r: number }[], r: () => number): Thing[] {
   const pieces = kind === 'workshop' ? CRAFT[craft ?? 'other'] : PIECES[kind];
   const metres = rects.reduce((s, q) => s + rectArea(q), 0) / (UNIT * UNIT);
   const placed: { at: Point; r: number }[] = [...clear];
   const things: Thing[] = [];
-  const free = (at: Point, rad: number, rect: Rect) => inRect(at, rect, rad * 0.6) && placed.every(o => Math.hypot(o.at[0] - at[0], o.at[1] - at[1]) > o.r + rad * 0.8);
+  // Inside its rectangle, turned as it stands, and clear of what is there
+  const free = (at: Point, size: number, deep: number, angle: number, rect: Rect) => {
+    const [hx, hy] = Math.abs(Math.sin(angle)) > 0.5 ? [deep, size] : [size, deep];
+    const fits = at[0] - hx >= rect.x0 + 2 && at[0] + hx <= rect.x1 - 2 && at[1] - hy >= rect.y0 + 2 && at[1] + hy <= rect.y1 - 2;
+    return fits && placed.every(o => Math.hypot(o.at[0] - at[0], o.at[1] - at[1]) > (o.r + Math.max(size, deep)) * 0.8);
+  };
+
   for (const [id, where, n] of pieces) {
     const size = FURNITURE[id as keyof typeof FURNITURE]?.size ?? 16;
+    const deep = (DEPTH[id] ?? 1) * size;
+    const reach = Math.max(size, deep);
     const count = Math.min(12, n > 0 ? n : Math.max(1, Math.floor(metres / -n)));
     for (let k = 0; k < count; k++) {
       const spots: { at: Point; angle: number; rect: Rect }[] = [];
       for (const rect of rects) {
         const [w, h] = [rect.x1 - rect.x0, rect.y1 - rect.y0];
-        if (Math.min(w, h) < size * 1.2) continue;
-        const inset = size * 0.55 + 6;
+        if (Math.min(w, h) < reach * 2.2) continue;
+        const inset = deep + 6;
         if (where === 'corner')
-          for (const [cx, cy] of corners(rect)) spots.push({ at: [cx + Math.sign(rect.x0 + w / 2 - cx) * (size + 6), cy + Math.sign(rect.y0 + h / 2 - cy) * (size + 6)], angle: 0, rect });
+          for (const [cx, cy] of corners(rect)) spots.push({ at: [cx + Math.sign(rect.x0 + w / 2 - cx) * (size + 6), cy + Math.sign(rect.y0 + h / 2 - cy) * (deep + 6)], angle: 0, rect });
         else if (where === 'wall')
           for (const t of [0.2, 0.4, 0.6, 0.8]) {
             spots.push({ at: [rect.x0 + w * t, rect.y0 + inset], angle: 0, rect }, { at: [rect.x0 + w * t, rect.y1 - inset], angle: Math.PI, rect });
@@ -284,10 +299,10 @@ function furnish(kind: RoomKind, craft: Craft | null, rects: Rect[], clear: { at
       }
       // A little order to each room, from its own numbers
       const shift = Math.floor(r() * Math.max(1, spots.length));
-      const spot = [...spots.slice(shift), ...spots.slice(0, shift)].find(s => free(s.at, size, s.rect));
+      const spot = [...spots.slice(shift), ...spots.slice(0, shift)].find(s => free(s.at, size, deep, s.angle, s.rect));
       if (!spot) break;
       things.push({ kind: id, at: spot.at, size, angle: spot.angle });
-      placed.push({ at: spot.at, r: size });
+      placed.push({ at: spot.at, r: reach });
     }
   }
   return things;
