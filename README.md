@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.21.0-blue)
+![version](https://img.shields.io/badge/version-0.22.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -341,6 +341,13 @@ manor. The AI reads the page and proposes the floors and rooms, from what the pa
 the app draws walls, doors, windows, stairs and furniture, with the floors side by side. Choose a
 floor above the map, drag a room's name and the walls follow; tell the AI what to change, or
 **Start by hand**. A page that is not a building (a road, a wood) gets a sentence saying so.
+
+**Castles**: on the same card, choose **It is → A castle** (or let the AI decide). A castle is drawn
+from above like a town: its curtain wall with corner towers, a gatehouse at each gate, the courtyard
+and the outbuildings, and a **Moat** if you tick it. Its places are the pages located directly in
+it: drawn as a keep, a tower, a hall, a chapel, stables or barracks. To draw a keep or a tower
+inside, give it its own page located in the castle and draw it from that page; its pin opens it.
+The app never writes wiki pages: a keep without a page is drawn, but can't be opened.
 
 - Rooms are not wiki pages: players see a room's name only once you tick **Players know its name**.
   A room with its own page carries that page's pin.
