@@ -4,6 +4,7 @@ import { buildCity, City, CITY_HEIGHT, CITY_WIDTH, dist, inside, middle, riverWi
 import { placeSymbol, symbolDefs } from '../symbols/top';
 import { drawLand } from './surroundings';
 import type { Thing } from './village';
+import { Castle, MOAT_WIDTH } from './castle';
 import { CityPlan, DistrictKind, Landmark } from './plan';
 
 // Draws a city as SVG, in the watercolour of the region maps. No names and no text: the
@@ -46,13 +47,40 @@ function landmark(l: City['landmarks'][number]): string {
   return (fill ? `<path d="${path(l.poly, true)}" fill="${fill}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>` : '') + placeSymbol(l.kind, l.at, l.size);
 }
 
+const STONE = '#cfc5ad';
+
+// The builder's keep, the curtain wall with its walk, round towers, and gatehouses with
+// their passage
+function drawCastle(c: Castle): string {
+  const out: string[] = [];
+  if (c.keep) out.push(`<path d="${path(scaled([[c.keep.at[0] - c.keep.size * 0.8, c.keep.at[1] - c.keep.size * 0.8], [c.keep.at[0] + c.keep.size * 0.8, c.keep.at[1] - c.keep.size * 0.8], [c.keep.at[0] + c.keep.size * 0.8, c.keep.at[1] + c.keep.size * 0.8], [c.keep.at[0] - c.keep.size * 0.8, c.keep.at[1] + c.keep.size * 0.8]], 1), true)}" fill="#a8a094" stroke="${INK}" stroke-width="1.6"/>` + placeSymbol('keep', c.keep.at, c.keep.size));
+  const d = path(c.wall, true);
+  out.push(`<path class="castle-wall" d="${d}" fill="none" stroke="${INK}" stroke-width="22" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${STONE}" stroke-width="16" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#b8ad94" stroke-width="1.2" stroke-dasharray="5 4"/>`);
+  c.towers.forEach(([x, y]) => {
+    if (c.gatehouses.some(g => dist(g.at, [x, y]) < 50)) return;
+    out.push(`<circle class="castle-tower" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="24" fill="${STONE}" stroke="${INK}" stroke-width="2.6"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="15" fill="#b8ad94" stroke="${INK}" stroke-width="1.2"/>`);
+  });
+  c.gatehouses.forEach(({ at: [x, y], angle }) => {
+    const turn = ((angle * 180) / Math.PI).toFixed(1);
+    const [cx, cy] = [x.toFixed(1), y.toFixed(1)];
+    out.push(
+      `<g class="castle-gate" transform="rotate(${turn} ${cx} ${cy})">` +
+        `<rect x="${(x - 22).toFixed(1)}" y="${(y - 30).toFixed(1)}" width="44" height="60" rx="3" fill="${STONE}" stroke="${INK}" stroke-width="2.4"/>` +
+        [-30, 30].map(dy => `<circle cx="${(x + 6).toFixed(1)}" cy="${(y + dy).toFixed(1)}" r="16" fill="${STONE}" stroke="${INK}" stroke-width="2.4"/>`).join('') +
+        `<rect x="${(x - 24).toFixed(1)}" y="${(y - 7).toFixed(1)}" width="48" height="14" fill="#8d7f66" stroke="${INK}" stroke-width="1.2"/>` +
+        `</g>`,
+    );
+  });
+  return out.join('');
+}
+
 export function drawCity(plan: CityPlan, { paper = true } = {}): string {
   const city: City = buildCity(plan);
   const out: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${CITY_WIDTH}" height="${CITY_HEIGHT}" viewBox="0 0 ${CITY_WIDTH} ${CITY_HEIGHT}"><defs>`,
     `${[0, 45, 90, 135].map(a => `<pattern id="city-rows-${a}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(${a})"><path d="M0 3.5h7" stroke="#97a673" stroke-width=".8" opacity=".55"/></pattern>`).join('')}`,
     `<symbol id="city-tree" viewBox="${SYMBOLS['deciduous-1'].viewBox}">${SYMBOLS['deciduous-1'].body}</symbol>`,
-    symbolDefs([...city.landmarks.flatMap(l => (l.kind === 'none' ? [] : [l.kind])), ...[...city.things, ...city.lands.flatMap(l => l.things)].map(t => t.kind)]),
+    symbolDefs([...city.landmarks.flatMap(l => (l.kind === 'none' ? [] : [l.kind])), ...[...city.things, ...city.lands.flatMap(l => l.things)].map(t => t.kind), ...(city.castle?.keep ? ['keep' as const] : [])]),
     paper
       ? '<filter id="city-paper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".012 .016" numOctaves="5" seed="4"/><feColorMatrix values="0 0 0 0 .35 0 0 0 0 .33 0 0 0 0 .25 .9 0 0 0 -.36"/></filter>'
       : '',
@@ -76,6 +104,10 @@ export function drawCity(plan: CityPlan, { paper = true } = {}): string {
     out.push(`<path d="${path(city.river)}" fill="none" stroke="#8fb4cc" stroke-width="${w.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`);
   }
   city.lands.forEach(l => l.kind === 'docks' && out.push(drawLand(l, INK, place)));
+  if (city.castle?.moat) {
+    const d = path(city.castle.moat, true);
+    out.push(`<path class="castle-moat" d="${d}" fill="none" stroke="#5f869f" stroke-width="${MOAT_WIDTH + 6}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#8fb4cc" stroke-width="${MOAT_WIDTH}" stroke-linejoin="round"/>`);
+  }
   // The town's paving, under houses and streets
   city.cells.forEach(c => c.inside && !c.water && out.push(`<path d="${path(c.poly, true)}" fill="#e6dcc3"/>`));
   // Every edge first, then every road on them: crossings join
@@ -83,6 +115,8 @@ export function drawCity(plan: CityPlan, { paper = true } = {}): string {
   // A village's open space is part of its roads: they run into it
   city.plazas.forEach(p => out.push(`<path d="${path(p, true)}" fill="#8d7f66" stroke="#8d7f66" stroke-width="4" stroke-linejoin="round"/>`));
   for (const road of city.roads) out.push(`<path d="${path(road)}" fill="none" stroke="#efe6cf" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>`);
+  // A castle's courtyard, beaten earth inside the wall
+  if (city.castle) out.push(`<path d="${path(city.castle.wall, true)}" fill="#e2d6b8"/>`);
   city.plazas.forEach(p => out.push(`<path d="${path(p, true)}" fill="#efe6cf"/>`));
   for (const street of city.streets) out.push(`<path d="${path(street)}" fill="none" stroke="#f3ecd8" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>`);
   city.piers.forEach(p => out.push(`<path d="${path(p, true)}" fill="#b49a76" stroke="${INK}" stroke-width="1.5"/>`));
@@ -106,7 +140,8 @@ export function drawCity(plan: CityPlan, { paper = true } = {}): string {
   city.things.forEach(t => out.push(place(t)));
   city.trees.forEach(([x, y]) => out.push(`<use href="#city-tree" x="${(x - 14).toFixed(1)}" y="${(y - 14).toFixed(1)}" width="28" height="28"/>`));
   city.landmarks.forEach(l => out.push(landmark(l)));
-  if (city.wall) {
+  if (city.castle) out.push(drawCastle(city.castle));
+  else if (city.wall) {
     const wall = city.wall;
     // Runs of wall on land
     const runs: Point[][] = [];
@@ -127,7 +162,7 @@ export function drawCity(plan: CityPlan, { paper = true } = {}): string {
       if (!city.seaWall[i] && !city.gates.some(g => dist(g.at, [x, y]) < 40)) out.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" fill="#d9cfb8" stroke="${INK}" stroke-width="2"/>`);
     });
   }
-  if (city.wall) city.gates.forEach(({ at: [x, y] }) => out.push(`<rect x="${(x - 13).toFixed(1)}" y="${(y - 13).toFixed(1)}" width="26" height="26" rx="3" fill="#d9cfb8" stroke="${INK}" stroke-width="2.5"/><rect x="${(x - 5).toFixed(1)}" y="${(y - 5).toFixed(1)}" width="10" height="10" fill="${INK}"/>`));
+  if (city.wall && !city.castle) city.gates.forEach(({ at: [x, y] }) => out.push(`<rect x="${(x - 13).toFixed(1)}" y="${(y - 13).toFixed(1)}" width="26" height="26" rx="3" fill="#d9cfb8" stroke="${INK}" stroke-width="2.5"/><rect x="${(x - 5).toFixed(1)}" y="${(y - 5).toFixed(1)}" width="10" height="10" fill="${INK}"/>`));
   if (paper) out.push('<rect width="100%" height="100%" filter="url(#city-paper)" opacity=".35"/>');
   out.push('</svg>');
   return out.join('');

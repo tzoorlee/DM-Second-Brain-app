@@ -218,7 +218,7 @@ export function buildCity(plan: CityPlan): City {
     });
   }
   // A castle is always walled, around its buildings
-  if (fortress) wall = castleWall(plan, centre, plan.places.filter(p => p.landmark !== 'none').map(p => ({ at: P(p.x, p.y), reach: LANDMARK_SIZE[p.landmark] * CASTLE_SCALE * 1.2 })), radius * 0.85);
+  if (fortress) wall = castleWall(plan, centre, plan.places.filter(p => p.landmark !== 'none').map(p => ({ at: P(p.x, p.y), reach: LANDMARK_SIZE[p.landmark] * CASTLE_SCALE * 1.2 })), radius * 0.6);
   const village = plan.size === 'village';
   // Neither a village's houses nor a castle's courtyard stand in cells
   const open = village || fortress;

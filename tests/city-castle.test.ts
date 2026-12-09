@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildCity, dist, inside } from '../src/app/utils/city/build';
-import { defaultCity } from '../src/app/utils/city/check';
+import { cityForPlayers, defaultCity } from '../src/app/utils/city/check';
+import { drawCity } from '../src/app/utils/city/draw';
 import { toSegment } from '../src/app/utils/city/geometry';
 import type { CityPlace, CityPlan, Landmark } from '../src/app/utils/city/plan';
 
@@ -80,5 +81,33 @@ describe('castles laid out', () => {
     expect(buildCity(back)).toEqual(buildCity(town));
     expect(buildCity(town).castle).toBe(null);
     expect(buildCity({ ...town, size: 'castle' }).castle).not.toBe(null);
+  });
+});
+
+describe('castles drawn', () => {
+  const named = { ...CASTLE, gates: [{ ...CASTLE.gates[0], name: 'Porta del Sale', known: true }] };
+
+  it('draws the same picture twice, with no text of the plan', () => {
+    const svg = drawCity(named);
+    expect(drawCity(named)).toBe(svg);
+    expect(svg).not.toMatch(/mastio|stalle|cappella|Porta del Sale|<text|NaN|undefined/);
+    expect(svg).toContain('class="castle-wall"');
+    expect(svg).toContain('class="castle-tower"');
+    expect(svg).toContain('class="castle-gate"');
+  });
+
+  it('draws the moat only when there is one', () => {
+    expect(drawCity(CASTLE)).not.toContain('class="castle-moat"');
+    expect(drawCity({ ...CASTLE, moat: true })).toContain('class="castle-moat"');
+  });
+
+  it('shows players no keep where a hidden keep stands', () => {
+    const players = cityForPlayers(CASTLE, page => page !== 'mastio');
+    const keep = buildCity(CASTLE).landmarks.find(l => l.page === 'mastio')!;
+    const theirs = buildCity(players);
+    expect(theirs.landmarks.some(l => l.page === 'mastio')).toBe(false);
+    // Their keep is the builder's own, never where the hidden one stands
+    expect(dist(theirs.castle!.keep!.at, keep.at)).toBeGreaterThan(5);
+    expect(drawCity(players)).not.toContain('mastio');
   });
 });
