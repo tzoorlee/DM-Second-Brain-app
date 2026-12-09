@@ -166,7 +166,7 @@ the DM's except:
 ## Left to the builder
 
 The layout algorithm (any that meets the rules above); the exact outline sizes per kind and
-size; furniture placement rules; how the castle's courtyard is laid out; component names;
+size; furniture placement rules; component names;
 whether the city editor's code is shared or copied.
 
 ## To do later
