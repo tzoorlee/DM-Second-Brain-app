@@ -6,6 +6,7 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import { briefText, buildBrief } from './brief';
 import { linkedPages, PLAN_TOOLS, runPlanTool } from './plan-tools';
+import { DISTRICT_KINDS, LANDMARKS, SIZES, WATER } from './city/plan';
 import { AREA_KINDS, GROUNDS, LINE_KINDS, MARKS } from './region/geography';
 import { getEntity, searchEntities } from './search';
 import { readRecap, recapNumbers } from './session-plan';
@@ -72,6 +73,8 @@ export interface StudioModel {
   suggestDrawing(system: string, prompt: string): Promise<DrawingIdea>;
   // The land of a region, to be checked: see region-ai.ts
   proposeGeography(system: string, prompt: string): Promise<unknown>;
+  // The plan of a city, to be checked: see city-ai.ts
+  proposeCityPlan(system: string, prompt: string): Promise<unknown>;
   available(): Promise<boolean>;
 }
 
@@ -509,6 +512,17 @@ const GeographyIdeaSchema = z.object({
   skipped: z.array(z.object({ page: z.string(), why: z.string() })),
 });
 
+const named = { name: z.string(), known: z.boolean() };
+const CityIdeaSchema = z.object({
+  size: z.enum(SIZES),
+  walls: z.boolean(),
+  water: z.object({ kind: z.enum(WATER), angle: z.number(), harbour: z.boolean() }),
+  squares: z.array(z.object({ ...point.shape, ...why })),
+  districts: z.array(z.object({ ...named, kind: z.enum(DISTRICT_KINDS), ...point.shape, outside: z.boolean(), ...why })),
+  gates: z.array(z.object({ ...named, ...point.shape, road: z.string().nullable(), ...why })),
+  places: z.array(z.object({ page: z.string(), ...point.shape, landmark: z.enum(LANDMARKS), ...why })),
+});
+
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
 const CONTEXT_BETA = 'context-management-2025-06-27';
@@ -613,6 +627,22 @@ export function createAnthropicModel(mode: StudioMode = 'setup'): StudioModel {
         })
         .finalMessage();
       if (!response.parsed_output) throw new Error(`The model proposed no land (${response.stop_reason}).`);
+      return response.parsed_output;
+    },
+    async proposeCityPlan(system, prompt) {
+      const response = await api()
+        .beta.messages.stream({
+          model: name,
+          max_tokens: 32000,
+          betas: [FALLBACK_BETA],
+          fallbacks: 'default',
+          thinking: { type: 'adaptive' },
+          system,
+          messages: [{ role: 'user', content: prompt }],
+          output_config: { format: betaZodOutputFormat(CityIdeaSchema) },
+        })
+        .finalMessage();
+      if (!response.parsed_output) throw new Error(`The model proposed no city (${response.stop_reason}).`);
       return response.parsed_output;
     },
     async available() {

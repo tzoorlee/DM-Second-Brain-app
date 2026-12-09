@@ -19,6 +19,8 @@ interface DrawPanelProps {
   onPicture: (file: File) => Promise<string | null>;
   onSaved: (id: string) => void;
   onClose: () => void;
+  // For a city: the app draws it, from the wiki or by hand
+  onDrawHere?: (byHand: boolean) => void;
 }
 
 interface NumberFieldProps {
@@ -49,7 +51,7 @@ function NumberField({ label, max, value, onNumber }: NumberFieldProps) {
 }
 
 // Opens a Watabou generator filled in for a place, and takes the picture exported there
-export default function DrawPanel({ page, map, drawing, onDrawing, busy, onPicture, onSaved, onClose }: DrawPanelProps) {
+export default function DrawPanel({ page, map, drawing, onDrawing, busy, onPicture, onSaved, onClose, onDrawHere }: DrawPanelProps) {
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
@@ -102,6 +104,22 @@ export default function DrawPanel({ page, map, drawing, onDrawing, busy, onPictu
   return (
     <div className="atlas-edit">
       <h2>Draw {page.title}</h2>
+      {onDrawHere && (
+        <>
+          <h3>Here, from the wiki</h3>
+          <p className="atlas-hint">
+            {map?.city
+              ? 'This map is drawn here: open it to move districts, gates and places.'
+              : 'The AI places the square, the districts, the gates and your places; the app builds the city around them, and you move what is wrong.'}
+            {map && !map.city ? ' Saving replaces the picture of this map; pins stay.' : ''}
+          </p>
+          <div className="atlas-actions">
+            <button type="button" disabled={busy} onClick={() => onDrawHere(false)}>{map?.city ? 'Edit the city' : 'Draw it here'}</button>
+            {!map?.city && <button type="button" className="secondary" disabled={busy} onClick={() => onDrawHere(true)}>Start by hand</button>}
+          </div>
+          <h3>Or with Watabou</h3>
+        </>
+      )}
       <p className="atlas-hint">Choose what it is like, open it in Watabou&apos;s generator, then bring the picture back here.</p>
       <button type="button" className="secondary" disabled={asking} onClick={suggest}>{asking ? 'Reading the page…' : '✨ Suggest from the wiki'}</button>
       {reason && <p className="atlas-hint" role="status">{reason}</p>}

@@ -1,0 +1,244 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { cityWarnings } from '../../utils/city/draw';
+import { CityPlace, CityPlan, District, DISTRICT_KINDS, Gate, LANDMARKS, SIZES, WATER } from '../../utils/city/plan';
+import type { EntitySummary } from '../../utils/search';
+import { newSeed } from '../../utils/watabou';
+import { addCityPlace, addDistrict, addGate, addSquare, removeItem, setItem } from './city-edit';
+import { slugOf } from './geometry';
+import { redo, undo } from './region-edit';
+import { CityTools, isCityChanged, OpenCity } from './useCity';
+
+interface CityPanelProps {
+  city: OpenCity;
+  tools: CityTools;
+  // The places inside the city
+  places: EntitySummary[];
+  titleOf: (page: string) => string;
+  isHidden: (page: string) => boolean;
+  selected: string | null;
+  busy: boolean;
+  playersView: boolean;
+  onSelect: (key: string | null) => void;
+  onChange: (next: CityPlan) => void;
+  onPlayersView: (on: boolean) => void;
+  onSave: () => void;
+}
+
+const word = (kind: string) => kind.replace('-', ' ');
+
+function Choice({ label, value, options, name = word, onChange }: { label: string; value: string; options: readonly string[]; name?: (option: string) => string; onChange: (value: string) => void }) {
+  return (
+    <label>
+      {label}
+      <select value={value} onChange={e => onChange(e.target.value)}>
+        {options.map(o => <option key={o} value={o}>{name(o)}</option>)}
+      </select>
+    </label>
+  );
+}
+
+const SIDES: Record<string, number> = { east: 0, 'north-east': 45, north: 90, 'north-west': 135, west: 180, 'south-west': 225, south: 270, 'south-east': 315 };
+const sideOf = (angle: number) => Object.entries(SIDES).reduce((best, [side, a]) => (Math.abs(((angle - a + 540) % 360) - 180) < Math.abs(((angle - SIDES[best] + 540) % 360) - 180) ? side : best), 'east');
+
+// What the city is built around, with the AI's reasons, and the editor's tools
+export default function CityPanel({ city, tools, places, titleOf, isHidden, selected, busy, playersView, onSelect, onChange, onPlayersView, onSave }: CityPanelProps) {
+  const [wish, setWish] = useState('');
+  const [closing, setClosing] = useState(false);
+  const [replacing, setReplacing] = useState(false);
+  const p = city.history.now;
+  const warnings = useMemo(() => new Map(cityWarnings(p).map(w => [w.id, w.problem === 'water' ? 'in the water' : 'outside the walls'])), [p]);
+  const off = city.asking || busy;
+  const missing = places.filter(e => slugOf(e.relativePath) !== city.place && !p.places.some(q => q.page === slugOf(e.relativePath)));
+  const step = (to: typeof undo) => tools.update(city.key, c => ({ history: to(c.history) }));
+
+  const row = (key: string, name: string, kind: string, item: { guess: boolean; reason: string }, details: React.ReactNode, warning?: string) => (
+    <li key={key}>
+      <button type="button" className="secondary" aria-pressed={selected === key} onClick={() => onSelect(selected === key ? null : key)}>
+        <span>{name}</span>
+        <small>{warning ? `⚠ ${warning}` : item.guess ? `${word(kind)} · guess` : word(kind)}</small>
+      </button>
+      {selected === key && (
+        <div className="land-details">
+          {item.reason && <p className="atlas-hint">{item.reason}</p>}
+          {details}
+          {!(p.squares.length === 1 && key === p.squares[0].id) && (
+            <button type="button" className="secondary" onClick={() => {
+              onSelect(null);
+              onChange(removeItem(p, key));
+            }}>Remove</button>
+          )}
+        </div>
+      )}
+    </li>
+  );
+
+  // A name players hear only once the DM says so
+  const named = (item: District | Gate) => (
+    <>
+      <label>
+        Name
+        <input value={item.name} maxLength={60} onChange={e => onChange(setItem(p, item.id, { name: e.target.value }))} />
+      </label>
+      <label className="atlas-check">
+        <input type="checkbox" checked={item.known} onChange={e => onChange(setItem(p, item.id, { known: e.target.checked }))} />
+        Known to players
+      </label>
+    </>
+  );
+
+  const add = (next: CityPlan, id: string) => {
+    onChange(next);
+    onSelect(id);
+  };
+
+  return (
+    <div className="atlas-edit">
+      <h2>{city.name}</h2>
+      {city.error && <p className="studio-error" role="alert">{city.error}</p>}
+      <p className="atlas-hint" role="status">
+        {city.asking
+          ? 'The AI is reading the wiki… it takes about a minute.'
+          : playersView
+            ? 'This is what players will see: no hidden places, and only the names they know.'
+            : 'Drag the square, a district’s name, a gate or a place: the city is built around them. Nothing is saved until you say so.'}
+      </p>
+      {replacing ? (
+        <div className="atlas-chosen">
+          <span>Replace the picture of “{city.name}” with this city? Pins of the places on it move to their buildings; the others stay where they are, to check.</span>
+          <button type="button" disabled={off} onClick={() => {
+            setReplacing(false);
+            onSave();
+          }}>Replace</button>
+          <button type="button" className="secondary" onClick={() => setReplacing(false)}>Cancel</button>
+        </div>
+      ) : (
+        <div className="atlas-actions">
+          <button type="button" disabled={off} onClick={() => (city.replaces ? setReplacing(true) : onSave())}>{busy ? 'Saving…' : 'Save in the Atlas'}</button>
+          <button type="button" className="secondary" disabled={busy} onClick={() => (isCityChanged(city) || city.asking ? setClosing(true) : tools.close())}>Close</button>
+        </div>
+      )}
+      {closing && (
+        <div className="atlas-chosen">
+          <span>Close without saving? Your changes to the city are lost.</span>
+          <button type="button" disabled={busy} onClick={tools.close}>Close</button>
+          <button type="button" className="secondary" onClick={() => setClosing(false)}>Go on</button>
+        </div>
+      )}
+      <label className="atlas-check">
+        <input type="checkbox" checked={playersView} disabled={off} onChange={e => onPlayersView(e.target.checked)} />
+        As players see it
+      </label>
+
+      <div className="land-tools" inert={off || playersView}>
+        <div className="atlas-actions">
+          <button type="button" className="secondary" disabled={!city.history.past.length} onClick={() => step(undo)}>Undo</button>
+          <button type="button" className="secondary" disabled={!city.history.future.length} onClick={() => step(redo)}>Redo</button>
+          <button type="button" className="secondary" title="Same city, other streets and houses" onClick={() => onChange({ ...p, seed: newSeed() })}>Other details</button>
+        </div>
+
+        <h3>Ask the AI</h3>
+        <textarea value={wish} maxLength={2000} rows={2} onChange={e => setWish(e.target.value)} placeholder="Tell it what to change: a harbour to the east…" aria-label="What the AI should change" />
+        <div className="atlas-actions">
+          <button type="button" className="secondary" disabled={!wish.trim()} onClick={async () => {
+            if (await tools.ask(city, wish)) setWish('');
+          }}>Change it</button>
+          <button type="button" className="secondary" disabled={!missing.length} title="Only places not on the map yet. The others stay where they are." onClick={() => tools.ask(city, null)}>Add what is new</button>
+          <button type="button" className="secondary" title="A new city from the wiki, in place of this one" onClick={() => tools.ask(city, null, true)}>Start again from the wiki</button>
+        </div>
+        {city.notes.length > 0 && (
+          <details>
+            <summary>Left out by the AI or the app ({city.notes.length})</summary>
+            <ul className="land-notes">{city.notes.map((note, i) => <li key={i}>{note}</li>)}</ul>
+          </details>
+        )}
+
+        <h3>Places</h3>
+        <ul className="atlas-pages land-list">
+          {p.places.map((q: CityPlace) => row(q.page, titleOf(q.page), q.landmark === 'none' ? 'pin only' : q.landmark, q, (
+            <>
+              <Choice label="Drawn as" value={q.landmark} options={LANDMARKS} name={m => (m === 'none' ? 'nothing, only its pin' : m)} onChange={landmark => onChange(setItem(p, q.page, { landmark: landmark as CityPlace['landmark'] }))} />
+              {isHidden(q.page) && <p className="atlas-hint">Hidden from players: their picture has ordinary houses here.</p>}
+            </>
+          ), warnings.get(q.page)))}
+        </ul>
+        {missing.length > 0 && (
+          <label>
+            Add a place
+            <select value="" onChange={e => {
+              const page = missing.find(m => slugOf(m.relativePath) === e.target.value);
+              if (page) add(addCityPlace(p, e.target.value, page.frontmatter.type), e.target.value);
+            }}>
+              <option value="">Choose it, then drag it from the middle…</option>
+              {missing.map(e => <option key={e.relativePath} value={slugOf(e.relativePath)}>{e.title}</option>)}
+            </select>
+          </label>
+        )}
+
+        <h3>Districts</h3>
+        <ul className="atlas-pages land-list">
+          {p.districts.map(d => row(d.id, d.name || 'A district', d.outside ? `${d.kind}, outside` : d.kind, d, (
+            <>
+              {named(d)}
+              <Choice label="Kind" value={d.kind} options={DISTRICT_KINDS} onChange={kind => onChange(setItem(p, d.id, { kind: kind as District['kind'] }))} />
+              <label className="atlas-check">
+                <input type="checkbox" checked={d.outside} onChange={e => onChange(setItem(p, d.id, { outside: e.target.checked }))} />
+                Outside the walls
+              </label>
+            </>
+          )))}
+        </ul>
+        <button type="button" className="secondary" onClick={() => {
+          const next = addDistrict(p);
+          add(next, next.districts[next.districts.length - 1].id);
+        }}>+ District</button>
+
+        <h3>Gates and squares</h3>
+        <ul className="atlas-pages land-list">
+          {p.gates.map(g => row(g.id, g.name || 'A gate', 'gate', g, (
+            <>
+              {named(g)}
+              {g.road && <p className="atlas-hint">On the road of {titleOf(g.road)}.</p>}
+            </>
+          )))}
+          {p.squares.map((s, i) => row(s.id, i ? `Square ${i + 1}` : 'Main square', 'square', s, null))}
+        </ul>
+        <div className="atlas-actions">
+          <button type="button" className="secondary" onClick={() => {
+            const next = addGate(p);
+            add(next, next.gates[next.gates.length - 1].id);
+          }}>+ Gate</button>
+          <button type="button" className="secondary" onClick={() => {
+            const next = addSquare(p);
+            add(next, next.squares[next.squares.length - 1].id);
+          }}>+ Square</button>
+        </div>
+
+        <h3>The whole city</h3>
+        <Choice label="Size" value={p.size} options={SIZES} onChange={size => onChange({ ...p, size: size as CityPlan['size'] })} />
+        <label className="atlas-check">
+          <input type="checkbox" checked={p.walls} onChange={e => onChange({ ...p, walls: e.target.checked })} />
+          Walls
+        </label>
+        <Choice label="Water" value={p.water.kind} options={WATER} onChange={kind => onChange({ ...p, water: { ...p.water, kind: kind as CityPlan['water']['kind'] } })} />
+        {p.water.kind !== 'none' && (
+          <>
+            <Choice
+              label={p.water.kind === 'river' ? 'The river comes from the' : 'The sea is to the'}
+              value={sideOf(p.water.angle)}
+              options={Object.keys(SIDES)}
+              onChange={side => onChange({ ...p, water: { ...p.water, angle: SIDES[side] } })}
+            />
+            {p.water.kind === 'coast' && (
+              <label className="atlas-check">
+                <input type="checkbox" checked={p.water.harbour} onChange={e => onChange({ ...p, water: { ...p.water, harbour: e.target.checked } })} />
+                Harbour
+              </label>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

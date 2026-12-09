@@ -11,10 +11,13 @@ import EditPanel from '../components/atlas/EditPanel';
 import MapForm from '../components/atlas/MapForm';
 import MapView, { PARTY, Point } from '../components/atlas/MapView';
 import PlaceCard from '../components/atlas/PlaceCard';
-import { saveRegion } from '../components/atlas/region-picture';
+import CityMap from '../components/atlas/CityMap';
+import CityPanel from '../components/atlas/CityPanel';
+import { saveCity, saveRegion } from '../components/atlas/region-picture';
 import { change as changeLand } from '../components/atlas/region-edit';
 import RegionMap from '../components/atlas/RegionMap';
 import RegionPanel from '../components/atlas/RegionPanel';
+import { isCityChanged, useCity } from '../components/atlas/useCity';
 import { isChanged, useRegion } from '../components/atlas/useRegion';
 import { placesIn, slugOf } from '../components/atlas/geometry';
 import { ModeSwitch } from '../components/EntitySheet';
@@ -24,6 +27,8 @@ import { useWiki } from '../components/useWiki';
 import VaultSetup from '../components/VaultSetup';
 import type { AtlasView, ImageVersion, PinView } from '../utils/atlas';
 import type { CampaignsInfo } from '../utils/campaigns';
+import type { CityPlan } from '../utils/city/plan';
+import { placesInside } from '../utils/places';
 import type { Geography } from '../utils/region/geography';
 import type { Drawing } from '../utils/watabou';
 
@@ -58,6 +63,9 @@ function Atlas() {
   const region = useRegion();
   const [chosen, setChosen] = useState<string | null>(null);
   const [playersLand, setPlayersLand] = useState<Geography | null>(null);
+  // The same for a city
+  const cities = useCity();
+  const [playersCity, setPlayersCity] = useState<CityPlan | null>(null);
   const [fromWiki, setFromWiki] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -143,7 +151,7 @@ function Atlas() {
   }, [ready, mode]);
 
   // Reload, close and Back ask first. Back needs an entry of its own to stop at.
-  const unsaved = region.land !== null && isChanged(region.land);
+  const unsaved = (region.land !== null && isChanged(region.land)) || (cities.city !== null && isCityChanged(cities.city));
   const stop = useRef(false);
   useEffect(() => {
     if (!unsaved) return;
@@ -175,6 +183,8 @@ function Atlas() {
   const map = atlas?.maps.find(m => m.id === mapId) ?? atlas?.maps[0] ?? null;
   // Open in DM view until it is closed, also after a moment in Player Safe
   const land = dmMode && atlas ? region.land : null;
+  const city = dmMode && atlas ? cities.city : null;
+  const workbench = land !== null || city !== null;
   const editing = dmMode && panel === 'edit' && map !== null;
   const adding = dmMode && panel === 'new';
   const isPlace = dmMode && entity !== null && placesIn([entity]).length > 0;
@@ -203,6 +213,7 @@ function Atlas() {
     setError('');
     show('card');
     setPlayersLand(null);
+    setPlayersCity(null);
     wiki.setMode(next);
   };
 
@@ -270,6 +281,7 @@ function Atlas() {
     setChosen(null);
     setPlayersLand(null);
     setError('');
+    cities.close();
     return region.open(...args);
   };
 
@@ -328,6 +340,82 @@ function Atlas() {
     });
   };
 
+  const openCity = (...args: Parameters<typeof cities.open>) => {
+    setChosen(null);
+    setPlayersCity(null);
+    setError('');
+    region.close();
+    return cities.open(...args);
+  };
+
+  // From a city's card: its plan if it has one, else a new city, from the wiki or by hand
+  const drawHere = async (byHand: boolean) => {
+    if (!entity) return;
+    const place = slugOf(entity.relativePath);
+    if (placeMap?.city) {
+      let plan: CityPlan | null = null;
+      const done = await edit(async () => {
+        plan = await atlasApi.readCity(placeMap.id);
+        return null;
+      });
+      if (done && plan) openCity({ id: placeMap.id, name: placeMap.name, place, replaces: false }, plan);
+      return;
+    }
+    const next = openCity({ id: placeMap?.id ?? null, name: placeMap?.name ?? entity.title, place, replaces: placeMap !== null });
+    // Without a key the answer says so, and the DM can go on by hand
+    if (!byHand) cities.ask(next, null, true);
+  };
+
+  const saveCityMap = async () => {
+    if (!city) return;
+    const { now } = city.history;
+    let id = '';
+    cities.update(city.key, () => ({ error: '' }));
+    const done = await edit(async () => {
+      try {
+        id = await saveCity(city, now, city.replaces);
+      } catch (err) {
+        const { message } = err as Error;
+        const gone = city.id !== null && /no longer exists|picture of its own/.test(message);
+        cities.update(city.key, () =>
+          gone ? { id: null, replaces: false, error: 'That map was deleted or has another picture now. Save again to keep this city as a new map.' } : { error: message },
+        );
+        return null;
+      }
+      cities.close();
+      return readAsDm();
+    });
+    if (!done || !id) return;
+    setMapId(id);
+    show('card');
+  };
+
+  // The plan of the open city map, to edit it or only to draw its pictures again
+  const withCity = async (then: 'edit' | 'redraw') => {
+    if (!map) return;
+    const { id, name } = map;
+    const place = map.place?.page ?? null;
+    // The AI and the list of places start from the city's page
+    if (then === 'edit' && place === null) return setError('Give this map its city first, under “This map”.');
+    let plan: CityPlan | null = null;
+    const done = await edit(async () => {
+      plan = await atlasApi.readCity(id);
+      if (then === 'redraw') await saveCity({ id, name, place }, plan);
+      return readAsDm();
+    });
+    if (done && plan && then === 'edit' && place) openCity({ id, name, place, replaces: false }, plan);
+  };
+
+  const viewCityAsPlayers = async (on: boolean) => {
+    setPlayersCity(null);
+    if (!on || !city) return;
+    await edit(async () => {
+      const { plan } = await atlasApi.playersCity(city.history.now);
+      if (readMode() === 'dm') setPlayersCity(plan);
+      return null;
+    });
+  };
+
   const places = placesIn(wiki.entities);
   const pagesOf = (slug: string) => wiki.entities.filter(e => slugOf(e.relativePath) === slug);
   const landProps = {
@@ -337,6 +425,12 @@ function Atlas() {
     onSelect: setChosen,
     onChange: (next: Geography) => {
       if (land) region.update(land.key, l => ({ history: changeLand(l.history, next) }));
+    },
+  };
+  const cityProps = {
+    ...landProps,
+    onChange: (next: CityPlan) => {
+      if (city) cities.update(city.key, c => ({ history: changeLand(c.history, next) }));
     },
   };
 
@@ -358,14 +452,14 @@ function Atlas() {
           if (unsaved && !window.confirm(LEAVE)) e.preventDefault();
         }}>← {asked.table ? 'Table' : 'Dashboard'}</Link>
         <h1>Atlas</h1>
-        {map && atlas && !land && (
+        {map && atlas && !workbench && (
           <select value={map.id} onChange={e => openMap(e.target.value)} aria-label="Map">
             {atlas.maps.map(m => <option key={m.id} value={m.id}>{m.name}{m.shown === false ? ' · DM only' : ''}</option>)}
           </select>
         )}
-        {map?.up && !land && <button type="button" className="secondary" onClick={() => openMap(map.up!)}>↑ Up</button>}
+        {map?.up && !workbench && <button type="button" className="secondary" onClick={() => openMap(map.up!)}>↑ Up</button>}
         <span className="atlas-space" />
-        {dmMode && atlas && !land && (
+        {dmMode && atlas && !workbench && (
           <>
             {map && <button type="button" className="secondary" aria-pressed={editing} onClick={() => show(editing ? 'card' : 'edit')}>{editing ? 'Done' : 'Edit'}</button>}
             <button type="button" className="secondary" aria-pressed={adding} onClick={() => show(adding ? 'card' : 'new')}>+ Map</button>
@@ -377,7 +471,11 @@ function Atlas() {
       <main className="panel glass atlas-main" aria-label="Map">
         {!dmMode && <div className="mode-banner">Player Safe · DM secrets are hidden</div>}
         {error && <p className="studio-error atlas-error" role="alert">{error}</p>}
-        {land ? (
+        {city ? (
+          <div className="land-tools land-frame" inert={city.asking || busy}>
+            <CityMap key={city.key} plan={playersCity ?? city.history.now} readOnly={playersCity !== null} {...cityProps} />
+          </div>
+        ) : land ? (
           <div className="land-tools land-frame" inert={land.asking || busy}>
             <RegionMap key={land.key} geography={playersLand ?? land.history.now} readOnly={playersLand !== null} {...landProps} />
           </div>
@@ -404,9 +502,21 @@ function Atlas() {
         )}
       </main>
 
-      <aside className="panel glass atlas-side" aria-label={editing || adding || land ? 'Edit the atlas' : 'Place'}>
+      <aside className="panel glass atlas-side" aria-label={editing || adding || workbench ? 'Edit the atlas' : 'Place'}>
         <div className="panel-content">
-          {land ? (
+          {city ? (
+            <CityPanel
+              key={city.key}
+              city={city}
+              tools={cities}
+              places={placesInside(wiki.entities, city.place)}
+              busy={busy}
+              playersView={playersCity !== null}
+              onPlayersView={viewCityAsPlayers}
+              onSave={saveCityMap}
+              {...cityProps}
+            />
+          ) : land ? (
             <RegionPanel
               key={land.key}
               land={land}
@@ -456,6 +566,7 @@ function Atlas() {
               onChange={change}
               onImage={replaceImage}
               onLand={withLand}
+              onCity={withCity}
             />
           ) : panel === 'draw' && isPlace && draft && atlas ? (
             <DrawPanel
@@ -471,6 +582,7 @@ function Atlas() {
                 show('card');
               }}
               onClose={() => show('card')}
+              onDrawHere={entity.frontmatter.type?.toLowerCase() === 'city' ? drawHere : undefined}
             />
           ) : (
             <PlaceCard wiki={wiki} onOpenMap={ownMap ? () => openMap(ownMap.id) : undefined} onDraw={isPlace ? draw : undefined} />

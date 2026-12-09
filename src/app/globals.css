@@ -2105,6 +2105,60 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   touch-action: none;
 }
 
+/* Names of a city's districts and gates: smaller than pins, set on the map like lettering */
+.city-label {
+  position: absolute;
+  z-index: 1;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: rgba(250, 245, 230, 0.82);
+  color: #3f362c;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 12px;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  white-space: nowrap;
+  /* Just under its point, which a square or a pin may share */
+  transform: translate(-50%, 30%);
+  pointer-events: none;
+}
+
+.city-label.gate {
+  font-size: 11px;
+  transform: translate(-50%, 60%);
+}
+
+/* Not yet known to players: the DM sees it, dimmed */
+.city-label.unknown,
+.land-sheet .city-label:not(.known) {
+  border: 1px dashed rgba(63, 54, 44, 0.55);
+  opacity: 0.7;
+}
+
+.land-sheet .city-label {
+  cursor: move;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.land-sheet .city-label.selected {
+  outline: 2px solid var(--accent-purple);
+  opacity: 1;
+}
+
+.city-label.gate.nameless {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.city-square {
+  border-radius: 3px;
+}
+
 .land-handle.half {
   width: 10px;
   height: 10px;

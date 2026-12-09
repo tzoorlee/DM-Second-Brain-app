@@ -7,6 +7,14 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.19.0] - 2026-12-10
+
+### Added
+
+- **Cities drawn in the app**: on a city's card, **Draw its map → Draw it here**. The AI places the square, the districts, the gates and the places of the wiki; the app builds walls, streets and houses around them, in the same watercolour as region maps. Drag what is wrong and the city follows. It works by hand too, without an API key.
+- District and gate names stay on the map, and players see only those you mark **Known to players**. Their picture has ordinary houses where a hidden place stands.
+- A city that has a picture already keeps its pins when it is drawn again here.
+
 ## [0.18.0] - 2026-12-09
 
 ### Added

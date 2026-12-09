@@ -3,16 +3,17 @@ import { Area, freeId, Geography, Line, linePoints, Point } from '../../utils/re
 // The editor's changes to a land. Each gives a new one that can be saved, or the same one
 // when the change can't be made.
 
-export interface History {
-  past: Geography[];
-  now: Geography;
-  future: Geography[];
+// Of a land, or of a city's plan
+export interface History<T = Geography> {
+  past: T[];
+  now: T;
+  future: T[];
 }
 
-export const start = (now: Geography): History => ({ past: [], now, future: [] });
-export const change = (h: History, next: Geography): History => (next === h.now ? h : { past: [...h.past, h.now].slice(-100), now: next, future: [] });
-export const undo = (h: History): History => (h.past.length ? { past: h.past.slice(0, -1), now: h.past[h.past.length - 1], future: [h.now, ...h.future] } : h);
-export const redo = (h: History): History => (h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h);
+export const start = <T,>(now: T): History<T> => ({ past: [], now, future: [] });
+export const change = <T,>(h: History<T>, next: T): History<T> => (next === h.now ? h : { past: [...h.past, h.now].slice(-100), now: next, future: [] });
+export const undo = <T,>(h: History<T>): History<T> => (h.past.length ? { past: h.past.slice(0, -1), now: h.past[h.past.length - 1], future: [h.now, ...h.future] } : h);
+export const redo = <T,>(h: History<T>): History<T> => (h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h);
 
 const round = (n: number, min: number, max: number) => Math.round(Math.min(max, Math.max(min, n)) * 10) / 10;
 const near = ([x, y]: Point): Point => [round(x, -20, 120), round(y, -20, 120)];

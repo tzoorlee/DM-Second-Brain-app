@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import { addNewPlaces, CityPlanSchema, cityForPlayers, cleanCityPlan, defaultCity } from '../src/app/utils/city/check';
+import type { CityPlan } from '../src/app/utils/city/plan';
+
+const PAGES = new Set(['carda', 'piazza-della-pesa', 'palazzo', 'lair', 'via-bianca']);
+const note = { guess: false, reason: 'why' };
+const PLAN: CityPlan = {
+  version: 1, seed: 7, size: 'medium', walls: true, water: { kind: 'none', angle: 0, harbour: false },
+  squares: [{ id: 's1', x: 52, y: 50, ...note }],
+  districts: [{ id: 'd1', name: 'La Pesa', kind: 'market', x: 52, y: 50, outside: false, known: true, ...note }, { id: 'd2', name: 'Lo Staio', kind: 'rich', x: 50, y: 34, outside: false, known: false, ...note }],
+  gates: [{ id: 'g1', name: 'Porta della Via Bianca', x: 28, y: 52, road: 'via-bianca', known: false, ...note }],
+  places: [{ page: 'palazzo', x: 50, y: 41, landmark: 'palace', ...note }, { page: 'lair', x: 60, y: 60, landmark: 'house', ...note }],
+};
+const clean = (change: object) => cleanCityPlan({ ...PLAN, ...change }, PAGES);
+
+describe('city plan', () => {
+  it('keeps a good answer as it is', () => {
+    expect(clean({})).toEqual({ plan: PLAN, dropped: [] });
+    expect(CityPlanSchema.parse(PLAN)).toEqual(PLAN);
+    expect(CityPlanSchema.safeParse(defaultCity(5)).success).toBe(true);
+  });
+
+  it('corrects what makes no sense, and says it', () => {
+    const { plan, dropped } = clean({
+      size: 'huge', walls: 'yes', water: { kind: 'lava', angle: 900 },
+      squares: [{ x: 150, y: -3, ...note }, 'x'],
+      districts: [{ name: 'X'.repeat(90), kind: 'slum', x: 1, y: 1, ...note }, { name: 'Ok', kind: 'poor', x: 5, y: 5, ...note }],
+      gates: [{ name: 'Nord', x: 50, y: 0, road: 'atlantis', ...note }],
+      places: [...PLAN.places, { page: 'atlantis', x: 1, y: 1, landmark: 'palace', ...note }, { page: 'palazzo', x: 9, y: 9, landmark: 'inn', ...note }, { page: 'carda', x: 1, y: 1, landmark: 'spaceport', ...note }],
+    });
+    expect(plan).toMatchObject({ size: 'medium', walls: true, water: { kind: 'none', angle: 180, harbour: false } });
+    expect(plan.squares).toEqual([{ id: 's1', x: 100, y: 0, ...note }]);
+    expect(plan.districts).toEqual([{ id: 'd1', name: 'Ok', kind: 'poor', x: 5, y: 5, outside: false, known: false, ...note }]);
+    expect(plan.gates[0]).toMatchObject({ id: 'g1', road: null, known: false });
+    expect(plan.places.map(p => [p.page, p.landmark])).toEqual([['palazzo', 'palace'], ['lair', 'house'], ['carda', 'none']]);
+    expect(dropped.join()).toMatch(/atlantis/);
+    expect(dropped).toHaveLength(5);
+  });
+
+  it('refuses no plan, keeps at least one square, and cuts a huge one', () => {
+    expect(() => cleanCityPlan('no', PAGES)).toThrow();
+    expect(clean({ squares: [] }).plan.squares).toHaveLength(1);
+    const many = Array.from({ length: 90 }, (_, i) => ({ name: `D${i}`, kind: 'homes', x: i % 100, y: 50, ...note }));
+    const { plan } = clean({ districts: many, squares: Array(9).fill(PLAN.squares[0]), gates: Array(20).fill(PLAN.gates[0]) });
+    expect([plan.districts.length, plan.squares.length, plan.gates.length]).toEqual([40, 4, 8]);
+    expect(new Set(plan.districts.map(d => d.id)).size).toBe(40);
+    expect(CityPlanSchema.safeParse(plan).success).toBe(true);
+  });
+
+  it('adds new places and moves nothing', () => {
+    const idea: CityPlan = { ...PLAN, seed: 9, walls: false, districts: [], gates: [], places: [{ ...PLAN.places[0], x: 1 }, { page: 'piazza-della-pesa', x: 52, y: 50, landmark: 'none', ...note }] };
+    expect(addNewPlaces(PLAN, idea)).toEqual({ ...PLAN, places: [...PLAN.places, idea.places[1]] });
+  });
+
+  it('leaves players the layout, without hidden places and unknown names', () => {
+    const seen = cityForPlayers(PLAN, page => page !== 'lair');
+    expect(seen.places.map(p => p.page)).toEqual(['palazzo']);
+    expect(seen.districts.map(d => [d.id, d.name, d.x])).toEqual([['d1', 'La Pesa', 52], ['d2', '', 50]]);
+    expect(seen.gates.map(g => [g.name, g.road])).toEqual([['', null]]);
+    expect(JSON.stringify(seen)).not.toMatch(/lair|Staio|Bianca|why/);
+  });
+});

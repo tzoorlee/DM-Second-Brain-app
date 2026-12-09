@@ -1,0 +1,59 @@
+import { CityPlace, CityPlan, District, freeCityId, Gate, MAX_CITY, Square } from '../../utils/city/plan';
+
+// The editor's changes to a city's plan. Each gives a new plan, or the same one when the change
+// can't be made. Squares, districts and gates go by id, places by page.
+
+type Item = Square | District | Gate | CityPlace;
+
+const round = (n: number) => Math.round(Math.min(100, Math.max(0, n)) * 10) / 10;
+// What the DM decides is no longer a guess
+const sure = { guess: false };
+const added = { guess: false, reason: '' };
+
+const idOf = (item: Item) => ('page' in item ? item.page : item.id);
+
+export function findItem(plan: CityPlan, id: string): Item | undefined {
+  return [...plan.squares, ...plan.districts, ...plan.gates, ...plan.places].find(item => idOf(item) === id);
+}
+
+export function setItem(plan: CityPlan, id: string, to: Partial<Omit<District, 'id'>> & Partial<Omit<Gate, 'id'>> & Partial<Omit<CityPlace, 'page'>>): CityPlan {
+  if (!findItem(plan, id)) return plan;
+  const clean = to.name === undefined ? to : { ...to, name: to.name.slice(0, MAX_CITY.name) };
+  const set = <T extends Item>(list: T[]): T[] => list.map(item => (idOf(item) === id ? { ...item, ...pick(item, clean), ...sure } : item));
+  return { ...plan, squares: set(plan.squares), districts: set(plan.districts), gates: set(plan.gates), places: set(plan.places) };
+}
+
+// Only the fields the item has
+const pick = (item: Item, to: object) => Object.fromEntries(Object.entries(to).filter(([key]) => key in item));
+
+export const moveItem = (plan: CityPlan, id: string, x: number, y: number) => setItem(plan, id, { x: round(x), y: round(y) });
+
+export function removeItem(plan: CityPlan, id: string): CityPlan {
+  // A city has a square
+  if (plan.squares.length === 1 && plan.squares[0].id === id) return plan;
+  return {
+    ...plan,
+    squares: plan.squares.filter(s => s.id !== id),
+    districts: plan.districts.filter(d => d.id !== id),
+    gates: plan.gates.filter(g => g.id !== id),
+    places: plan.places.filter(p => p.page !== id),
+  };
+}
+
+export const addSquare = (plan: CityPlan): CityPlan =>
+  plan.squares.length >= MAX_CITY.squares ? plan : { ...plan, squares: [...plan.squares, { id: freeCityId('s', plan.squares), x: 50, y: 50, ...added }] };
+
+export const addDistrict = (plan: CityPlan): CityPlan =>
+  plan.districts.length >= MAX_CITY.districts
+    ? plan
+    : { ...plan, districts: [...plan.districts, { id: freeCityId('d', plan.districts), name: 'New district', kind: 'homes', x: 50, y: 50, outside: false, known: false, ...added }] };
+
+export const addGate = (plan: CityPlan): CityPlan =>
+  plan.gates.length >= MAX_CITY.gates
+    ? plan
+    : { ...plan, gates: [...plan.gates, { id: freeCityId('g', plan.gates), name: 'New gate', x: 50, y: 20, road: null, known: false, ...added }] };
+
+export function addCityPlace(plan: CityPlan, page: string, type?: string): CityPlan {
+  if (plan.places.length >= MAX_CITY.places || plan.places.some(p => p.page === page)) return plan;
+  return { ...plan, places: [...plan.places, { page, x: 50, y: 50, landmark: type === 'dungeon' ? 'tower' : 'house', ...added }] };
+}
