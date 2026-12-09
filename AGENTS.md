@@ -30,7 +30,10 @@ new one the next free number.
 
 Maps (`output/maps/`) are read only by the Atlas, never by the AI or an ingest:
 map suggestions read the place's wiki page only. Exceptions: the region editor sends the AI
-the land on screen (`<id>-land.json`), the city editor the city's plan (`<id>-city.json`).
+the land on screen (`<id>-land.json`), the city editor the city's plan (`<id>-city.json`), the
+building editor the building's plan (`<id>-interior.json`). `src/app/utils/interior/` draws
+buildings inside, with no text and no `Math.random`: a secret room leaves no trace in the players'
+picture, and room names live only in the plan.
 `src/app/utils/city/` draws cities and villages with the same rules, and the land around them; things the same everywhere come from `src/app/utils/symbols/`. District and gate names live only in
 the plan: players see one only when the DM marked it known. `src/app/utils/region/` draws it, with no text and no
 `Math.random`: the same land must give the same picture, and a hidden place no trace in it. Links to Watabou's generators carry no wiki text

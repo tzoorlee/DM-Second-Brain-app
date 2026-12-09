@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.20.1-blue)
+![version](https://img.shields.io/badge/version-0.21.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -335,6 +335,21 @@ the others stay, and **Edit** lists them to check.
 - Buildings, wells, mills and boats are drawn once, seen from above: **See every symbol**, in the
   editor, shows them all.
 
+**Interiors**: on the card of a place that is not a city, **Draw its map → Draw it here** draws the
+building inside: a tavern, a workshop (smith, farrier, carpenter…), a house, a temple, a shop or a
+manor. The AI reads the page and proposes the floors and rooms, from what the page names first;
+the app draws walls, doors, windows, stairs and furniture, with the floors side by side. Choose a
+floor above the map, drag a room's name and the walls follow; tell the AI what to change, or
+**Start by hand**. A page that is not a building (a road, a wood) gets a sentence saying so.
+
+- Rooms are not wiki pages: players see a room's name only once you tick **Players know its name**.
+  A room with its own page carries that page's pin.
+- A **secret** room is reached by a secret door: in the players' picture its space goes to a
+  neighbouring room, furnished as that room. A secret floor is left out of their picture, with
+  its trapdoor.
+- The map shows no people: it is a picture everybody shares while you tell the story, not a
+  board for tokens.
+
 Or, on a place's card in DM view, **Draw its map** opens one of [Watabou's generators](https://watabou.github.io)
 already filled in: city, village, inn or house, cave, dungeon. Make your choices, or let the AI
 suggest them from the place's wiki page; export the picture there as PNG and drop it back in the
@@ -344,9 +359,9 @@ the name starts empty. The generators are Watabou's work and free to use: the ma
 adventures, commercial ones too, but the author asks not to sell the maps themselves. Thank you, Watabou!
 
 Maps are stored in the campaign, in `output/maps/` (`atlas.json`, the pictures
-and, for a region or a city, what it is drawn from: `<id>-land.json`, `<id>-city.json`). The
-ingest doesn't read them; the AI gets a region's land or a city's plan only when you ask for a
-change or for what is new. Also, a new campaign made from this world doesn't get them.
+and, for a region, a city or a building, what it is drawn from: `<id>-land.json`, `<id>-city.json`,
+`<id>-interior.json`). The ingest doesn't read them; the AI gets a region's land, a city's plan or
+a building's plan only when you ask for a change or for what is new. Also, a new campaign made from this world doesn't get them.
 
 ## API
 
@@ -371,7 +386,8 @@ Campaigns are named by their folder name (the *id*), never by a path.
   players may see of a land, or saves it with its pictures. `POST /api/atlas/region/propose` asks
   the AI for a land, a change or what is new, and saves nothing.
 - `/api/atlas/city` and `/api/atlas/city/propose` do the same for a city's plan (`place` is the
-  city's page).
+  city's page), `/api/atlas/interior` and `/api/atlas/interior/propose` for a building's plan.
+  A building's proposal has `notBuilding`, a sentence, and no plan when the page is not one.
 - `GET /api/atlas` returns the maps and pins for a `mode`; `POST /api/atlas` changes them.
   `/api/atlas/image` reads a map's picture (`GET` with `id`, `mode` and `for`), adds a map
   (`POST`) or replaces a picture (`PUT`), with the raw image as the body. The player-safe
