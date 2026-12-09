@@ -8,7 +8,7 @@ import { getCampaignRoot } from '../../../../utils/vault';
 import { NO_AI } from '../../../ingest/common';
 import { BadRequest, readJson, studioError } from '../../../studio/common';
 
-const Body = z.object({ place: z.string().min(1), current: z.unknown(), request: z.string().max(2000).nullable() });
+const Body = z.object({ place: z.string().min(1), current: z.unknown(), request: z.string().max(2000).nullable(), castle: z.boolean().optional() });
 
 // The AI's idea of a city. Nothing is saved.
 export async function POST(request: Request) {
@@ -18,11 +18,11 @@ export async function POST(request: Request) {
     getCampaignRoot();
     const parsed = Body.safeParse(await readJson(request));
     if (!parsed.success) throw new BadRequest('Send place, current and request.');
-    const { place, current, request: wish } = parsed.data;
+    const { place, current, request: wish, castle } = parsed.data;
     const plan = current ? parseCity(current) : null;
     const model = getStudioModel('setup');
     if (!(await model.available())) return NextResponse.json({ error: NO_AI }, { status: 503 });
-    return NextResponse.json(await proposeCity({ place, current: plan, request: wish?.trim() || null }, model));
+    return NextResponse.json(await proposeCity({ place, current: plan, request: wish?.trim() || null, castle }, model));
   } catch (error) {
     return studioError(error);
   }

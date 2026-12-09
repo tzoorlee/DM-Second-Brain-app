@@ -127,4 +127,35 @@ describe('city proposals', () => {
     expect((await post({})).status).toBe(503);
     expect(prompts).toHaveLength(before);
   });
+
+  describe('castles', () => {
+    const CASTLE_IDEA = { ...IDEA, size: 'castle', moat: true, districts: [], places: [{ page: 'mastio', x: 50, y: 40, landmark: 'keep', ...note }, { page: 'sala-del-mastio', x: 50, y: 40, landmark: 'hall', ...note }] };
+    beforeEach(() => {
+      writePage(root, 'locations/places/rocca.md', { type: 'location', location: '"[[carda]]"' }, '# La Rocca\n\nA castle over the salt.');
+      writePage(root, 'locations/places/mastio.md', { type: 'location', location: '"[[rocca]]"' }, '# Il mastio\n\nThe keep.');
+      writePage(root, 'locations/places/sala-del-mastio.md', { type: 'location', location: '"[[mastio]]"' }, '# La sala del mastio\n\nA room of the keep.');
+      idea = CASTLE_IDEA;
+    });
+
+    it('draws a castle from its page and the buildings directly in it, with its moat', async () => {
+      const { status, body } = await post({ place: 'rocca', castle: true });
+      expect(status).toBe(200);
+      expect(body.plan).toMatchObject({ size: 'castle', moat: true, districts: [] });
+      expect(body.plan.places.map((p: { page: string }) => p.page)).toEqual(['mastio']);
+      expect(body.dropped.some((d: string) => d.startsWith('sala-del-mastio:'))).toBe(true);
+      expect(prompts[0]).toContain('Draw the castle "rocca"');
+      expect(prompts[0]).toContain('The keep.');
+      expect(prompts[0]).not.toContain('A room of the keep.');
+    });
+
+    it('keeps a castle a castle when the DM asks for a change', async () => {
+      const current: CityPlan = { ...defaultCity(4, 'castle'), places: [{ page: 'mastio', x: 50, y: 40, landmark: 'keep', guess: false, reason: '' }] };
+      idea = { ...CASTLE_IDEA, size: 'large', districts: IDEA.districts, moat: false };
+      const { status, body } = await post({ place: 'rocca', current, request: 'stables by the gate' });
+      expect(status).toBe(200);
+      expect(body.plan).toMatchObject({ size: 'castle', districts: [] });
+      expect(body.plan.moat).toBeUndefined();
+      expect(prompts[0]).toContain('"moat":false');
+    });
+  });
 });

@@ -16,6 +16,8 @@ export interface InteriorProposal {
   dropped: string[];
   // Why the page is not a building, in a sentence for the DM
   notBuilding: string | null;
+  // Why the page is a castle, drawn from above as a city is, in a sentence for the DM
+  castle: string | null;
 }
 
 const MAX_PAGE = 6000;
@@ -26,7 +28,8 @@ const SYSTEM = `You help a Dungeon Master draw the inside of a building in their
 
 The plan:
 - notBuilding: null for a building. When the page is not a single building (a road, a wood, a square, a region, a ruin with no rooms), one short sentence saying so, in the wiki's language; the rest is then ignored.
-- kind: ${BUILDINGS.join(', ')}. Choose by what the place is: an inn is a tavern; a smithy, a forge, a stable for horses' shoes, a bakery are a workshop; a chapel or a shrine with a roof is a temple; a noble's or a rich family's house is a manor.
+- castle: null for a building. When the page is a castle or a fortress (a curtain wall around a courtyard with several buildings), one short sentence saying so, in the wiki's language; the rest is then ignored: the app draws it from above. A castle's keep or a single tower is a building.
+- kind: ${BUILDINGS.join(', ')}. Choose by what the place is: an inn is a tavern; a smithy, a forge, a stable for horses' shoes, a bakery are a workshop; a chapel or a shrine with a roof is a temple; a noble's or a rich family's house is a manor; a castle's keep, a donjon or a fortified hall is a keep; a lone tower, a watchtower or a wizard's tower is a tower, one room a floor.
 - craft: for a workshop only, else null: ${CRAFTS.join(', ')}.
 - size: ${BUILDING_SIZES.join(', ')}, from how the text describes it.
 - floors: from the lowest, one a level: ${LEVELS.join(', ')}. Always a ground floor; a cellar when the text has one or the kind usually does (a tavern); an upper floor when people sleep there. secret: true for a floor the text hides (a hidden cellar); never the ground floor.
@@ -102,7 +105,9 @@ export async function proposeInterior({ place, current, request }: { place: stri
   const idea = await model.proposeInteriorPlan(SYSTEM, prompt);
 
   const notBuilding = typeof idea === 'object' && idea !== null && 'notBuilding' in idea && typeof idea.notBuilding === 'string' && idea.notBuilding.trim() ? idea.notBuilding.trim().slice(0, 300) : null;
-  if (notBuilding) return { plan: null, dropped: [], notBuilding };
+  if (notBuilding) return { plan: null, dropped: [], notBuilding, castle: null };
+  const castle = typeof idea === 'object' && idea !== null && 'castle' in idea && typeof idea.castle === 'string' && idea.castle.trim() ? idea.castle.trim().slice(0, 300) : null;
+  if (castle && !current) return { plan: null, dropped: [], notBuilding: null, castle };
   const slugs = new Set(inside.map(e => slugOf(e.relativePath)));
   let clean: ReturnType<typeof cleanInteriorPlan>;
   try {
@@ -110,5 +115,5 @@ export async function proposeInterior({ place, current, request }: { place: stri
   } catch {
     throw new CampaignError('The AI’s answer can’t be drawn: try again.', 502);
   }
-  return { plan: sameIds(clean.plan, current), dropped: clean.dropped, notBuilding: null };
+  return { plan: sameIds(clean.plan, current), dropped: clean.dropped, notBuilding: null, castle: null };
 }

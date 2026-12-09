@@ -29,8 +29,15 @@ The map:
 - squares: 1 to 3: the main square first, near the middle; a market or a cathedral square only when the text has one. A village has one: its open space, often with a well.
 - districts: 4 to 9 for a city, 2 to 4 for a town, 0 to 3 for a village (a fishing quarter, a few farms apart). kind: ${DISTRICT_KINDS.join(', ')}. Each at its centre point, at least 10 of x apart. outside: a borough outside the walls, by a gate. Rich ones on the high or quiet side, warehouses and harbour by the water and the roads, poor ones outside or at the edge.
 - gates: on the edge of the town, 15 to 30 from the middle, one for each road the text names, toward where that road goes. A village without walls has no gates but its roads in: a gate is then where a road leaves the houses, 10 to 20 from the middle; name it after where it goes. road: the id of the road's page, when one of the pages around is that road, else null.
+- moat: true only for a castle whose text has a moat or a ditch of water; else false.
 - places: every page inside the city, at a point in the district it belongs to. landmark: ${LANDMARKS.join(', ')}. none for a square, a street or a place too small to see.
 - surroundings: the land around, as the text describes it: salt pans, fishing, farming, a wood, a mill, a graveyard. kind: ${SURROUNDINGS.join(', ')}. size: small or large. Each outside the houses, toward where the text puts it: for a village 15 to 40 from the middle, for a city beyond the walls. page: the id of its page when one of the pages (inside or around) is that land, else null; a page given here is not also a place. Up to 12, none the text doesn't support.
+
+A castle (size castle) is drawn the same way, larger: its curtain wall around a courtyard, a tower at each corner.
+- walls: true. squares: one, the courtyard, at 50, 50. districts: none.
+- gates: usually one, on the side the road comes from, 20 to 30 from the middle; a postern only when the text has one.
+- places: every building of the castle (the keep, a tower, the great hall, the chapel, stables, barracks, stores), 35 to 65 of x and y, the keep away from the gate. landmark: keep, tower, hall, chapel, stable, barracks, warehouse, house.
+- surroundings: the land outside the wall, 20 to 45 from the middle.
 
 Rules:
 - Use every direction and every detail of the text. Nothing may contradict it.
@@ -59,7 +66,7 @@ function sameIds(land: CityPlan['surroundings'], current: CityPlan['surroundings
 
 const toModel = (plan: CityPlan) => {
   const { size, walls, water, squares, districts, gates, places, surroundings } = plan;
-  return JSON.stringify({ size, walls, water, squares, districts, gates, places, surroundings });
+  return JSON.stringify({ size, walls, water, squares, districts, gates, places, surroundings, moat: plan.moat === true });
 };
 
 function readBible(): string {
@@ -78,13 +85,16 @@ function around(all: EntitySummary[], city: EntitySummary, inside: Set<string>):
   });
 }
 
-// Without `current`, a new city. With it, only the places it doesn't have yet; with a request
-// too, the city changed as the DM asks. Reads the world bible and the places, never the atlas.
-export async function proposeCity({ place, current, request }: { place: string; current: CityPlan | null; request: string | null }, model: StudioModel): Promise<CityProposal> {
+// Without `current`, a new city, or a castle when asked. With it, only the places it doesn't
+// have yet; with a request too, the city changed as the DM asks. Reads the world bible and the
+// places, never the atlas.
+export async function proposeCity({ place, current, request, castle = false }: { place: string; current: CityPlan | null; request: string | null; castle?: boolean }, model: StudioModel): Promise<CityProposal> {
   const all = searchEntities('', 'dm');
   const city = placesIn(all).find(e => slugOf(e.relativePath) === place);
   if (!city) throw new CampaignError('That page is not in the wiki.', 404);
-  const pages = placesInside(all, place);
+  // A castle's places are its buildings: what is inside them has a map of its own
+  const fortress = current ? current.size === 'castle' : castle;
+  const pages = fortress ? placesIn(all).filter(e => slugOf(e.relativePath) === place || linksTo(e.frontmatter.location, place) || linksTo(e.frontmatter.region, place)) : placesInside(all, place);
   const inside = new Set(pages.map(e => slugOf(e.relativePath)));
   const near = around(all, city, inside);
   const missing = [...inside].filter(slug => slug !== place && !current?.places.some(p => p.page === slug) && !current?.surroundings.some(l => l.page === slug));
@@ -97,7 +107,9 @@ export async function proposeCity({ place, current, request }: { place: string; 
     return `<page id=${JSON.stringify(slugOf(e.relativePath))} type=${JSON.stringify(e.frontmatter.type ?? '')}${hidden} title=${JSON.stringify(e.title)}>\n${body.slice(0, max)}\n</page>`;
   };
   const task = !current
-    ? `Draw the city "${place}".`
+    ? fortress
+      ? `Draw the castle "${place}": size castle.`
+      : `Draw the city "${place}".`
     : request
       ? `This is the map now. Change it as the DM asks, and answer with the whole map: everything else stays exactly as it is, names, reasons and guesses too.\n<map>${toModel(current)}</map>\n<request>\n${request}\n</request>`
       : `This is the map now. Add only the places that are not on it. What is there can't move.\n<map>${toModel(current)}</map>\nNot on the map: ${missing.join(', ')}`;
@@ -115,9 +127,11 @@ export async function proposeCity({ place, current, request }: { place: string; 
   const outside = clean.plan.places.filter(p => !inside.has(p.page) && !current?.places.some(c => c.page === p.page));
   // Only the DM says what players know: a name stays known only if it already was
   const keepKnown = (list: { name: string; known: boolean }[] | undefined) => <T extends { name: string }>(item: T) => ({ ...item, known: list?.some(c => c.known && c.name === item.name) ?? false });
-  const plan = {
+  // A castle stays a castle, with no districts
+  const plan: CityPlan = {
     ...clean.plan,
-    districts: clean.plan.districts.map(keepKnown(current?.districts)),
+    ...(fortress ? { size: 'castle' as const, walls: true } : {}),
+    districts: fortress ? [] : clean.plan.districts.map(keepKnown(current?.districts)),
     gates: clean.plan.gates.map(keepKnown(current?.gates)),
     places: clean.plan.places.filter(p => p.page !== place && !outside.includes(p)),
     // The land around may be a page around; never the place itself
