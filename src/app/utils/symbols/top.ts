@@ -1,12 +1,17 @@
 import type { Point } from '../region/geography';
+import { FURNITURE, FURNITURE_IDS } from './furniture';
+
+export { FURNITURE_IDS };
+export type { Furniture } from './furniture';
 
 // Things that look the same wherever they stand, seen from above, drawn once in the app's
-// ink and watercolour. Cities, villages and (later) interiors place them; their shape never
+// ink and watercolour. Cities, villages and interiors place them; their shape never
 // depends on the plan. Each is drawn in a box from -10 to 10.
 
 export const TOP_SYMBOL_IDS = [
   'palace', 'temple', 'inn', 'tower', 'wizard-tower', 'keep', 'warehouse', 'house',
   'well', 'mill', 'barn', 'haystack', 'boat', 'quarry', 'graveyard',
+  ...FURNITURE_IDS.filter((id): id is Exclude<(typeof FURNITURE_IDS)[number], 'well'> => id !== 'well'),
 ] as const;
 export type TopSymbol = (typeof TOP_SYMBOL_IDS)[number];
 
@@ -15,6 +20,7 @@ const line = `stroke="${INK}" stroke-width=".7" stroke-linejoin="round" stroke-l
 const thin = `stroke="${INK}" stroke-width=".4" stroke-linecap="round"`;
 
 export const TOP_SYMBOLS: Record<TopSymbol, { size: number; body: string }> = {
+  ...FURNITURE,
   palace: {
     size: 30,
     body: `<path d="M-9 -9H9V9H-9ZM-4.5 -4.5V4.5H4.5V-4.5Z" fill="#8f5a46" fill-rule="evenodd" ${line}/><path d="M-4.5 -4.5H4.5V4.5H-4.5Z" fill="#e9e0c9" ${line}/><circle r="1.6" fill="#8fb4cc" ${thin}/><path d="M-9 -9L-4.5 -4.5M9 -9L4.5 -4.5M9 9L4.5 4.5M-9 9L-4.5 4.5" fill="none" ${thin}/>`,
