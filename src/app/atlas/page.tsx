@@ -510,6 +510,7 @@ function Atlas() {
               city={city}
               tools={cities}
               places={placesInside(wiki.entities, city.place)}
+              lands={placesIn(wiki.entities)}
               busy={busy}
               playersView={playersCity !== null}
               onPlayersView={viewCityAsPlayers}
