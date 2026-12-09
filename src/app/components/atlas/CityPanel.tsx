@@ -50,7 +50,7 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
   const [closing, setClosing] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const p = city.history.now;
-  const warnings = useMemo(() => new Map(cityWarnings(p).map(w => [w.id, w.problem === 'water' ? 'in the water' : 'outside the walls'])), [p]);
+  const warnings = useMemo(() => new Map(cityWarnings(p).map(w => [w.id, w.problem === 'water' ? 'in the water' : w.problem === 'dry' ? 'no water near' : 'outside the walls'])), [p]);
   const off = city.asking || busy;
   const onMap = (page: string) => p.places.some(q => q.page === page) || p.surroundings.some(l => l.page === page);
   const missing = places.filter(e => slugOf(e.relativePath) !== city.place && !onMap(slugOf(e.relativePath)));
@@ -200,7 +200,7 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
               </label>
               {l.page && isHidden(l.page) && <p className="atlas-hint">Hidden from players: their picture has plain land here.</p>}
             </>
-          )))}
+          ), warnings.get(l.id)))}
         </ul>
         <label>
           Add land around
@@ -267,7 +267,7 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
               options={Object.keys(SIDES)}
               onChange={side => onChange({ ...p, water: { ...p.water, angle: SIDES[side] } })}
             />
-            {p.water.kind === 'coast' && (
+            {p.water.kind === 'coast' && p.size !== 'village' && (
               <label className="atlas-check">
                 <input type="checkbox" checked={p.water.harbour} onChange={e => onChange({ ...p, water: { ...p.water, harbour: e.target.checked } })} />
                 Harbour

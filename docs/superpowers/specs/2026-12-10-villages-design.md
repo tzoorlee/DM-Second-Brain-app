@@ -64,7 +64,7 @@ name players haven't heard in Player Safe; what the DM placed moving by itself.
   - at most 30.
 - A plan saved by 0.19.0 (no surroundings) still reads: the list defaults to empty.
 - A surrounding with a page carries that page's pin, at its point: the page is not also in
-  places (the check keeps the first). Pins, "unplanned" pins, "Add what is new" and the pages
+  places (the surrounding is kept, the place dropped). Pins, "unplanned" pins, "Add what is new" and the pages
   that hide the map from players count surroundings' pages as they count places.
 - The village profile (no districts needed, houses along the roads, "Roads in", "open space")
   follows `size === 'village'` alone. Changing the size keeps everything in the plan.

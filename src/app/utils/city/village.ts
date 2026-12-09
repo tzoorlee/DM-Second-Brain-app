@@ -24,6 +24,7 @@ export interface VillageContext {
   gates: Point[];
   districts: Point[];
   cellOf: (p: Point) => number;
+  wall: Point[] | null;
   landmarks: { at: Point; size: number }[];
 }
 
@@ -103,6 +104,7 @@ export function buildVillage(ctx: VillageContext): Village {
   const taken: { c: Point; r: number }[] = [{ c: centre, r: OPEN }];
   const free = (c: Point, r: number, own: number, off: number) =>
     !wet(c) &&
+    (ctx.wall === null || toLine(c, [...ctx.wall, ctx.wall[0]]) > r + 6) &&
     !taken.some(o => dist(o.c, c) < (o.r + r) * 0.72) &&
     !ctx.landmarks.some(l => dist(l.at, c) < l.size * 1.3 + r) &&
     roads.every((lane, j) => j === own || toLine(c, lane) > off - 2);
@@ -116,25 +118,29 @@ export function buildVillage(ctx: VillageContext): Village {
     taken.push({ c, r: Math.max(w, h) / 2 });
   };
 
+  // Each house takes its numbers from where it stands, all drawn before it is placed: a new
+  // place moves only the houses next to it
   roads.forEach((lane, li) => {
-    const r = random(plan.seed, 'houses', li);
-    let farm = li < mains && r() < 0.75;
+    const lr = random(plan.seed, 'houses', li);
+    let farm = li < mains && lr() < 0.75;
+    const farmSide = lr() < 0.5 ? -1 : 1;
+    let step = 0;
     for (let k = 1; k < lane.length; k++) {
       const [a, b] = [lane[k - 1], lane[k]];
       const l = dist(a, b);
       const t: Point = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
       const n: Point = [-t[1], t[0]];
-      for (let s = 0; s < l; s += 23 + r() * 6) {
+      for (let s = 0; s < l; s += 23 + random(plan.seed, 'step', li, step++)() * 6) {
         const p = lerp(a, b, s / l);
         const d = dist(p, centre);
         if (d < OPEN + 6) continue;
         // A farm apart, out along the road
         if (farm && d > radius * 1.6 && d < radius * 2.3) {
           farm = false;
-          const side = r() < 0.5 ? -1 : 1;
+          const side = farmSide;
           const c: Point = [p[0] + n[0] * side * 34, p[1] + n[1] * side * 34];
           if (free(c, 30, li, 30)) {
-            addHouse(c, t, 18, 12, r());
+            addHouse(c, t, 18, 12, lr());
             const barn: Point = [c[0] + t[0] * 26 + n[0] * side * 6, c[1] + t[1] * 26 + n[1] * side * 6];
             things.push({ kind: 'barn', at: barn, size: 14, angle: Math.atan2(t[1], t[0]) }, { kind: 'haystack', at: [c[0] - t[0] * 22 + n[0] * side * 14, c[1] - t[1] * 22 + n[1] * side * 14], size: 6, angle: 0 });
             taken.push({ c: barn, r: 16 });
@@ -144,22 +150,19 @@ export function buildVillage(ctx: VillageContext): Village {
         }
         const thick = d < radius * 0.6 ? 0.97 : d < radius * 1.1 ? 0.95 - (0.5 * (d - radius * 0.6)) / (radius * 0.5) : d < radius * 1.9 ? 0.35 * (1 - (d - radius * 1.1) / (radius * 0.8)) : 0;
         for (const side of [-1, 1]) {
-          if (r() > thick) continue;
-          const w = 16 + r() * 10;
-          const h = 12 + r() * 6;
-          const off = 10 + h / 2 + r() * 4;
+          const r = random(plan.seed, 'house', li, step, side);
+          const [roll, w, h, jog, tone, more, w2, h2, tone2, depth] = [r(), 16 + r() * 10, 12 + r() * 6, r() * 4, r(), r(), 14 + r() * 10, 11 + r() * 6, r(), 10 + r() * 14];
+          if (roll > thick) continue;
+          const off = 10 + h / 2 + jog;
           const c: Point = [p[0] + n[0] * side * off, p[1] + n[1] * side * off];
           if (!free(c, Math.max(w, h) / 2, li, off)) continue;
-          addHouse(c, t, w, h, r());
+          addHouse(c, t, w, h, tone);
           // Near the middle a second row behind, further out a yard or a garden
-          if (d < radius * 0.8 && r() < 0.75) {
-            const w2 = 14 + r() * 10;
-            const h2 = 11 + r() * 6;
+          if (d < radius * 0.8 && more < 0.75) {
             const back = off + h / 2 + h2 / 2 + 5;
             const c2: Point = [p[0] + n[0] * side * back, p[1] + n[1] * side * back];
-            if (free(c2, Math.max(w2, h2) / 2, li, back)) addHouse(c2, t, w2, h2, r());
-          } else if (d > radius * 0.3 && r() < 0.8) {
-            const depth = 10 + r() * 14;
+            if (free(c2, Math.max(w2, h2) / 2, li, back)) addHouse(c2, t, w2, h2, tone2);
+          } else if (d > radius * 0.3 && more < 0.8) {
             const y: Point = [c[0] + n[0] * side * (h / 2 + depth / 2 + 1), c[1] + n[1] * side * (h / 2 + depth / 2 + 1)];
             if (!wet(y) && !taken.some(o => dist(o.c, y) < o.r)) yards.push(rect(y, t, w + 2, depth));
           }

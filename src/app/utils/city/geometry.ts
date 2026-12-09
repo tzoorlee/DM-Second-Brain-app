@@ -72,3 +72,16 @@ export function shrink(poly: Point[], gap: (a: Point, b: Point) => number, seed:
   return out;
 }
 
+
+// The point of a line nearest to p
+export function nearestOn(p: Point, line: Point[]): Point {
+  let best = line[0];
+  line.slice(1).forEach((b, i) => {
+    const a = line[i];
+    const l = dist(a, b) ** 2;
+    const t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / l)) : 0;
+    const q = lerp(a, b, t);
+    if (dist(q, p) < dist(best, p)) best = q;
+  });
+  return best;
+}

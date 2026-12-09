@@ -91,6 +91,14 @@ describe('city proposals', () => {
     expect((await post({ current })).status).toBe(409);
   });
 
+  it('keeps the ids, and so the shapes, of the land the AI leaves as it was', async () => {
+    const l = (id: string, kind: string, x: number, page: string | null = null) => ({ id, kind, x, y: 80, size: 'large', page, guess: false, reason: '' });
+    const current = { ...CURRENT, surroundings: [l('l2', 'salt-pans', 30), l('l3', 'wood', 70)] };
+    idea = { ...IDEA, surroundings: [l('x', 'salt-pans', 30), l('x', 'wood', 70), l('x', 'graveyard', 50)] };
+    const { body } = await post({ current, request: 'A graveyard' });
+    expect(body.plan.surroundings.map((s: { id: string; kind: string }) => [s.id, s.kind])).toEqual([['l2', 'salt-pans'], ['l3', 'wood'], ['l1', 'graveyard']]);
+  });
+
   it('adds what is new and never moves the rest', async () => {
     const { body } = await post({ current: CURRENT });
     expect(body.plan).toEqual({ ...CURRENT, places: [...CURRENT.places, { page: 'shop', x: 60, y: 60, landmark: 'house', ...note }] });

@@ -1,6 +1,6 @@
 import type { Point } from '../region/geography';
 import type { TopSymbol } from '../symbols/top';
-import { clip, inside, random } from './geometry';
+import { clip, dist, inside, random } from './geometry';
 import type { Surrounding, SurroundingKind } from './plan';
 import type { Thing } from './village';
 
@@ -15,6 +15,8 @@ export interface Land {
   parts: { poly: Point[]; tone: number }[];
   marks: { at: Point; size: number; angle: number; tone: number }[];
   things: Thing[];
+  // Docks with no water near their point
+  dry: boolean;
 }
 
 export interface LandContext {
@@ -22,8 +24,8 @@ export interface LandContext {
   // Something of the town stands there
   busy: (p: Point, margin: number) => boolean;
   wet: (p: Point) => boolean;
-  // Towards the water, if any
-  towards: Point;
+  // The nearest shore: where it is, the way to the water, how far a pier may go out
+  shore: (p: Point) => { at: Point; dir: Point; reach: number } | null;
   seed: number;
 }
 
@@ -59,7 +61,7 @@ export function buildLand(surroundings: Surrounding[], ctx: LandContext): Land[]
     const R = LAND_RADIUS[s.size];
     const turn = r() * Math.PI;
     const poly = blob(c, R, turn, r);
-    const land: Land = { id: s.id, kind: s.kind, poly, parts: [], marks: [], things: [] };
+    const land: Land = { id: s.id, kind: s.kind, poly, parts: [], marks: [], things: [], dry: false };
     const mark = (points: Point[], size: number, margin: number, onWater = false) => {
       for (const p of points) if (!ctx.busy(p, margin) && (onWater || !ctx.wet(p))) land.marks.push({ at: p, size, angle: turn, tone: r() });
     };
@@ -96,15 +98,16 @@ export function buildLand(surroundings: Surrounding[], ctx: LandContext): Land[]
         mark(grid(poly, c, R, [15, 15], turn, r, 10), 4, 5);
         break;
       case 'docks': {
-        const t = ctx.towards;
-        const across: Point = [-t[1], t[0]];
-        // On the shore: like a gate on the wall, the quay sits where land meets water
-        let shore: number | null = null;
-        for (let k = -400; k <= 400; k += 5) {
-          const [p, q]: Point[] = [[c[0] + t[0] * k, c[1] + t[1] * k], [c[0] + t[0] * (k + 5), c[1] + t[1] * (k + 5)]];
-          if (!ctx.wet(p) && ctx.wet(q) && (shore === null || Math.abs(k) < Math.abs(shore))) shore = k;
+        // On the nearest shore, if it is near: like a gate on the wall
+        const shore = ctx.shore(c);
+        if (!shore || dist(shore.at, c) > R) {
+          land.poly = [];
+          land.dry = true;
+          break;
         }
-        if (shore !== null) c = [c[0] + t[0] * shore, c[1] + t[1] * shore];
+        const t = shore.dir;
+        const across: Point = [-t[1], t[0]];
+        c = shore.at;
         const quay = R * 0.7;
         land.poly = [
           [c[0] - across[0] * quay - t[0] * 9, c[1] - across[1] * quay - t[1] * 9],
@@ -114,10 +117,10 @@ export function buildLand(surroundings: Surrounding[], ctx: LandContext): Land[]
         ];
         for (let k = -1; k <= 1; k++) {
           const base: Point = [c[0] + across[0] * k * quay * 0.6, c[1] + across[1] * k * quay * 0.6];
-          const len = 45 + r() * 35;
+          const len = Math.min(45 + r() * 35, shore.reach);
           const end: Point = [base[0] + t[0] * len, base[1] + t[1] * len];
           land.parts.push({ poly: [[base[0] - across[0] * 5, base[1] - across[1] * 5], [base[0] + across[0] * 5, base[1] + across[1] * 5], [end[0] + across[0] * 5, end[1] + across[1] * 5], [end[0] - across[0] * 5, end[1] - across[1] * 5]], tone: r() });
-          if (k < 1) land.things.push({ kind: 'boat', at: [base[0] + t[0] * len * 0.6 + across[0] * quay * 0.3, base[1] + t[1] * len * 0.6 + across[1] * quay * 0.3], size: 14, angle: Math.atan2(t[1], t[0]) });
+          if (k < 1) land.things.push({ kind: 'boat', at: [base[0] + t[0] * len * 0.6 + across[0] * quay * 0.3, base[1] + t[1] * len * 0.6 + across[1] * quay * 0.3], size: Math.min(14, shore.reach * 0.4), angle: Math.atan2(t[1], t[0]) });
         }
         break;
       }

@@ -1,5 +1,5 @@
 import type { Point } from '../region/geography';
-import { area, clip, dist, hash, inside, lerp, middle, random, shrink, toLine, toSegment } from './geometry';
+import { area, clip, dist, hash, inside, lerp, middle, nearestOn, random, shrink, toLine, toSegment } from './geometry';
 import { CityPlan, DistrictKind, Landmark, Size } from './plan';
 import { buildLand, Land, LAND_RADIUS } from './surroundings';
 import { buildVillage, Thing } from './village';
@@ -201,6 +201,15 @@ export function buildCity(plan: CityPlan): City {
       wall = wall.map(p => (inside(p, sea!) || toLine(p, shore) < spacing * 2.2 ? [p[0] + towards[0] * (toLine(p, shore) + 15) * (inside(p, sea!) ? 0 : 1), p[1] + towards[1] * (toLine(p, shore) + 15) * (inside(p, sea!) ? 0 : 1)] : p));
     }
   }
+  // A village's wall rings its houses, which stand along the roads rather than in cells
+  if (plan.size === 'village' && plan.walls) {
+    const r = random(plan.seed, 'village-wall');
+    wall = Array.from({ length: 24 }, (_, k): Point => {
+      const a = (k / 24) * 2 * Math.PI - Math.PI;
+      const rad = radius * (1.05 + r() * 0.1);
+      return [centre[0] + Math.cos(a) * rad, centre[1] + Math.sin(a) * rad];
+    });
+  }
   const village = plan.size === 'village';
   for (const c of cells) c.inside = !village && !c.water && !outsideDistrict(c) && (wall ? inside(c.seed, wall) : core.includes(c));
   for (const s of village ? [] : plan.squares) {
@@ -330,6 +339,7 @@ export function buildCity(plan: CityPlan): City {
         plan, centre, radius, wet, sea,
         gates: gates.map(g => g.at),
         districts,
+        wall,
         cellOf: p => cells.indexOf(cells.reduce((m, q) => (dist(q.seed, p) < dist(m.seed, p) ? q : m))),
         landmarks,
       })
@@ -460,7 +470,22 @@ export function buildCity(plan: CityPlan): City {
   const lands = buildLand(plan.surroundings, {
     at: P,
     seed: plan.seed,
-    towards,
+    shore: p => {
+      if (river) {
+        const q = nearestOn(p, river);
+        const d = dist(p, q);
+        const seg = river.findIndex((a, i) => i < river!.length - 1 && toSegment(q, a, river![i + 1]) < 0.01);
+        const [a, b] = [river[Math.max(0, seg)], river[Math.max(0, seg) + 1]];
+        const l = dist(a, b) || 1;
+        // Which side of the river the point is on, even in the water
+        const n: Point = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+        const side = (p[0] - q[0]) * n[0] + (p[1] - q[1]) * n[1] >= 0 || d < 1 ? 1 : -1;
+        const dir: Point = [-n[0] * side, -n[1] * side];
+        return { at: [q[0] - dir[0] * (riverWidth / 2), q[1] - dir[1] * (riverWidth / 2)], dir, reach: riverWidth * 0.55 };
+      }
+      if (sea) return { at: nearestOn(p, sea.slice(0, -2)), dir: towards, reach: 80 };
+      return null;
+    },
     wet: p => wet(p) || cells.some(c => c.water && inside(p, c.poly)),
     busy: (p, margin) =>
       centres.some(h => dist(h, p) < margin + 10) ||

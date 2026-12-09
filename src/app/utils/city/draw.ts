@@ -131,9 +131,11 @@ export function drawCity(plan: CityPlan, { paper = true } = {}): string {
 }
 
 // Places in the water, or outside the walls when their district is inside
-export function cityWarnings(plan: CityPlan): { id: string; problem: 'water' | 'outside' }[] {
+export function cityWarnings(plan: CityPlan): { id: string; problem: 'water' | 'outside' | 'dry' }[] {
   const city = buildCity(plan);
-  const out: { id: string; problem: 'water' | 'outside' }[] = [];
+  const out: { id: string; problem: 'water' | 'outside' | 'dry' }[] = [];
+  // Docks with no water near
+  for (const l of city.lands) if (l.dry) out.push({ id: l.id, problem: 'dry' });
   for (const p of plan.places) {
     const at: Point = [(p.x * CITY_WIDTH) / 100, (p.y * CITY_HEIGHT) / 100];
     const cell = city.cells.reduce((m, c) => (dist(c.seed, at) < dist(m.seed, at) ? c : m));
