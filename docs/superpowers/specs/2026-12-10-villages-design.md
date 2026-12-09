@@ -1,6 +1,6 @@
 # Village maps — design
 
-Date: 2026-12-10 · Target: app 0.20.0 · Template unchanged (vault format 1) · Status: for the DM's approval
+Date: 2026-12-10 · Target: app 0.20.0 · Template unchanged (vault format 1) · Status: approved by the DM, 2026-12-10
 
 ## Intent
 
@@ -94,7 +94,25 @@ name players haven't heard in Player Safe; what the DM placed moving by itself.
   of it is not drawn.
 - Same rules as cities: deterministic, no text, numbers tied to items.
 
-## Players
+## A library of symbols (decided with the DM)
+
+Things that are the same everywhere are drawn once, as SVG symbols in the app's style (ink and
+watercolour, seen from above), and placed, turned and scaled by the drawing:
+
+- **Generated each time** (their shape follows the plan): houses, blocks, walls, streets, rivers,
+  fields, basins.
+- **In the library:** landmarks (palace, temple, inn, tower, wizard's tower, castle keep,
+  warehouse, house), village things (well, mill, barn, haystack, boat), later the furniture of
+  interiors (table, bed, wardrobe, chest, barrel, chair, fireplace, shelf).
+- Two families: the region maps keep their side-view icons (Azgaar's, `marks.ts`); cities,
+  villages and interiors use the top-down library.
+- The city landmarks drawn in code today move into the library.
+- A **catalogue** shows every symbol, so the DM can judge them and ask for changes.
+- Symbols are ours, or from collections whose licence allows it, credited in THIRD-PARTY.md.
+
+The library grows with the work: its base and the village symbols now, the furniture with the
+interiors.
+
 
 As cities: the same layout for everybody. A surrounding whose page players don't know is drawn
 in their picture as the plain land around (generic fields or grass), with no gap, and its page
