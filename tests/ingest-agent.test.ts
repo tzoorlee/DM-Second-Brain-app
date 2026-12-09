@@ -38,6 +38,9 @@ class FakeModel implements StudioModel {
   async checkCoherence(): Promise<IssueInput[]> {
     return [];
   }
+  async proposeGeography() {
+    return null;
+  }
   async suggestDrawing() {
     return { generator: 'city', people: null, choices: [], reason: '' };
   }
