@@ -2159,6 +2159,13 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   border-radius: 3px;
 }
 
+/* The land around: a diamond, apart from squares and points of the land */
+.city-land {
+  border-radius: 2px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: #97a673;
+}
+
 .land-handle.half {
   width: 10px;
   height: 10px;

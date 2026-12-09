@@ -1,5 +1,10 @@
 import type { Point } from '../region/geography';
+import { area, clip, dist, hash, inside, lerp, middle, nearestOn, random, shrink, toLine, toSegment } from './geometry';
 import { CityPlan, DistrictKind, Landmark, Size } from './plan';
+import { buildLand, Land, LAND_RADIUS } from './surroundings';
+import { buildVillage, Thing } from './village';
+
+export { area, dist, hash, inside, middle };
 
 // Builds a city around the plan's points: cells around a dense centre, each cell to its
 // nearest district, a wall around the inner ones, gates on the wall, main streets along the
@@ -40,7 +45,12 @@ export interface City {
   river: Point[] | null;
   sea: Point[] | null;
   piers: Point[][];
-  bridges: { at: Point; angle: number }[];
+  // Each a deck across the whole river: deck[0] to deck[1] is one railing
+  bridges: { deck: Point[] }[];
+  yards: Point[][];
+  things: Thing[];
+  plazas: Point[][];
+  lands: Land[];
   landmarks: { page: string; at: Point; kind: Landmark; size: number; cell: number; poly: Point[] }[];
   squares: Point[];
   // Parts of the wall on the sea are not built
@@ -48,6 +58,7 @@ export interface City {
 }
 
 const SIZE: Record<Size, { inner: number; radius: number }> = {
+  village: { inner: 9, radius: 170 },
   town: { inner: 16, radius: 150 },
   small: { inner: 28, radius: 215 },
   medium: { inner: 46, radius: 285 },
@@ -68,62 +79,9 @@ const HOUSE: Record<DistrictKind, { area: number; keep: number }> = {
   park: { area: 0, keep: 0 },
 };
 
-const LANDMARK_SIZE: Record<Landmark, number> = { palace: 30, temple: 26, inn: 16, tower: 13, warehouse: 22, house: 11, none: 0 };
-
-// --- Numbers
-
-export function hash(...values: (number | string)[]): number {
-  let h = 2166136261;
-  for (const char of values.join('|')) h = Math.imul(h ^ char.charCodeAt(0), 16777619);
-  h = Math.imul(h ^ (h >>> 15), 2246822507);
-  h = Math.imul(h ^ (h >>> 13), 3266489909);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
-const random = (...key: (number | string)[]) => {
-  let n = 0;
-  return () => hash(...key, n++);
-};
-
-// --- Geometry
+const LANDMARK_SIZE: Record<Landmark, number> = { palace: 30, temple: 26, inn: 16, tower: 13, 'wizard-tower': 14, keep: 24, warehouse: 22, house: 11, none: 0 };
 
 const P = (x: number, y: number): Point => [(x * CITY_WIDTH) / 100, (y * CITY_HEIGHT) / 100];
-export const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const lerp = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-
-// A convex polygon cut by the half-plane n·p <= c
-function clip(poly: Point[], n: Point, c: number): Point[] {
-  const out: Point[] = [];
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i];
-    const b = poly[(i + 1) % poly.length];
-    const da = n[0] * a[0] + n[1] * a[1] - c;
-    const db = n[0] * b[0] + n[1] * b[1] - c;
-    if (da <= 0) out.push(a);
-    if ((da < 0) !== (db < 0) && da !== db) out.push(lerp(a, b, da / (da - db)));
-  }
-  return out;
-}
-
-export const area = (p: Point[]) => Math.abs(p.reduce((s, a, i) => s + a[0] * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * a[1], 0)) / 2;
-export const middle = (p: Point[]): Point => [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length];
-
-export function inside(p: Point, poly: Point[]): boolean {
-  let yes = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [a, b] = [poly[i], poly[j]];
-    if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) yes = !yes;
-  }
-  return yes;
-}
-
-function toSegment(p: Point, a: Point, b: Point): number {
-  const l = dist(a, b) ** 2;
-  const t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / l)) : 0;
-  return dist(p, lerp(a, b, t));
-}
-
-const toLine = (p: Point, line: Point[]) => Math.min(...line.slice(1).map((b, i) => toSegment(p, line[i], b)));
 
 function voronoi(seeds: Point[]): Point[][] {
   const frame: Point[] = [[-150, -150], [CITY_WIDTH + 150, -150], [CITY_WIDTH + 150, CITY_HEIGHT + 150], [-150, CITY_HEIGHT + 150]];
@@ -189,7 +147,7 @@ export function buildCity(plan: CityPlan): City {
   if (plan.water.kind === 'river') {
     const r = random(plan.seed, 'river');
     // Beside the main square, on a side chosen by the seed
-    const aside = radius * 0.3 * (r() < 0.5 ? -1 : 1);
+    const aside = radius * (plan.size === 'village' ? 0.6 : 0.3) * (r() < 0.5 ? -1 : 1);
     river = Array.from({ length: 13 }, (_, k) => {
       const t = (k - 6) * 220;
       const bend = aside + (r() - 0.5) * 90 * Math.min(1, Math.abs(t) / 300);
@@ -243,8 +201,18 @@ export function buildCity(plan: CityPlan): City {
       wall = wall.map(p => (inside(p, sea!) || toLine(p, shore) < spacing * 2.2 ? [p[0] + towards[0] * (toLine(p, shore) + 15) * (inside(p, sea!) ? 0 : 1), p[1] + towards[1] * (toLine(p, shore) + 15) * (inside(p, sea!) ? 0 : 1)] : p));
     }
   }
-  for (const c of cells) c.inside = !c.water && !outsideDistrict(c) && (wall ? inside(c.seed, wall) : core.includes(c));
-  for (const s of plan.squares) {
+  // A village's wall rings its houses, which stand along the roads rather than in cells
+  if (plan.size === 'village' && plan.walls) {
+    const r = random(plan.seed, 'village-wall');
+    wall = Array.from({ length: 24 }, (_, k): Point => {
+      const a = (k / 24) * 2 * Math.PI - Math.PI;
+      const rad = radius * (1.05 + r() * 0.1);
+      return [centre[0] + Math.cos(a) * rad, centre[1] + Math.sin(a) * rad];
+    });
+  }
+  const village = plan.size === 'village';
+  for (const c of cells) c.inside = !village && !c.water && !outsideDistrict(c) && (wall ? inside(c.seed, wall) : core.includes(c));
+  for (const s of village ? [] : plan.squares) {
     const at = P(s.x, s.y);
     const c = cells.reduce((m, q) => (dist(q.seed, at) < dist(m.seed, at) ? q : m));
     for (const q of cells) if (!q.water && (q === c || dist(q.seed, at) < spacing * 0.8)) q.square = true;
@@ -315,7 +283,7 @@ export function buildCity(plan: CityPlan): City {
     return out.map(k => nodes.get(k)!.p);
   };
   const squareAt = (p: Point) => plan.squares.map(s => P(s.x, s.y)).reduce((m, q) => (dist(q, p) < dist(m, p) ? q : m));
-  const streets: Point[][] = [
+  const streets: Point[][] = village ? [] : [
     ...gates.map(g => [g.at, ...path(g.at, squareAt(g.at))]),
     ...plan.squares.slice(1).map(s => path(P(s.x, s.y), centre)),
     ...districts.map(d => path(d, squareAt(d))),
@@ -324,7 +292,7 @@ export function buildCity(plan: CityPlan): City {
   streets.forEach(s => s.forEach((p, i) => i && main.add([key(s[i - 1]), key(p)].sort().join('|'))));
 
   // Roads from the gates to the edge, a little bent
-  const roads = gates.map(g => {
+  const cityRoads = (): Point[][] => gates.map(g => {
     const r = random(plan.seed, 'road', g.id);
     const out: Point = [g.at[0] - centre[0], g.at[1] - centre[1]];
     const len = Math.hypot(...out) || 1;
@@ -338,18 +306,6 @@ export function buildCity(plan: CityPlan): City {
     const wetAt = sea ? road.findIndex(p => inside(p, sea!)) : -1;
     return wetAt < 0 ? road : road.slice(0, Math.max(1, wetAt));
   });
-
-  // Bridges where a street or a road crosses the river
-  const bridges: City['bridges'] = [];
-  if (river) {
-    for (const s of [...streets, ...roads]) {
-      s.slice(1).forEach((b, i) => {
-        const a = s[i];
-        const [da, db] = [toLine(a, river!), toLine(b, river!)];
-        if (Math.min(da, db) < riverWidth && (da < riverWidth / 2) !== (db < riverWidth / 2)) bridges.push({ at: lerp(a, b, 0.5), angle: Math.atan2(b[1] - a[1], b[0] - a[0]) });
-      });
-    }
-  }
 
   // Landmarks: one to a cell, the nearest free one, at the place's point as far as its block allows
   const taken = new Set<number>();
@@ -370,21 +326,86 @@ export function buildCity(plan: CityPlan): City {
       for (let t = 0.1; inner.length > 2 && !inside(at, inner) && t <= 1; t += 0.1) at = lerp(point, middle(poly), t);
       const room = Math.min(...poly.map((a, k) => toSegment(at, a, poly[(k + 1) % poly.length])));
       const size = Math.max(6, Math.min(LANDMARK_SIZE[p.landmark], room * 0.75));
-      const block = shrink(poly, () => (p.landmark === 'house' || p.landmark === 'inn' || p.landmark === 'tower' ? room * 0.35 : 6), at);
+      if (village) {
+        const vs = LANDMARK_SIZE[p.landmark] * 0.8;
+        return { page: p.page, at: point, kind: p.landmark, size: vs, cell, poly: [[point[0] - vs * 1.2, point[1] - vs * 1.2], [point[0] + vs * 1.2, point[1] - vs * 1.2], [point[0] + vs * 1.2, point[1] + vs * 1.2], [point[0] - vs * 1.2, point[1] + vs * 1.2]] as Point[] };
+      }
+      const block = shrink(poly, () => (p.landmark === 'house' || p.landmark === 'inn' || p.landmark === 'tower' || p.landmark === 'wizard-tower' ? room * 0.35 : 6), at);
       return { page: p.page, at, kind: p.landmark, size, cell, poly: block };
     });
 
+  const v = village
+    ? buildVillage({
+        plan, centre, radius, wet, sea,
+        gates: gates.map(g => g.at),
+        districts,
+        wall,
+        cellOf: p => cells.indexOf(cells.reduce((m, q) => (dist(q.seed, p) < dist(m.seed, p) ? q : m))),
+        landmarks,
+      })
+    : null;
+  const roads = v ? v.roads : cityRoads();
+
+  // Bridges: one deck across the whole river where a street or a road crosses it
+  const bridges: City['bridges'] = [];
+  if (river) {
+    const band = riverWidth / 2;
+    for (const line of [...streets, ...roads]) {
+      line.slice(1).forEach((b, i) => {
+        const a = line[i];
+        const steps = Math.ceil(dist(a, b) / 4);
+        let from = -1;
+        for (let k = 0; k <= steps; k++) {
+          const wetNow = toLine(lerp(a, b, k / steps), river!) < band;
+          if (wetNow && from < 0) from = k;
+          if ((!wetNow || k === steps) && from >= 0) {
+            const mid = lerp(a, b, (from + k) / 2 / steps);
+            from = -1;
+            let j = 0;
+            river!.slice(1).forEach((q, m) => {
+              if (toSegment(mid, river![m], q) < toSegment(mid, river![j], river![j + 1])) j = m;
+            });
+            const [p0, p1] = [river![j], river![j + 1]];
+            const l = dist(p0, p1) || 1;
+            const t: Point = [(p1[0] - p0[0]) / l, (p1[1] - p0[1]) / l];
+            const n: Point = [-t[1], t[0]];
+            const along = (mid[0] - p0[0]) * t[0] + (mid[1] - p0[1]) * t[1];
+            const c: Point = [p0[0] + t[0] * along, p0[1] + t[1] * along];
+            if (bridges.some(br => dist(middle(br.deck), c) < riverWidth * 1.5)) continue;
+            const [half, wide] = [band + 12, 8];
+            bridges.push({
+              deck: [
+                [c[0] - n[0] * half - t[0] * wide, c[1] - n[1] * half - t[1] * wide],
+                [c[0] + n[0] * half - t[0] * wide, c[1] + n[1] * half - t[1] * wide],
+                [c[0] + n[0] * half + t[0] * wide, c[1] + n[1] * half + t[1] * wide],
+                [c[0] - n[0] * half + t[0] * wide, c[1] - n[1] * half + t[1] * wide],
+              ],
+            });
+          }
+        }
+      });
+    }
+  }
+
   // Houses
-  const houses: House[] = [];
+  const houses: House[] = v ? [...v.houses] : [];
   const fields: City['fields'] = [];
   const trees: Point[] = [];
+  // The DM's surroundings take the place of the generic fields
+  const underLand = (p: Point) => plan.surroundings.some(l => dist(p, P(l.x, l.y)) < LAND_RADIUS[l.size] * 1.15);
   cells.forEach((c, i) => {
     if (c.water || c.square) return;
     const r = random(plan.seed, 'cell', i);
     const d = dist(c.seed, centre);
+    if (v) {
+      // Fewer fields, apart from the lanes and the houses
+      const clear = roads.every(lane => toLine(c.seed, lane) > spacing * 0.6) && !v.houses.some(h => dist(middle(h.poly), c.seed) < spacing * 0.7) && !v.yards.some(y => dist(middle(y), c.seed) < spacing * 0.6);
+      if (d > radius * 1.15 && d < radius * 3 && r() < 0.4 && clear && !underLand(c.seed)) fields.push({ poly: shrink(c.poly, () => 6, c.seed), tone: r() });
+      return;
+    }
     const borough = outsideDistrict(c) && dist(c.seed, districts[c.district]) < spacing * 2.2;
     if (!c.inside && !borough) {
-      if (d < radius * 1.9 && r() < 0.7 && !c.poly.some(q => wall && inside(q, wall))) fields.push({ poly: shrink(c.poly, () => 2.5, c.seed), tone: r() });
+      if (d < radius * 1.9 && r() < 0.7 && !c.poly.some(q => wall && inside(q, wall)) && !underLand(c.seed)) fields.push({ poly: shrink(c.poly, () => 2.5, c.seed), tone: r() });
       return;
     }
     const block = shrink(c.poly, (a, b) => (main.has([key(a), key(b)].sort().join('|')) ? 9 : 3.5), c.seed);
@@ -443,22 +464,41 @@ export function buildCity(plan: CityPlan): City {
   }
 
   const seaWall = (wall ?? []).map(p => sea !== null && inside(p, sea));
-  return { cells, wall, gates, streets, roads, houses, fields, trees, river, sea, piers, bridges, landmarks, squares: plan.squares.map(q => P(q.x, q.y)), seaWall };
-}
-
-// A convex cell moved in from each border by gap(border)
-function shrink(poly: Point[], gap: (a: Point, b: Point) => number, seed: Point): Point[] {
-  let out = poly;
-  poly.forEach((a, k) => {
-    const b = poly[(k + 1) % poly.length];
-    const n: Point = [b[1] - a[1], a[0] - b[0]];
-    const l = Math.hypot(...n);
-    if (!l || out.length < 3) return;
-    let u: Point = [n[0] / l, n[1] / l];
-    if ((seed[0] - a[0]) * u[0] + (seed[1] - a[1]) * u[1] > 0) u = [-u[0], -u[1]];
-    out = clip(out, u, u[0] * a[0] + u[1] * a[1] - gap(a, b));
+  const squares = plan.squares.map(q => P(q.x, q.y));
+  const centres = houses.map(h => middle(h.poly));
+  const lines = [...streets, ...roads];
+  const lands = buildLand(plan.surroundings, {
+    at: P,
+    seed: plan.seed,
+    shore: p => {
+      if (river) {
+        const q = nearestOn(p, river);
+        const d = dist(p, q);
+        const seg = river.findIndex((a, i) => i < river!.length - 1 && toSegment(q, a, river![i + 1]) < 0.01);
+        const [a, b] = [river[Math.max(0, seg)], river[Math.max(0, seg) + 1]];
+        const l = dist(a, b) || 1;
+        // Which side of the river the point is on, even in the water
+        const n: Point = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+        const side = (p[0] - q[0]) * n[0] + (p[1] - q[1]) * n[1] >= 0 || d < 1 ? 1 : -1;
+        const dir: Point = [-n[0] * side, -n[1] * side];
+        return { at: [q[0] - dir[0] * (riverWidth / 2), q[1] - dir[1] * (riverWidth / 2)], dir, reach: riverWidth * 0.55 };
+      }
+      if (sea) return { at: nearestOn(p, sea.slice(0, -2)), dir: towards, reach: 80 };
+      return null;
+    },
+    wet: p => wet(p) || cells.some(c => c.water && inside(p, c.poly)),
+    busy: (p, margin) =>
+      centres.some(h => dist(h, p) < margin + 10) ||
+      lines.some(l => toLine(p, l) < margin + 9) ||
+      squares.some(q => dist(q, p) < margin + (village ? 36 : spacing * 0.8)) ||
+      landmarks.some(l => dist(l.at, p) < margin + l.size * 1.3) ||
+      (wall !== null && inside(p, wall)) ||
+      cells.some(c => c.inside && inside(p, c.poly)),
   });
-  return out;
+  return {
+    cells, wall, gates, streets, roads, houses, fields, trees, river, sea, piers, bridges, landmarks, squares, seaWall,
+    yards: v?.yards ?? [], things: v?.things ?? [], plazas: v ? [v.plaza] : [], lands,
+  };
 }
 
 export const riverWidthFor = (plan: CityPlan) => 20 + (SIZE[plan.size].radius / Math.sqrt(SIZE[plan.size].inner)) * 0.35;

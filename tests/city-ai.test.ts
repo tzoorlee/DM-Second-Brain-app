@@ -77,6 +77,28 @@ describe('city proposals', () => {
     expect(body.plan.gates[0].known).toBe(false);
   });
 
+  it('places the land around, from pages around the city too', async () => {
+    const land = (kind: string, page: string | null) => ({ kind, x: 50, y: 85, size: 'large', page, ...note });
+    idea = { ...IDEA, size: 'village', surroundings: [land('salt-pans', 'via-bianca'), land('wood', 'atlantis'), land('fields', 'shop'), land('pasture', 'carda')] };
+    const { body } = await post({});
+    expect(body.plan.size).toBe('village');
+    expect(body.plan.surroundings.map((l: { kind: string; page: string | null }) => [l.kind, l.page])).toEqual([['salt-pans', 'via-bianca'], ['wood', null], ['fields', 'shop'], ['pasture', null]]);
+    expect(body.plan.places.map((p: { page: string }) => p.page)).toEqual(['piazza']);
+    expect(prompts[0]).toMatch(/village up to about 500/);
+    expect(prompts[0]).toMatch(/surroundings/);
+    // A surrounding's page is on the map: nothing new to add
+    const current = { ...CURRENT, places: [...CURRENT.places, { page: 'bottega', x: 40, y: 40, landmark: 'house', guess: false, reason: '' }], surroundings: [{ id: 'l1', kind: 'fields', x: 1, y: 1, size: 'small', page: 'shop', guess: false, reason: '' }] };
+    expect((await post({ current })).status).toBe(409);
+  });
+
+  it('keeps the ids, and so the shapes, of the land the AI leaves as it was', async () => {
+    const l = (id: string, kind: string, x: number, page: string | null = null) => ({ id, kind, x, y: 80, size: 'large', page, guess: false, reason: '' });
+    const current = { ...CURRENT, surroundings: [l('l2', 'salt-pans', 30), l('l3', 'wood', 70)] };
+    idea = { ...IDEA, surroundings: [l('x', 'salt-pans', 30), l('x', 'wood', 70), l('x', 'graveyard', 50)] };
+    const { body } = await post({ current, request: 'A graveyard' });
+    expect(body.plan.surroundings.map((s: { id: string; kind: string }) => [s.id, s.kind])).toEqual([['l2', 'salt-pans'], ['l3', 'wood'], ['l1', 'graveyard']]);
+  });
+
   it('adds what is new and never moves the rest', async () => {
     const { body } = await post({ current: CURRENT });
     expect(body.plan).toEqual({ ...CURRENT, places: [...CURRENT.places, { page: 'shop', x: 60, y: 60, landmark: 'house', ...note }] });

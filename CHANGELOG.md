@@ -7,6 +7,18 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.20.0] - 2026-12-10
+
+### Added
+
+- **Villages drawn in the app**: a village is the smallest size of a city map. Houses stand along the roads in, around an open space with a well, with yards and a few farms apart.
+- **Land around** villages and cities: salt pans, fields, pasture, wood, vineyard, orchard, marsh, docks, a mill, a quarry, a graveyard. The AI places them where the wiki says; one with a page carries its pin, and players see plain land where that page is hidden.
+- A library of symbols drawn once, seen from above, with a catalogue: palace, temple, inn, tower, wizard's tower, keep, warehouse, house, well, mill, barn, haystack, boat, quarry, graveyard. Places can now be drawn as a wizard's tower or a keep.
+
+### Changed
+
+- Bridges are one whole deck across the river, with railings.
+
 ## [0.19.0] - 2026-12-10
 
 ### Added

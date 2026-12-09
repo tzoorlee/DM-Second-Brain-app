@@ -125,6 +125,30 @@ export default function CityMap({ plan, selected, titleOf, isHidden, readOnly, o
             {...handle(s.id)}
           />
         ))}
+        {p.surroundings.map(l => (l.page ? (
+          <button
+            key={l.id}
+            type="button"
+            className={`atlas-pin above${isHidden(l.page) ? ' hidden-pin' : ''}${l.id === selected ? ' selected' : ''}${flip(l.x)}`}
+            style={{ left: `${l.x}%`, top: `${l.y}%` }}
+            aria-pressed={l.id === selected}
+            title={isHidden(l.page) ? 'Hidden from players' : undefined}
+            {...handle(l.id)}
+          >
+            <i aria-hidden="true" />
+            <span>{titleOf(l.page)}{l.guess && !readOnly ? ' ?' : ''}</span>
+          </button>
+        ) : !readOnly && (
+          <button
+            key={l.id}
+            type="button"
+            className={`land-handle city-land${l.id === selected ? ' selected' : ''}`}
+            style={{ left: `${l.x}%`, top: `${l.y}%` }}
+            aria-label={l.kind.replace('-', ' ')}
+            title={l.kind.replace('-', ' ')}
+            {...handle(l.id)}
+          />
+        )))}
         {p.places.map(q => (
           <button
             key={q.page}

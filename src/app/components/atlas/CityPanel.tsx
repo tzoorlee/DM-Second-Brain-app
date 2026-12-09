@@ -2,10 +2,10 @@
 
 import { useMemo, useState } from 'react';
 import { cityWarnings } from '../../utils/city/draw';
-import { CityPlace, CityPlan, District, DISTRICT_KINDS, Gate, LANDMARKS, SIZES, WATER } from '../../utils/city/plan';
+import { CityPlace, CityPlan, District, DISTRICT_KINDS, Gate, LANDMARKS, SIZES, Surrounding, SURROUNDINGS, WATER } from '../../utils/city/plan';
 import type { EntitySummary } from '../../utils/search';
 import { newSeed } from '../../utils/watabou';
-import { addCityPlace, addDistrict, addGate, addSquare, removeItem, setItem } from './city-edit';
+import { addCityPlace, addDistrict, addGate, addSquare, addSurrounding, removeItem, setItem } from './city-edit';
 import { slugOf } from './geometry';
 import { redo, undo } from './region-edit';
 import { CityTools, isCityChanged, OpenCity } from './useCity';
@@ -15,6 +15,8 @@ interface CityPanelProps {
   tools: CityTools;
   // The places inside the city
   places: EntitySummary[];
+  // Every place of the wiki: the land around may have a page
+  lands: EntitySummary[];
   titleOf: (page: string) => string;
   isHidden: (page: string) => boolean;
   selected: string | null;
@@ -43,14 +45,16 @@ const SIDES: Record<string, number> = { east: 0, 'north-east': 45, north: 90, 'n
 const sideOf = (angle: number) => Object.entries(SIDES).reduce((best, [side, a]) => (Math.abs(((angle - a + 540) % 360) - 180) < Math.abs(((angle - SIDES[best] + 540) % 360) - 180) ? side : best), 'east');
 
 // What the city is built around, with the AI's reasons, and the editor's tools
-export default function CityPanel({ city, tools, places, titleOf, isHidden, selected, busy, playersView, onSelect, onChange, onPlayersView, onSave }: CityPanelProps) {
+export default function CityPanel({ city, tools, places, lands, titleOf, isHidden, selected, busy, playersView, onSelect, onChange, onPlayersView, onSave }: CityPanelProps) {
   const [wish, setWish] = useState('');
   const [closing, setClosing] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const p = city.history.now;
-  const warnings = useMemo(() => new Map(cityWarnings(p).map(w => [w.id, w.problem === 'water' ? 'in the water' : 'outside the walls'])), [p]);
+  const warnings = useMemo(() => new Map(cityWarnings(p).map(w => [w.id, w.problem === 'water' ? 'in the water' : w.problem === 'dry' ? 'no water near' : 'outside the walls'])), [p]);
   const off = city.asking || busy;
-  const missing = places.filter(e => slugOf(e.relativePath) !== city.place && !p.places.some(q => q.page === slugOf(e.relativePath)));
+  const onMap = (page: string) => p.places.some(q => q.page === page) || p.surroundings.some(l => l.page === page);
+  const missing = places.filter(e => slugOf(e.relativePath) !== city.place && !onMap(slugOf(e.relativePath)));
+  const village = p.size === 'village';
   const step = (to: typeof undo) => tools.update(city.key, c => ({ history: to(c.history) }));
 
   const row = (key: string, name: string, kind: string, item: { guess: boolean; reason: string }, details: React.ReactNode, warning?: string) => (
@@ -158,11 +162,14 @@ export default function CityPanel({ city, tools, places, titleOf, isHidden, sele
         <ul className="atlas-pages land-list">
           {p.places.map((q: CityPlace) => row(q.page, titleOf(q.page), q.landmark === 'none' ? 'pin only' : q.landmark, q, (
             <>
-              <Choice label="Drawn as" value={q.landmark} options={LANDMARKS} name={m => (m === 'none' ? 'nothing, only its pin' : m)} onChange={landmark => onChange(setItem(p, q.page, { landmark: landmark as CityPlace['landmark'] }))} />
+              <Choice label="Drawn as" value={q.landmark} options={LANDMARKS} name={m => (m === 'none' ? 'nothing, only its pin' : m.replace('-', ' '))} onChange={landmark => onChange(setItem(p, q.page, { landmark: landmark as CityPlace['landmark'] }))} />
               {isHidden(q.page) && <p className="atlas-hint">Hidden from players: their picture has ordinary houses here.</p>}
             </>
           ), warnings.get(q.page)))}
         </ul>
+        <p className="atlas-hint">
+          <a href="/atlas/symbols" target="_blank" rel="noreferrer">See every symbol</a>
+        </p>
         {missing.length > 0 && (
           <label>
             Add a place
@@ -176,7 +183,37 @@ export default function CityPanel({ city, tools, places, titleOf, isHidden, sele
           </label>
         )}
 
-        <h3>Districts</h3>
+        <h3>Around</h3>
+        <ul className="atlas-pages land-list">
+          {p.surroundings.map((l: Surrounding) => row(l.id, l.page ? titleOf(l.page) : word(l.kind), `${l.kind}, ${l.size}`, l, (
+            <>
+              <Choice label="Kind" value={l.kind} options={SURROUNDINGS} onChange={kind => onChange(setItem(p, l.id, { kind: kind as Surrounding['kind'] }))} />
+              <Choice label="Size" value={l.size} options={['small', 'large']} onChange={size => onChange(setItem(p, l.id, { size: size as Surrounding['size'] }))} />
+              <label>
+                Its page
+                <select value={l.page ?? ''} onChange={e => onChange(setItem(p, l.id, { page: e.target.value || null }))}>
+                  <option value="">None</option>
+                  {lands
+                    .filter(e => slugOf(e.relativePath) !== city.place && (slugOf(e.relativePath) === l.page || !onMap(slugOf(e.relativePath))))
+                    .map(e => <option key={e.relativePath} value={slugOf(e.relativePath)}>{e.title}</option>)}
+                </select>
+              </label>
+              {l.page && isHidden(l.page) && <p className="atlas-hint">Hidden from players: their picture has plain land here.</p>}
+            </>
+          ), warnings.get(l.id)))}
+        </ul>
+        <label>
+          Add land around
+          <select value="" onChange={e => {
+            const next = addSurrounding(p, e.target.value as Surrounding['kind']);
+            if (next !== p) add(next, next.surroundings[next.surroundings.length - 1].id);
+          }}>
+            <option value="">Choose it, then drag it…</option>
+            {SURROUNDINGS.map(k => <option key={k} value={k}>{word(k)}</option>)}
+          </select>
+        </label>
+
+        <h3>{village ? 'Districts (a village needs none)' : 'Districts'}</h3>
         <ul className="atlas-pages land-list">
           {p.districts.map(d => row(d.id, d.name || 'A district', d.outside ? `${d.kind}, outside` : d.kind, d, (
             <>
@@ -194,21 +231,21 @@ export default function CityPanel({ city, tools, places, titleOf, isHidden, sele
           add(next, next.districts[next.districts.length - 1].id);
         }}>+ District</button>
 
-        <h3>Gates and squares</h3>
+        <h3>{village ? 'Roads in and the open space' : 'Gates and squares'}</h3>
         <ul className="atlas-pages land-list">
-          {p.gates.map(g => row(g.id, g.name || 'A gate', 'gate', g, (
+          {p.gates.map(g => row(g.id, g.name || (village ? 'A road in' : 'A gate'), village ? 'road in' : 'gate', g, (
             <>
               {named(g)}
               {g.road && <p className="atlas-hint">On the road of {titleOf(g.road)}.</p>}
             </>
           )))}
-          {p.squares.map((s, i) => row(s.id, i ? `Square ${i + 1}` : 'Main square', 'square', s, null))}
+          {p.squares.map((s, i) => row(s.id, i ? `Square ${i + 1}` : village ? 'The open space' : 'Main square', 'square', s, null))}
         </ul>
         <div className="atlas-actions">
           <button type="button" className="secondary" onClick={() => {
             const next = addGate(p);
             add(next, next.gates[next.gates.length - 1].id);
-          }}>+ Gate</button>
+          }}>{village ? '+ Road in' : '+ Gate'}</button>
           <button type="button" className="secondary" onClick={() => {
             const next = addSquare(p);
             add(next, next.squares[next.squares.length - 1].id);
@@ -230,7 +267,7 @@ export default function CityPanel({ city, tools, places, titleOf, isHidden, sele
               options={Object.keys(SIDES)}
               onChange={side => onChange({ ...p, water: { ...p.water, angle: SIDES[side] } })}
             />
-            {p.water.kind === 'coast' && (
+            {p.water.kind === 'coast' && p.size !== 'village' && (
               <label className="atlas-check">
                 <input type="checkbox" checked={p.water.harbour} onChange={e => onChange({ ...p, water: { ...p.water, harbour: e.target.checked } })} />
                 Harbour
