@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addNewPlaces, CityPlanSchema, cityForPlayers, cleanCityPlan, defaultCity } from '../src/app/utils/city/check';
+import { addNewPlaces, CityPlanSchema, cityForPlayers, cityPicture, cleanCityPlan, defaultCity } from '../src/app/utils/city/check';
 import type { CityPlan } from '../src/app/utils/city/plan';
 
 const PAGES = new Set(['carda', 'piazza-della-pesa', 'palazzo', 'lair', 'via-bianca']);
@@ -10,6 +10,7 @@ const PLAN: CityPlan = {
   districts: [{ id: 'd1', name: 'La Pesa', kind: 'market', x: 52, y: 50, outside: false, known: true, ...note }, { id: 'd2', name: 'Lo Staio', kind: 'rich', x: 50, y: 34, outside: false, known: false, ...note }],
   gates: [{ id: 'g1', name: 'Porta della Via Bianca', x: 28, y: 52, road: 'via-bianca', known: false, ...note }],
   places: [{ page: 'palazzo', x: 50, y: 41, landmark: 'palace', ...note }, { page: 'lair', x: 60, y: 60, landmark: 'house', ...note }],
+  surroundings: [],
 };
 const clean = (change: object) => cleanCityPlan({ ...PLAN, ...change }, PAGES);
 
@@ -58,5 +59,36 @@ describe('city plan', () => {
     expect(seen.districts.map(d => [d.id, d.name, d.x])).toEqual([['d1', 'La Pesa', 52], ['d2', '', 50]]);
     expect(seen.gates.map(g => [g.name, g.road])).toEqual([['', null]]);
     expect(JSON.stringify(seen)).not.toMatch(/lair|Staio|Bianca|why/);
+  });
+
+  it('reads a plan saved before surroundings', () => {
+    const { surroundings: _, ...old } = PLAN;
+    expect(CityPlanSchema.parse(old).surroundings).toEqual([]);
+    expect(CityPlanSchema.parse({ ...PLAN, size: 'village' }).size).toBe('village');
+  });
+
+  it('keeps surroundings of the wiki, once across places, and cuts too many', () => {
+    const pans = { kind: 'salt-pans', x: 50, y: 85, size: 'large', page: 'lair', ...note };
+    const { plan, dropped } = clean({
+      surroundings: [pans, { ...pans, kind: 'fields', page: null }, { ...pans, kind: 'lava' }, { ...pans, page: 'atlantis' }],
+    });
+    expect(plan.places.map(p => p.page)).toEqual(['palazzo']);
+    expect(plan.surroundings.map(l => [l.id, l.kind, l.page])).toEqual([['l1', 'salt-pans', 'lair'], ['l2', 'fields', null], ['l3', 'salt-pans', null]]);
+    expect(dropped).toEqual(expect.arrayContaining(['lair: a second time', 'a surrounding that makes no sense', 'atlantis: not in the wiki']));
+    const many = clean({ surroundings: Array(40).fill({ ...pans, page: null }) });
+    expect(many.plan.surroundings).toHaveLength(30);
+  });
+
+  it('adds new surroundings with a page and moves nothing', () => {
+    const current = { ...PLAN, surroundings: [{ id: 'l1', kind: 'wood' as const, x: 10, y: 10, size: 'small' as const, page: null, ...note }] };
+    const idea = { ...PLAN, surroundings: [{ id: 'l1', kind: 'salt-pans' as const, x: 50, y: 90, size: 'large' as const, page: 'via-bianca', ...note }, { id: 'l2', kind: 'fields' as const, x: 1, y: 1, size: 'small' as const, page: null, ...note }] };
+    expect(addNewPlaces(current, idea).surroundings.map(l => [l.id, l.kind, l.page])).toEqual([['l1', 'wood', null], ['l2', 'salt-pans', 'via-bianca']]);
+  });
+
+  it('leaves players the surroundings they may know', () => {
+    const plan = { ...PLAN, surroundings: [{ id: 'l1', kind: 'graveyard' as const, x: 80, y: 20, size: 'small' as const, page: 'lair', ...note }, { id: 'l2', kind: 'fields' as const, x: 20, y: 80, size: 'large' as const, page: null, ...note }] };
+    const players = cityForPlayers(plan, page => page !== 'lair');
+    expect(players.surroundings.map(l => [l.id, l.reason])).toEqual([['l2', '']]);
+    expect(cityPicture(plan).surroundings.every(l => l.reason === '' && !l.guess)).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addCityPlace, addDistrict, addGate, addSquare, moveItem, removeItem, setItem } from '../src/app/components/atlas/city-edit';
+import { addCityPlace, addDistrict, addGate, addSquare, addSurrounding, moveItem, removeItem, setItem } from '../src/app/components/atlas/city-edit';
 import { change, start, undo } from '../src/app/components/atlas/region-edit';
 import { defaultCity } from '../src/app/utils/city/check';
 import { CityPlanSchema } from '../src/app/utils/city/check';
@@ -51,5 +51,16 @@ describe('city editing', () => {
   it('undoes a city like a land', () => {
     const h = change(start(PLAN), moveItem(PLAN, 's1', 1, 1));
     expect(undo(h).now).toBe(PLAN);
+  });
+
+  it('adds, moves, changes and removes surroundings', () => {
+    let plan = addSurrounding(addSurrounding(PLAN, 'salt-pans'), 'wood');
+    expect(plan.surroundings.map(l => [l.id, l.kind, l.size, l.page])).toEqual([['l1', 'salt-pans', 'large', null], ['l2', 'wood', 'large', null]]);
+    plan = setItem(moveItem(plan, 'l1', 40, 90), 'l1', { size: 'small', page: 'gli-specchi', kind: 'marsh' });
+    expect(plan.surroundings[0]).toMatchObject({ x: 40, y: 90, size: 'small', page: 'gli-specchi', kind: 'marsh', guess: false });
+    expect(removeItem(plan, 'l2').surroundings.map(l => l.id)).toEqual(['l1']);
+    expect(CityPlanSchema.safeParse(plan).success).toBe(true);
+    const full = Array.from({ length: 30 }).reduce<CityPlan>(p => addSurrounding(p, 'fields'), PLAN);
+    expect(addSurrounding(full, 'fields')).toBe(full);
   });
 });

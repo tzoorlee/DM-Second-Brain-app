@@ -1,14 +1,17 @@
 // The plan of a city map: the few points the AI proposes and the DM moves. The app builds
 // the city around them (build.ts). Used by the server and the browser; checks in check.ts.
 
-export const SIZES = ['town', 'small', 'medium', 'large'] as const;
+export const SIZES = ['village', 'town', 'small', 'medium', 'large'] as const;
 export const DISTRICT_KINDS = ['market', 'rich', 'crafts', 'warehouses', 'homes', 'poor', 'harbour', 'temple', 'castle', 'park'] as const;
 export const LANDMARKS = ['palace', 'temple', 'inn', 'tower', 'wizard-tower', 'keep', 'warehouse', 'house', 'none'] as const;
+// The land around a village or a city, where the wiki says what it is
+export const SURROUNDINGS = ['salt-pans', 'fields', 'pasture', 'wood', 'vineyard', 'orchard', 'marsh', 'docks', 'mill', 'quarry', 'graveyard'] as const;
 export const WATER = ['none', 'river', 'coast'] as const;
 
 export type Size = (typeof SIZES)[number];
 export type DistrictKind = (typeof DISTRICT_KINDS)[number];
 export type Landmark = (typeof LANDMARKS)[number];
+export type SurroundingKind = (typeof SURROUNDINGS)[number];
 
 interface Note {
   // The wiki doesn't say it
@@ -53,6 +56,16 @@ export interface CityPlace extends Note {
   landmark: Landmark;
 }
 
+// Its pin, when it has a page, stands on it
+export interface Surrounding extends Note {
+  id: string;
+  kind: SurroundingKind;
+  x: number;
+  y: number;
+  size: 'small' | 'large';
+  page: string | null;
+}
+
 export interface CityPlan {
   version: 1;
   seed: number;
@@ -65,11 +78,12 @@ export interface CityPlan {
   districts: District[];
   gates: Gate[];
   places: CityPlace[];
+  surroundings: Surrounding[];
 }
 
-export const MAX_CITY = { squares: 4, districts: 40, gates: 8, places: 100, name: 60, reason: 300 };
+export const MAX_CITY = { squares: 4, districts: 40, gates: 8, places: 100, surroundings: 30, name: 60, reason: 300 };
 
-export function freeCityId(prefix: 's' | 'd' | 'g', taken: { id: string }[]): string {
+export function freeCityId(prefix: 's' | 'd' | 'g' | 'l', taken: { id: string }[]): string {
   let n = 1;
   while (taken.some(t => t.id === `${prefix}${n}`)) n++;
   return `${prefix}${n}`;

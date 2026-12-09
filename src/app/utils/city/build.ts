@@ -48,6 +48,7 @@ export interface City {
 }
 
 const SIZE: Record<Size, { inner: number; radius: number }> = {
+  village: { inner: 9, radius: 150 },
   town: { inner: 16, radius: 150 },
   small: { inner: 28, radius: 215 },
   medium: { inner: 46, radius: 285 },
