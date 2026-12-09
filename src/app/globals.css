@@ -2467,3 +2467,13 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
     flex-wrap: wrap;
   }
 }
+
+.atlas-fold {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
