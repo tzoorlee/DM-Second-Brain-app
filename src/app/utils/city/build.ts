@@ -63,6 +63,8 @@ const SIZE: Record<Size, { inner: number; radius: number }> = {
   small: { inner: 28, radius: 215 },
   medium: { inner: 46, radius: 285 },
   large: { inner: 80, radius: 370 },
+  // Drawn at its own scale: see castle.ts
+  castle: { inner: 9, radius: 330 },
 };
 
 // Area of a house, by kind of district
@@ -79,7 +81,7 @@ const HOUSE: Record<DistrictKind, { area: number; keep: number }> = {
   park: { area: 0, keep: 0 },
 };
 
-const LANDMARK_SIZE: Record<Landmark, number> = { palace: 30, temple: 26, inn: 16, tower: 13, 'wizard-tower': 14, keep: 24, warehouse: 22, house: 11, none: 0 };
+const LANDMARK_SIZE: Record<Landmark, number> = { palace: 30, temple: 26, inn: 16, tower: 13, 'wizard-tower': 14, keep: 24, warehouse: 22, house: 11, stable: 18, barracks: 20, chapel: 16, hall: 22, none: 0 };
 
 const P = (x: number, y: number): Point => [(x * CITY_WIDTH) / 100, (y * CITY_HEIGHT) / 100];
 

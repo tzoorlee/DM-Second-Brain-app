@@ -25,6 +25,7 @@ export const CityPlanSchema = z.object({
     .max(MAX_CITY.surroundings)
     .refine(unique)
     .default([]),
+  moat: z.literal(true).optional(),
 })
   .refine(p => { const pages = [...p.places.map(q => q.page), ...p.surroundings.flatMap(l => (l.page ? [l.page] : []))]; return new Set(pages).size === pages.length; }) satisfies z.ZodType<CityPlan>;
 
@@ -49,6 +50,7 @@ const Idea = z.object({
   gates: z.array(z.unknown()).catch([]),
   places: z.array(z.unknown()),
   surroundings: z.array(z.unknown()).catch([]),
+  moat: z.boolean().catch(false).optional(),
 });
 
 const MIDDLE: Square = { id: 's1', x: 50, y: 50, guess: true, reason: '' };
@@ -56,7 +58,7 @@ const MIDDLE: Square = { id: 's1', x: 50, y: 50, guess: true, reason: '' };
 // Keeps what can be built from an AI answer, with only pages of the wiki. Throws when there
 // is no plan in it.
 export function cleanCityPlan(idea: unknown, pages: Set<string>): { plan: CityPlan; dropped: string[] } {
-  const { seed, size, walls, water, ...items } = Idea.parse(idea);
+  const { seed, size, walls, water, moat, ...items } = Idea.parse(idea);
   const dropped: string[] = [];
   const keep = <T, U>(list: unknown[], schema: z.ZodType<T>, max: number, what: string, add: (item: T, kept: U[]) => U | string): U[] => {
     const kept: U[] = [];
@@ -90,7 +92,7 @@ export function cleanCityPlan(idea: unknown, pages: Set<string>): { plan: CityPl
   const places = keep<z.infer<typeof LoosePlace>, CityPlace>(items.places, LoosePlace, MAX_CITY.places, 'a place', (p, kept) =>
     !pages.has(p.page) ? `${p.page}: not in the wiki` : kept.some(k => k.page === p.page) || surroundings.some(l => l.page === p.page) ? `${p.page}: a second time` : p,
   );
-  return { plan: { version: 1, seed: seed ?? newSeed(), size, walls, water, squares: squares.length ? squares : [MIDDLE], districts, gates, places, surroundings }, dropped };
+  return { plan: { version: 1, seed: seed ?? newSeed(), size, walls, water, squares: squares.length ? squares : [MIDDLE], districts, gates, places, surroundings, ...(moat ? { moat: true as const } : {}) }, dropped };
 }
 
 // The places of `idea` that aren't on the map. What is there may have been narrated: it
@@ -132,8 +134,17 @@ export function cityPicture(plan: CityPlan): CityPlan {
 }
 
 // For the DM who starts by hand
-export function defaultCity(seed: number): CityPlan {
+export function defaultCity(seed: number, size: CityPlan['size'] = 'medium'): CityPlan {
   const blank = { guess: false, reason: '', known: false };
+  if (size === 'castle')
+    return {
+      version: 1, seed, size, walls: true, water: { kind: 'none', angle: 0, harbour: false },
+      squares: [{ ...MIDDLE, guess: false }],
+      districts: [],
+      gates: [{ id: 'g1', name: 'Gate', x: 50, y: 78, road: null, ...blank }],
+      places: [],
+      surroundings: [],
+    };
   const district = (id: string, name: string, kind: District['kind'], x: number, y: number): District => ({ id, name, kind, x, y, outside: false, ...blank });
   return {
     version: 1, seed, size: 'medium', walls: true, water: { kind: 'none', angle: 0, harbour: false },

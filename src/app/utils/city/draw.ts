@@ -37,6 +37,7 @@ export const scaled = (poly: Point[], by: number) => {
 // A landmark fills its block; the library's symbol on top says what it is
 const BLOCK: Record<Exclude<Landmark, 'none'>, string | null> = {
   palace: '#8f5a46', temple: '#d8ccb4', inn: '#8f6a3f', tower: null, 'wizard-tower': null, keep: '#a8a094', warehouse: '#9a8a70', house: '#a85a43',
+  stable: '#8b5e3c', barracks: '#9a7b5c', chapel: '#d8ccb4', hall: '#a8a094',
 };
 
 function landmark(l: City['landmarks'][number]): string {
