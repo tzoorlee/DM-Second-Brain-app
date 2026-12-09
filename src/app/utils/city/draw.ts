@@ -2,12 +2,14 @@ import type { Point } from '../region/geography';
 import { SYMBOLS } from '../region/symbols';
 import { buildCity, City, CITY_HEIGHT, CITY_WIDTH, dist, inside, middle, riverWidthFor } from './build';
 import { placeSymbol, symbolDefs } from '../symbols/top';
+import { drawLand } from './surroundings';
+import type { Thing } from './village';
 import { CityPlan, DistrictKind, Landmark } from './plan';
 
 // Draws a city as SVG, in the watercolour of the region maps. No names and no text: the
 // Atlas's pins and labels carry them.
 
-export { CITY_HEIGHT, CITY_WIDTH };
+export { CITY_HEIGHT, CITY_WIDTH, riverWidthFor };
 export const CITY_SCALE = 3;
 
 const INK = '#5d5348';
@@ -49,7 +51,7 @@ export function drawCity(plan: CityPlan, { paper = true } = {}): string {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${CITY_WIDTH}" height="${CITY_HEIGHT}" viewBox="0 0 ${CITY_WIDTH} ${CITY_HEIGHT}"><defs>`,
     `${[0, 45, 90, 135].map(a => `<pattern id="city-rows-${a}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(${a})"><path d="M0 3.5h7" stroke="#97a673" stroke-width=".8" opacity=".55"/></pattern>`).join('')}`,
     `<symbol id="city-tree" viewBox="${SYMBOLS['deciduous-1'].viewBox}">${SYMBOLS['deciduous-1'].body}</symbol>`,
-    symbolDefs(city.landmarks.flatMap(l => (l.kind === 'none' ? [] : [l.kind]))),
+    symbolDefs([...city.landmarks.flatMap(l => (l.kind === 'none' ? [] : [l.kind])), ...[...city.things, ...city.lands.flatMap(l => l.things)].map(t => t.kind)]),
     paper
       ? '<filter id="city-paper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".012 .016" numOctaves="5" seed="4"/><feColorMatrix values="0 0 0 0 .35 0 0 0 0 .33 0 0 0 0 .25 .9 0 0 0 -.36"/></filter>'
       : '',
@@ -61,6 +63,9 @@ export function drawCity(plan: CityPlan, { paper = true } = {}): string {
     out.push(`<path d="${d}" fill="${FIELDS[Math.floor(f.tone * FIELDS.length)]}" stroke="#b3bf8f" stroke-width=".8"/>`);
     out.push(`<path d="${d}" fill="url(#city-rows-${[0, 45, 90, 135][Math.floor(f.tone * 16) % 4]})"/>`);
   });
+  const place = (t: Thing) => placeSymbol(t.kind, t.at, t.size, t.angle);
+  // The land around, under the water but the docks
+  city.lands.forEach(l => l.kind !== 'docks' && out.push(drawLand(l, INK, place)));
   if (city.sea) {
     out.push(`<path d="${path(city.sea, true)}" fill="none" stroke="#b3cedb" stroke-width="22"/>`, `<path d="${path(city.sea, true)}" fill="#8fb4cc" stroke="#5f869f" stroke-width="4"/>`);
   }
@@ -69,6 +74,7 @@ export function drawCity(plan: CityPlan, { paper = true } = {}): string {
     out.push(`<path d="${path(city.river)}" fill="none" stroke="#5f869f" stroke-width="${(w + 6).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`);
     out.push(`<path d="${path(city.river)}" fill="none" stroke="#8fb4cc" stroke-width="${w.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`);
   }
+  city.lands.forEach(l => l.kind === 'docks' && out.push(drawLand(l, INK, place)));
   // The town's paving, under houses and streets
   city.cells.forEach(c => c.inside && !c.water && out.push(`<path d="${path(c.poly, true)}" fill="#e6dcc3"/>`));
   for (const road of city.roads) {
@@ -76,14 +82,25 @@ export function drawCity(plan: CityPlan, { paper = true } = {}): string {
   }
   for (const street of city.streets) out.push(`<path d="${path(street)}" fill="none" stroke="#f3ecd8" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>`);
   city.piers.forEach(p => out.push(`<path d="${path(p, true)}" fill="#b49a76" stroke="${INK}" stroke-width="1.5"/>`));
-  city.bridges.forEach(b => out.push(`<g transform="translate(${b.at[0].toFixed(1)} ${b.at[1].toFixed(1)}) rotate(${((b.angle * 180) / Math.PI).toFixed(1)})"><path d="M-${(riverWidthFor(plan) / 2 + 10).toFixed(1)} -8h${(riverWidthFor(plan) + 20).toFixed(1)}v16h-${(riverWidthFor(plan) + 20).toFixed(1)}z" fill="#d9cfb8" stroke="${INK}" stroke-width="1.8"/></g>`));
+  // A deck with a railing on each side
+  city.bridges.forEach(({ deck: [a, b, c, d] }) => {
+    const rail = (p: Point, q: Point, inwards: Point) => {
+      const l = dist(p, inwards) || 1;
+      const k = 2.5 / l;
+      return path([[p[0] + (inwards[0] - p[0]) * k, p[1] + (inwards[1] - p[1]) * k], [q[0] + (inwards[0] - p[0]) * k, q[1] + (inwards[1] - p[1]) * k]]);
+    };
+    out.push(`<path d="${path([a, b, c, d], true)}" fill="#d9cfb8" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="${rail(a, b, d)}${rail(d, c, a)}" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>`);
+  });
+  city.plazas.forEach(p => out.push(`<path d="${path(p, true)}" fill="#f3ecd8" stroke="#d9cfb8" stroke-width="1.5"/>`));
   city.cells.forEach(c => c.square && out.push(`<path d="${path(c.poly, true)}" fill="#f3ecd8" stroke="#f3ecd8" stroke-width="2"/>`));
-  city.squares.forEach(([x, y]) => out.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" fill="#8fb4cc" stroke="${INK}" stroke-width="1.6"/>`));
+  if (!city.plazas.length) city.squares.forEach(([x, y]) => out.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" fill="#8fb4cc" stroke="${INK}" stroke-width="1.6"/>`));
+  city.yards.forEach(y => out.push(`<path d="${path(y, true)}" fill="#c8d49e" stroke="#a9b57f" stroke-width=".7"/>`));
   for (const h of city.houses) {
     const roofs = ROOFS[h.kind];
     out.push(`<path d="${path(h.poly, true)}" fill="${roofs[Math.floor(h.tone * roofs.length)]}" stroke="${INK}" stroke-width=".9" stroke-linejoin="round"/>`);
     out.push(`<path d="${path(scaled(h.poly, 0.45), true)}" fill="#000" opacity=".08"/>`);
   }
+  city.things.forEach(t => out.push(place(t)));
   city.trees.forEach(([x, y]) => out.push(`<use href="#city-tree" x="${(x - 14).toFixed(1)}" y="${(y - 14).toFixed(1)}" width="28" height="28"/>`));
   city.landmarks.forEach(l => out.push(landmark(l)));
   if (city.wall) {
