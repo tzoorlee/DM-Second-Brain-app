@@ -95,6 +95,18 @@ export function cityForPlayers(plan: CityPlan, isPublic: (page: string) => boole
   };
 }
 
+// What the picture is drawn from: no names, notes or roads, which are never drawn
+export function cityPicture(plan: CityPlan): CityPlan {
+  const plain = { guess: false, reason: '' };
+  return {
+    ...plan,
+    squares: plan.squares.map(s => ({ ...s, ...plain })),
+    districts: plan.districts.map(d => ({ ...d, ...plain, name: '', known: false })),
+    gates: plan.gates.map(g => ({ ...g, ...plain, name: '', known: false, road: null })),
+    places: plan.places.map(p => ({ ...p, ...plain })),
+  };
+}
+
 // For the DM who starts by hand
 export function defaultCity(seed: number): CityPlan {
   const blank = { guess: false, reason: '', known: false };
