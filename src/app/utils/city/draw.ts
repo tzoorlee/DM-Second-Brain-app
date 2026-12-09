@@ -1,7 +1,7 @@
 import type { Point } from '../region/geography';
 import { SYMBOLS } from '../region/symbols';
 import { buildCity, City, CITY_HEIGHT, CITY_WIDTH, dist, inside, middle, riverWidthFor } from './build';
-import { CityPlan, DistrictKind, Landmark } from './plan';
+import { CityPlan, DistrictKind } from './plan';
 
 // Draws a city as SVG, in the watercolour of the region maps. No names and no text: the
 // Atlas's pins and labels carry them.
