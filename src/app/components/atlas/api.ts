@@ -1,6 +1,8 @@
 import type { AtlasAction } from '../../api/atlas/route';
 import type { AtlasView, ImageVersion, MapView } from '../../utils/atlas';
 import type { Suggestion } from '../../utils/drawing-ai';
+import type { Proposal } from '../../utils/region-ai';
+import type { Geography } from '../../utils/region/geography';
 import type { Drawing } from '../../utils/watabou';
 import type { SecretsMode } from '../secrets-mode';
 
@@ -25,6 +27,11 @@ export const atlasApi = {
   change: (action: AtlasAction) => post<AtlasView>('/api/atlas', action),
   create: (name: string, place: string | null, file: File, drawing?: Drawing) => upload('POST', { name, place: place ?? '', ...drawn(drawing) }, file),
   replaceImage: (id: string, version: ImageVersion, file: File, drawing?: Drawing) => upload('PUT', { id, for: version, ...drawn(drawing) }, file),
+  readRegion: (id: string) => answer<Geography>(fetch(`/api/atlas/region?${new URLSearchParams({ id, mode: 'dm' })}`)),
+  playersRegion: (geography: Geography) => post<{ geography: Geography; key: string }>('/api/atlas/region', { action: 'players', geography }),
+  saveRegion: (region: { id: string | null; name: string; place: string | null; geography: Geography; image: string; playersImage: string; playersKey: string }) =>
+    post<{ id: string }>('/api/atlas/region', { action: 'save', ...region }),
+  proposeRegion: (place: string | null, current: Geography | null, request: string | null) => post<Proposal>('/api/atlas/region/propose', { place, current, request }),
   suggest: (page: string) => post<Suggestion>('/api/atlas/suggest', { page }),
 };
 

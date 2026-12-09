@@ -1,4 +1,7 @@
+import { linksTo, placesIn, slugOf } from '../../utils/places';
 import type { EntitySummary } from '../../utils/search';
+
+export { placesIn, slugOf };
 
 interface Size {
   w: number;
@@ -20,16 +23,6 @@ const round = (percent: number) => Math.round(Math.min(100, Math.max(0, percent)
 export const toPercent = (client: number, start: number, size: number) => round(((client - start) / size) * 100);
 
 export const nudge = (percent: number, by: number) => round(percent + by);
-
-// Pages are named in the atlas by their file name, as in wikilinks
-export const slugOf = (relativePath: string) => relativePath.split('/').pop()!.replace(/\.md$/, '').normalize('NFC').toLowerCase();
-
-const PLACE_TYPES = ['region', 'city', 'location', 'dungeon'];
-
-export const placesIn = (entities: EntitySummary[]) => entities.filter(e => PLACE_TYPES.includes(e.frontmatter.type?.toLowerCase() ?? ''));
-
-const linksTo = (value: unknown, slug: string) =>
-  [value].flat().some(v => typeof v === 'string' && new RegExp(`\\[\\[${slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\||#|\\]\\])`, 'i').test(v));
 
 // Pages without a pin on this map whose title has the query: places first
 export function pagesToPin(entities: EntitySummary[], map: { pins: { page: string }[] }, query: string): EntitySummary[] {

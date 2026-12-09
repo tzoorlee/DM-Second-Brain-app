@@ -6,6 +6,7 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import { briefText, buildBrief } from './brief';
 import { linkedPages, PLAN_TOOLS, runPlanTool } from './plan-tools';
+import { AREA_KINDS, GROUNDS, LINE_KINDS, MARKS } from './region/geography';
 import { getEntity, searchEntities } from './search';
 import { readRecap, recapNumbers } from './session-plan';
 import { COHERENCE_SYSTEM, FRONTS_COHERENCE, FRONTS_RULE, ITEM_BRIEFS, KEPT_RULE, PLAN_COHERENCE, STEP_BRIEFS, STUDIO_ROLE, TRUTHS_COHERENCE } from './studio-prompts';
@@ -69,6 +70,8 @@ export interface StudioModel {
   checkCoherence(system: string, prompt: string): Promise<IssueInput[]>;
   checkFronts(system: string, prompt: string): Promise<FrontMove[]>;
   suggestDrawing(system: string, prompt: string): Promise<DrawingIdea>;
+  // The land of a region, to be checked: see region-ai.ts
+  proposeGeography(system: string, prompt: string): Promise<unknown>;
   available(): Promise<boolean>;
 }
 
@@ -495,6 +498,17 @@ const MovesSchema = z.object({
 
 const DrawingSchema = z.object({ generator: z.string(), people: z.number().nullable(), choices: z.array(z.string()), reason: z.string() });
 
+const point = z.object({ x: z.number(), y: z.number() });
+const why = { guess: z.boolean(), reason: z.string() };
+const GeographyIdeaSchema = z.object({
+  km: z.number(),
+  ground: z.enum(GROUNDS),
+  places: z.array(z.object({ page: z.string(), ...point.shape, mark: z.enum(MARKS), ...why })),
+  areas: z.array(z.object({ id: z.string(), kind: z.enum(AREA_KINDS), page: z.string().nullable(), points: z.array(point), ...why })),
+  lines: z.array(z.object({ id: z.string(), kind: z.enum(LINE_KINDS), page: z.string().nullable(), from: z.string().nullable(), to: z.string().nullable(), via: z.array(point), ...why })),
+  skipped: z.array(z.object({ page: z.string(), why: z.string() })),
+});
+
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
 const CONTEXT_BETA = 'context-management-2025-06-27';
@@ -582,6 +596,23 @@ export function createAnthropicModel(mode: StudioMode = 'setup'): StudioModel {
         output_config: { format: betaZodOutputFormat(DrawingSchema) },
       });
       if (!response.parsed_output) throw new Error(`The model gave no suggestion (${response.stop_reason}).`);
+      return response.parsed_output;
+    },
+    async proposeGeography(system, prompt) {
+      // Streamed: a whole region is a long answer
+      const response = await api()
+        .beta.messages.stream({
+          model: name,
+          max_tokens: 64000,
+          betas: [FALLBACK_BETA],
+          fallbacks: 'default',
+          thinking: { type: 'adaptive' },
+          system,
+          messages: [{ role: 'user', content: prompt }],
+          output_config: { format: betaZodOutputFormat(GeographyIdeaSchema) },
+        })
+        .finalMessage();
+      if (!response.parsed_output) throw new Error(`The model proposed no land (${response.stop_reason}).`);
       return response.parsed_output;
     },
     async available() {

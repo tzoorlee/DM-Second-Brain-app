@@ -29,7 +29,9 @@ file format. A Studio step's `n` is the id of its saved draft: never renumber st
 new one the next free number.
 
 Maps (`output/maps/`) are read only by the Atlas, never by the AI or an ingest:
-map suggestions read the place's wiki page only. Links to Watabou's generators carry no wiki text
+map suggestions read the place's wiki page only. One exception: the region editor sends the AI
+the land on screen (`<id>-land.json`). `src/app/utils/region/` draws it, with no text and no
+`Math.random`: the same land must give the same picture, and a hidden place no trace in it. Links to Watabou's generators carry no wiki text
 but the name in the field. Never copy or translate code from TownGeneratorOS (GPL-3; this app is MIT).
 `src/app/utils/atlas.ts` alone decides what players see of them: keep every check there.
 
