@@ -118,7 +118,7 @@ export function drawCity(plan: CityPlan, { paper = true } = {}): string {
       if (!city.seaWall[i] && !city.gates.some(g => dist(g.at, [x, y]) < 40)) out.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" fill="#d9cfb8" stroke="${INK}" stroke-width="2"/>`);
     });
   }
-  city.gates.forEach(({ at: [x, y] }) => out.push(`<rect x="${(x - 13).toFixed(1)}" y="${(y - 13).toFixed(1)}" width="26" height="26" rx="3" fill="#d9cfb8" stroke="${INK}" stroke-width="2.5"/><rect x="${(x - 5).toFixed(1)}" y="${(y - 5).toFixed(1)}" width="10" height="10" fill="${INK}"/>`));
+  if (city.wall) city.gates.forEach(({ at: [x, y] }) => out.push(`<rect x="${(x - 13).toFixed(1)}" y="${(y - 13).toFixed(1)}" width="26" height="26" rx="3" fill="#d9cfb8" stroke="${INK}" stroke-width="2.5"/><rect x="${(x - 5).toFixed(1)}" y="${(y - 5).toFixed(1)}" width="10" height="10" fill="${INK}"/>`));
   if (paper) out.push('<rect width="100%" height="100%" filter="url(#city-paper)" opacity=".35"/>');
   out.push('</svg>');
   return out.join('');

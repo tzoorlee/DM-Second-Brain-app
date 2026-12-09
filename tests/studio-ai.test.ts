@@ -50,6 +50,9 @@ class FakeModel implements StudioModel {
   async proposeGeography() {
     return null;
   }
+  async proposeCityPlan() {
+    return null;
+  }
   async suggestDrawing() {
     return { generator: 'city', people: null, choices: [], reason: '' };
   }

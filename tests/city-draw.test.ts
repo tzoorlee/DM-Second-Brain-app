@@ -65,6 +65,11 @@ describe('city drawing', () => {
     for (const p of odd) expect(time(p)).toBeLessThan(1000);
   });
 
+  it('draws gates only in a wall', () => {
+    expect(drawCity(plan())).toContain('rx="3"');
+    expect(drawCity(plan({ walls: false }))).not.toContain('rx="3"');
+  });
+
   it('warns of places in the water or outside the walls', () => {
     const p = plan({ water: { kind: 'coast', angle: 0, harbour: false }, places: [{ page: 'wet', x: 99, y: 50, landmark: 'house', ...note }, { page: 'far', x: 50, y: 2, landmark: 'house', ...note }, { page: 'ok', x: 50, y: 50, landmark: 'house', ...note }] });
     expect(cityWarnings(p)).toEqual([{ id: 'wet', problem: 'water' }, { id: 'far', problem: 'outside' }]);
