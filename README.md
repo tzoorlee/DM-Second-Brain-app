@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.17.0-blue)
+![version](https://img.shields.io/badge/version-0.18.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -301,6 +301,21 @@ so it follows every ingest. A place with a square mark has a map of its own.
   secret rooms. When a picture the players see is replaced or removed, the map goes back to
   DM only.
 
+**+ Map → From the wiki** draws a region, or the whole world. The AI reads the world bible and your
+places and proposes the land: where each place is, hills, woods, water, roads, with its reasons and
+what is only a guess. Correct it on the map itself: drag places, coasts and roads, add or remove,
+undo, or tell the AI what to change. **Start empty** works without an API key.
+
+- Players get a picture of their own, drawn again without hidden places and the roads and land
+  that belong to them. **As players see it** shows it before you save.
+- When the players learn of a place, or must no longer know it, **Edit** offers to redraw their
+  picture. If it shows something now hidden, they don't see the map until then.
+- **Edit the land** opens it again. **Add what is new** adds the places an ingest wrote and
+  moves nothing else.
+
+The app draws these maps itself, with hills, mountains and trees by
+[Azgaar](https://github.com/Azgaar/Fantasy-Map-Generator) (MIT, see [THIRD-PARTY.md](THIRD-PARTY.md)). Thank you, Azgaar!
+
 **Draw its map**, on a place's card in DM view, opens one of [Watabou's generators](https://watabou.github.io)
 already filled in: city, village, inn or house, cave, dungeon. Make your choices, or let the AI
 suggest them from the place's wiki page; export the picture there as PNG and drop it back in the
@@ -309,8 +324,9 @@ the name in the field, the choices and the seed, nothing else; for a place the p
 the name starts empty. The generators are Watabou's work and free to use: the maps can go in your
 adventures, commercial ones too, but the author asks not to sell the maps themselves. Thank you, Watabou!
 
-Maps are stored in the campaign, in `output/maps/` (`atlas.json` and the pictures). The AI
-and the ingest don't read them, and a new campaign made from this world doesn't get them.
+Maps are stored in the campaign, in `output/maps/` (`atlas.json`, the pictures
+and, for a region, its land). The ingest doesn't read them; the AI gets a region's land only when
+you ask for a change or for what is new. Also, a new campaign made from this world doesn't get them.
 
 ## API
 
@@ -331,6 +347,9 @@ Campaigns are named by their folder name (the *id*), never by a path.
   `POST /api/plan/clue` with `{ "session", "text", "mark" }` marks a clue `open`,
   `revealed` or `discarded`.
 - `POST /api/atlas/suggest` asks the AI how to draw the map of a wiki `page`.
+- `GET /api/atlas/region` returns the land of a region map (`id`, `mode=dm`); `POST` answers what
+  players may see of a land, or saves it with its pictures. `POST /api/atlas/region/propose` asks
+  the AI for a land, a change or what is new, and saves nothing.
 - `GET /api/atlas` returns the maps and pins for a `mode`; `POST /api/atlas` changes them.
   `/api/atlas/image` reads a map's picture (`GET` with `id`, `mode` and `for`), adds a map
   (`POST`) or replaces a picture (`PUT`), with the raw image as the body. The player-safe
@@ -376,4 +395,4 @@ history included, in 0.4.0. Its earlier changes are listed in the
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Third-party material: [THIRD-PARTY.md](THIRD-PARTY.md).

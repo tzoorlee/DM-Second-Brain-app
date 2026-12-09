@@ -139,7 +139,7 @@ tied to a hidden page. `atlas.ts` makes it, with the same check as the pins. Sav
 the map DM only, as every new picture. When a place on the map becomes known or hidden, the
 Atlas tells the DM that the players' picture is out of date, and redraws it on request.
 
-**Files.** `output/maps/<map id>.json`, one for each drawn map, deleted with it. The AI may
+**Files.** `output/maps/<map id>-land.json`, one for each drawn map, deleted with it. The AI may
 read it, only in this editor; it still never reads `atlas.json` or the pictures, and an ingest
 reads none of them. `AGENTS.md` will say so.
 

@@ -7,6 +7,14 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.18.0] - 2026-12-09
+
+### Added
+
+- **Maps drawn from the wiki**: in the Atlas, **+ Map → From the wiki** draws a region or the whole world. The AI proposes the land with its reasons, and you correct it on the map: places, coasts, woods, roads and rivers. It works by hand too, without an API key.
+- Players get their own picture, drawn without hidden places and what leads to them. The Atlas says when it is out of date and redraws it.
+- **Add what is new** puts the places of the last ingests on the map and moves nothing else.
+
 ## [0.17.0] - 2026-12-09
 
 ### Added
