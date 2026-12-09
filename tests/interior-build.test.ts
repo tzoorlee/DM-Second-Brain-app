@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import { area } from '../src/app/utils/city/geometry';
+import { buildInterior, floorOutline, stairsSpot } from '../src/app/utils/interior/build';
+import { defaultInterior, interiorForPlayers } from '../src/app/utils/interior/check';
+import { BUILDINGS, InteriorPlan, Room } from '../src/app/utils/interior/plan';
+import type { BuiltFloor } from '../src/app/utils/interior/build';
+
+const room = (id: string, extra: Partial<Room> = {}): Room => ({ id, kind: 'bedroom', name: '', x: 50, y: 50, size: 'medium', known: false, secret: false, page: null, guess: false, reason: '', ...extra });
+const width = (poly: [number, number][]) => {
+  const xs = poly.map(p => p[0]);
+  const ys = poly.map(p => p[1]);
+  return Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+};
+// Rooms reached from a start through doors, secret ones too or not
+const reached = (f: BuiltFloor, start: string, secret: boolean) => {
+  const seen = new Set([start]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const d of f.doors) {
+      if (d.secret && !secret) continue;
+      const [a, b] = d.between;
+      if (b === null) continue;
+      if (seen.has(a) !== seen.has(b)) {
+        seen.add(a);
+        seen.add(b);
+        grew = true;
+      }
+    }
+  }
+  return seen;
+};
+const startOf = (f: BuiltFloor) => f.doors.find(d => d.between[1] === null)?.between[0] ?? f.rooms.find(r => f.stairs.some(s => s.inRoom === r.id))!.id;
+const withSecret = (plan: InteriorPlan, id: string): InteriorPlan => ({ ...plan, floors: plan.floors.map(f => ({ ...f, rooms: f.rooms.map(r => (r.id === id ? { ...r, secret: true } : r)) })) });
+
+describe('interior builder', () => {
+  it('fills every floor with rooms, reachable through doors', () => {
+    for (const kind of BUILDINGS)
+      for (const seed of [1, 2, 3]) {
+        const plan = defaultInterior(kind, seed);
+        const floors = buildInterior(plan);
+        expect(floors.map(f => f.id)).toEqual(plan.floors.map(f => f.id));
+        for (const f of floors) {
+          const sum = f.rooms.reduce((s, r) => s + area(r.poly), 0);
+          expect(Math.abs(sum - area(f.outline)) / area(f.outline)).toBeLessThan(0.01);
+          for (const r of f.rooms) expect(width(r.poly)).toBeGreaterThanOrEqual(30);
+          expect(reached(f, startOf(f), false).size).toBe(f.rooms.length);
+          if (f.level === 'cellar') expect(f.windows).toEqual([]);
+          else expect(f.windows.length).toBeGreaterThan(0);
+          expect(f.things.length).toBeGreaterThan(0);
+        }
+        if (floors.length > 1) for (const f of floors) expect(f.stairs.find(s => s.kind === 'stairs')!.poly).toEqual(stairsSpot(plan));
+        expect(floors[0].outline).toEqual(floorOutline(plan));
+        expect(buildInterior(plan)).toEqual(floors);
+      }
+  });
+
+  it('has an entrance from the street on the ground floor only', () => {
+    const floors = buildInterior(defaultInterior('tavern', 4));
+    expect(floors.map(f => f.doors.filter(d => d.between[1] === null).length)).toEqual([0, 1, 0]);
+  });
+
+  it('reaches a secret room only through a secret door', () => {
+    const plan = withSecret(defaultInterior('manor', 5), 'r4');
+    const ground = buildInterior(plan).find(f => f.level === 'ground')!;
+    const doors = ground.doors.filter(d => d.between.includes('r4'));
+    expect(doors.length).toBeGreaterThan(0);
+    expect(doors.every(d => d.secret)).toBe(true);
+    expect(reached(ground, startOf(ground), false).has('r4')).toBe(false);
+    expect(reached(ground, startOf(ground), true).size).toBe(ground.rooms.length);
+  });
+
+  it('leaves the other floors as they were when a room moves', () => {
+    const plan = defaultInterior('tavern', 6);
+    const moved: InteriorPlan = { ...plan, floors: plan.floors.map(f => (f.level === 'upper' ? { ...f, rooms: f.rooms.map((r, i) => (i ? r : { ...r, x: 80, y: 80, kind: 'study' })) } : f)) };
+    const [a, b] = [buildInterior(plan), buildInterior(moved)];
+    expect(b[0]).toEqual(a[0]);
+    expect(b[1]).toEqual(a[1]);
+    expect(b[2]).not.toEqual(a[2]);
+  });
+
+  it('crams too many rooms without failing', () => {
+    const plan = defaultInterior('house', 7);
+    const many: InteriorPlan = { ...plan, size: 'small', floors: plan.floors.map(f => (f.level === 'ground' ? { ...f, rooms: Array.from({ length: 16 }, (_, i) => room(`r${i + 10}`, { x: (i % 4) * 25 + 12, y: Math.floor(i / 4) * 25 + 12 })) } : f)) };
+    const ground = buildInterior(many).find(f => f.level === 'ground')!;
+    expect(ground.rooms).toHaveLength(16);
+    expect(ground.cramped.length).toBeGreaterThan(0);
+  });
+
+  it('gives players a secret room as part of a neighbour, with no gap', () => {
+    const base = defaultInterior('manor', 8);
+    const ground = base.floors.find(f => f.level === 'ground')!;
+    const cases: InteriorPlan[] = [
+      // Every neighbour secret too
+      { ...base, floors: base.floors.map(f => (f === ground ? { ...f, rooms: f.rooms.map(r => (r.kind === 'hall' ? r : { ...r, secret: true })) } : f)) },
+      // Where the stairs are
+      withSecret(base, buildInterior(base).find(f => f.level === 'ground')!.stairs[0].inRoom),
+      // Alone on its floor
+      { ...base, floors: base.floors.map(f => (f.level === 'upper' ? { ...f, rooms: [room('r30', { secret: true })] } : f)) },
+    ];
+    for (const plan of cases) {
+      const dm = buildInterior(plan);
+      const players = buildInterior(interiorForPlayers(plan, () => true));
+      players.forEach((f, i) => {
+        expect(f.outline).toEqual(dm[i].outline);
+        const sum = f.rooms.filter(r => r.merged === null).reduce((s, r) => s + area(r.poly), 0);
+        expect(Math.abs(sum - area(f.outline)) / area(f.outline)).toBeLessThan(0.01);
+        expect(f.doors.some(d => d.secret)).toBe(false);
+        const hidden = f.rooms.filter(r => r.secret);
+        for (const h of hidden) if (f.rooms.length > 1) expect(h.merged).not.toBe(null);
+      });
+    }
+  });
+
+  it('opens a secret cellar with a trapdoor that players never see', () => {
+    const plan: InteriorPlan = { ...defaultInterior('tavern', 9), floors: defaultInterior('tavern', 9).floors.map(f => (f.level === 'cellar' ? { ...f, secret: true } : f)) };
+    const dm = buildInterior(plan);
+    const players = buildInterior(interiorForPlayers(plan, () => true));
+    const dmGround = dm.find(f => f.level === 'ground')!;
+    const plGround = players.find(f => f.level === 'ground')!;
+    expect(dmGround.stairs.some(s => s.kind === 'trapdoor')).toBe(true);
+    expect(dm.find(f => f.level === 'cellar')!.stairs.some(s => s.kind === 'trapdoor')).toBe(true);
+    expect(plGround.stairs.some(s => s.kind === 'trapdoor')).toBe(false);
+    expect(plGround.rooms.map(r => r.poly)).toEqual(dmGround.rooms.map(r => r.poly));
+    expect(plGround.walls).toEqual(dmGround.walls);
+  });
+});
