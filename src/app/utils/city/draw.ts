@@ -42,7 +42,7 @@ const BLOCK: Record<Exclude<Landmark, 'none'>, string | null> = {
 
 function landmark(l: City['landmarks'][number]): string {
   if (l.kind === 'none') return '';
-  const fill = BLOCK[l.kind];
+  const fill = l.poly.length > 2 ? BLOCK[l.kind] : null;
   return (fill ? `<path d="${path(l.poly, true)}" fill="${fill}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>` : '') + placeSymbol(l.kind, l.at, l.size);
 }
 
