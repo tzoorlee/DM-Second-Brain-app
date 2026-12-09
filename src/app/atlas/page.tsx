@@ -13,11 +13,14 @@ import MapView, { PARTY, Point } from '../components/atlas/MapView';
 import PlaceCard from '../components/atlas/PlaceCard';
 import CityMap from '../components/atlas/CityMap';
 import CityPanel from '../components/atlas/CityPanel';
-import { saveCity, saveRegion } from '../components/atlas/region-picture';
+import InteriorMap from '../components/atlas/InteriorMap';
+import InteriorPanel from '../components/atlas/InteriorPanel';
+import { saveCity, saveInterior, saveRegion } from '../components/atlas/region-picture';
 import { change as changeLand } from '../components/atlas/region-edit';
 import RegionMap from '../components/atlas/RegionMap';
 import RegionPanel from '../components/atlas/RegionPanel';
 import { isCityChanged, useCity } from '../components/atlas/useCity';
+import { isInteriorChanged, useInterior } from '../components/atlas/useInterior';
 import { isChanged, useRegion } from '../components/atlas/useRegion';
 import { placesIn, slugOf } from '../components/atlas/geometry';
 import { ModeSwitch } from '../components/EntitySheet';
@@ -28,6 +31,7 @@ import VaultSetup from '../components/VaultSetup';
 import type { AtlasView, ImageVersion, PinView } from '../utils/atlas';
 import type { CampaignsInfo } from '../utils/campaigns';
 import type { CityPlan } from '../utils/city/plan';
+import type { InteriorPlan } from '../utils/interior/plan';
 import { placesInside } from '../utils/places';
 import type { Geography } from '../utils/region/geography';
 import type { Drawing } from '../utils/watabou';
@@ -66,6 +70,9 @@ function Atlas() {
   // The same for a city
   const cities = useCity();
   const [playersCity, setPlayersCity] = useState<CityPlan | null>(null);
+  // The same for a building
+  const interiors = useInterior();
+  const [playersInterior, setPlayersInterior] = useState<InteriorPlan | null>(null);
   const [fromWiki, setFromWiki] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -151,7 +158,8 @@ function Atlas() {
   }, [ready, mode]);
 
   // Reload, close and Back ask first. Back needs an entry of its own to stop at.
-  const unsaved = (region.land !== null && isChanged(region.land)) || (cities.city !== null && isCityChanged(cities.city));
+  const unsaved =
+    (region.land !== null && isChanged(region.land)) || (cities.city !== null && isCityChanged(cities.city)) || (interiors.inside !== null && isInteriorChanged(interiors.inside));
   const stop = useRef(false);
   useEffect(() => {
     if (!unsaved) return;
@@ -184,7 +192,8 @@ function Atlas() {
   // Open in DM view until it is closed, also after a moment in Player Safe
   const land = dmMode && atlas ? region.land : null;
   const city = dmMode && atlas ? cities.city : null;
-  const workbench = land !== null || city !== null;
+  const inside = dmMode && atlas ? interiors.inside : null;
+  const workbench = land !== null || city !== null || inside !== null;
   const editing = dmMode && panel === 'edit' && map !== null;
   const adding = dmMode && panel === 'new';
   const isPlace = dmMode && entity !== null && placesIn([entity]).length > 0;
@@ -214,6 +223,7 @@ function Atlas() {
     show('card');
     setPlayersLand(null);
     setPlayersCity(null);
+    setPlayersInterior(null);
     wiki.setMode(next);
   };
 
@@ -282,6 +292,7 @@ function Atlas() {
     setPlayersLand(null);
     setError('');
     cities.close();
+    interiors.close();
     return region.open(...args);
   };
 
@@ -345,7 +356,83 @@ function Atlas() {
     setPlayersCity(null);
     setError('');
     region.close();
+    interiors.close();
     return cities.open(...args);
+  };
+
+  const openInterior = (...args: Parameters<typeof interiors.open>) => {
+    setChosen(null);
+    setPlayersInterior(null);
+    setError('');
+    region.close();
+    cities.close();
+    return interiors.open(...args);
+  };
+
+  // From a building's card: its plan if it has one, else a new building, from the wiki or by hand
+  const drawInside = async (byHand: boolean) => {
+    if (!entity) return;
+    const place = slugOf(entity.relativePath);
+    if (placeMap?.interior) {
+      let plan: InteriorPlan | null = null;
+      const done = await edit(async () => {
+        plan = await atlasApi.readInterior(placeMap.id);
+        return null;
+      });
+      if (done && plan) openInterior({ id: placeMap.id, name: placeMap.name, place, replaces: false }, plan);
+      return;
+    }
+    const next = openInterior({ id: placeMap?.id ?? null, name: placeMap?.name ?? entity.title, place, replaces: placeMap !== null });
+    if (!byHand) interiors.ask(next, null, true);
+  };
+
+  const saveInteriorMap = async () => {
+    if (!inside) return;
+    const { now } = inside.history;
+    let id = '';
+    interiors.update(inside.key, () => ({ error: '' }));
+    const done = await edit(async () => {
+      try {
+        id = await saveInterior(inside, now, inside.replaces);
+      } catch (err) {
+        const { message } = err as Error;
+        const gone = inside.id !== null && /no longer exists|picture of its own/.test(message);
+        interiors.update(inside.key, () =>
+          gone ? { id: null, replaces: false, error: 'That map was deleted or has another picture now. Save again to keep this building as a new map.' } : { error: message },
+        );
+        return null;
+      }
+      interiors.close();
+      return readAsDm();
+    });
+    if (!done || !id) return;
+    setMapId(id);
+    show('card');
+  };
+
+  // The plan of the open building map, to edit it or only to draw its pictures again
+  const withInterior = async (then: 'edit' | 'redraw') => {
+    if (!map) return;
+    const { id, name } = map;
+    const place = map.place?.page ?? null;
+    if (then === 'edit' && place === null) return setError('Give this map its building first, under “This map”.');
+    let plan: InteriorPlan | null = null;
+    const done = await edit(async () => {
+      plan = await atlasApi.readInterior(id);
+      if (then === 'redraw') await saveInterior({ id, name, place }, plan);
+      return readAsDm();
+    });
+    if (done && plan && then === 'edit' && place) openInterior({ id, name, place, replaces: false }, plan);
+  };
+
+  const viewInteriorAsPlayers = async (on: boolean) => {
+    setPlayersInterior(null);
+    if (!on || !inside) return;
+    await edit(async () => {
+      const { plan } = await atlasApi.playersInterior(inside.history.now);
+      if (readMode() === 'dm') setPlayersInterior(plan);
+      return null;
+    });
   };
 
   // From a city's card: its plan if it has one, else a new city, from the wiki or by hand
@@ -434,6 +521,13 @@ function Atlas() {
     },
   };
 
+  const interiorProps = {
+    ...landProps,
+    onChange: (next: InteriorPlan) => {
+      if (inside) interiors.update(inside.key, c => ({ history: changeLand(c.history, next) }));
+    },
+  };
+
   const select = (pin: PinView) => {
     if (editing) {
       setSelected(pin.page);
@@ -471,7 +565,18 @@ function Atlas() {
       <main className="panel glass atlas-main" aria-label="Map">
         {!dmMode && <div className="mode-banner">Player Safe · DM secrets are hidden</div>}
         {error && <p className="studio-error atlas-error" role="alert">{error}</p>}
-        {city ? (
+        {inside ? (
+          <div className="land-tools land-frame" inert={inside.asking || busy}>
+            <InteriorMap
+              key={inside.key}
+              plan={playersInterior ?? inside.history.now}
+              floor={inside.floor}
+              readOnly={playersInterior !== null}
+              onFloor={floor => interiors.update(inside.key, () => ({ floor }))}
+              {...interiorProps}
+            />
+          </div>
+        ) : city ? (
           <div className="land-tools land-frame" inert={city.asking || busy}>
             <CityMap key={city.key} plan={playersCity ?? city.history.now} readOnly={playersCity !== null} {...cityProps} />
           </div>
@@ -504,7 +609,19 @@ function Atlas() {
 
       <aside className="panel glass atlas-side" aria-label={editing || adding || workbench ? 'Edit the atlas' : 'Place'}>
         <div className="panel-content">
-          {city ? (
+          {inside ? (
+            <InteriorPanel
+              key={inside.key}
+              inside={inside}
+              tools={interiors}
+              places={placesInside(wiki.entities, inside.place)}
+              busy={busy}
+              playersView={playersInterior !== null}
+              onPlayersView={viewInteriorAsPlayers}
+              onSave={saveInteriorMap}
+              {...interiorProps}
+            />
+          ) : city ? (
             <CityPanel
               key={city.key}
               city={city}
@@ -568,6 +685,7 @@ function Atlas() {
               onImage={replaceImage}
               onLand={withLand}
               onCity={withCity}
+              onInterior={withInterior}
             />
           ) : panel === 'draw' && isPlace && draft && atlas ? (
             <DrawPanel
@@ -583,7 +701,8 @@ function Atlas() {
                 show('card');
               }}
               onClose={() => show('card')}
-              onDrawHere={entity.frontmatter.type?.toLowerCase() === 'city' ? drawHere : undefined}
+              onDrawHere={entity.frontmatter.type?.toLowerCase() === 'city' ? drawHere : entity.frontmatter.type?.toLowerCase() === 'location' ? drawInside : undefined}
+              drawsHere={entity.frontmatter.type?.toLowerCase() === 'city' ? 'city' : 'building'}
             />
           ) : (
             <PlaceCard wiki={wiki} onOpenMap={ownMap ? () => openMap(ownMap.id) : undefined} onDraw={isPlace ? draw : undefined} />

@@ -2159,6 +2159,61 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   border-radius: 3px;
 }
 
+/* A building: one floor on screen, chosen above it */
+.interior-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.interior-view .land-box {
+  flex: 1;
+  min-height: 0;
+}
+
+.interior-floors {
+  flex: none;
+}
+
+.interior-floors button[aria-selected='true'] {
+  border-color: var(--accent-purple);
+  color: var(--accent-purple);
+}
+
+.interior-sheet {
+  overflow: hidden;
+}
+
+.land-picture.interior-picture {
+  inset: auto;
+}
+
+.city-label.room {
+  transform: translate(-50%, -50%);
+}
+
+.city-label.room.secret {
+  border: 1px dashed #8a2b2b;
+  color: #8a2b2b;
+}
+
+.city-label.room.nameless {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+/* A floor's name, over its plan */
+.city-label.floor {
+  font-size: 15px;
+  font-style: normal;
+  font-variant: small-caps;
+  transform: translate(-50%, -50%);
+}
+
 /* The land around: a diamond, apart from squares and points of the land */
 .city-land {
   border-radius: 2px;
