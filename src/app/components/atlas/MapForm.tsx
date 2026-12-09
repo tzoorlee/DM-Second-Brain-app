@@ -13,11 +13,13 @@ interface MapFormProps {
   busy: boolean;
   submitLabel: string;
   onSubmit: (name: string, place: string | null, file: File | null) => void;
+  // A second way to go on
+  other?: { label: string; onSubmit: (name: string, place: string | null) => void };
   onCancel?: () => void;
 }
 
 // A map's name and the place it shows
-export default function MapForm({ entities, initial, withFile, busy, submitLabel, onSubmit, onCancel }: MapFormProps) {
+export default function MapForm({ entities, initial, withFile, busy, submitLabel, onSubmit, other, onCancel }: MapFormProps) {
   const [name, setName] = useState(initial?.name ?? '');
   const [place, setPlace] = useState(initial?.place ?? '');
   const [file, setFile] = useState<File | null>(null);
@@ -55,6 +57,7 @@ export default function MapForm({ entities, initial, withFile, busy, submitLabel
       </label>
       <div className="atlas-actions">
         <button type="submit" disabled={busy || !name.trim() || (withFile && !file)}>{submitLabel}</button>
+        {other && <button type="button" className="secondary" disabled={busy || !name.trim()} onClick={() => other.onSubmit(name, place || null)}>{other.label}</button>}
         {onCancel && <button type="button" className="secondary" onClick={onCancel}>Cancel</button>}
       </div>
     </form>

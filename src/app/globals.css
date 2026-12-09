@@ -1974,6 +1974,7 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   flex: none;
   margin: auto;
   overflow: hidden;
+  container-type: inline-size;
 }
 
 .atlas-sheet img {
@@ -2006,6 +2007,139 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   flex-direction: row-reverse;
   padding: 2px 5px 2px 9px;
   transform: translate(calc(-100% + 11px), -50%);
+}
+
+/* On a region map the name is over the place's drawing, which grows with the map */
+.atlas-pin.above {
+  flex-direction: row;
+  padding: 1px 8px 1px 5px;
+  transform: translate(-50%, calc(-100% - 2.4cqw));
+}
+
+.atlas-pin.above.flip {
+  transform: translate(-85%, calc(-100% - 2.4cqw));
+}
+
+.land-frame {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.land-box {
+  display: flex;
+  overflow: hidden;
+}
+
+.land-sheet {
+  position: relative;
+  flex: none;
+  margin: auto;
+  container-type: inline-size;
+}
+
+.land-picture {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.land-picture svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.land-shapes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.land-shapes path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  touch-action: none;
+}
+
+.land-shapes .land-area {
+  fill: transparent;
+  fill-rule: evenodd;
+  cursor: pointer;
+}
+
+.land-shapes .land-area.selected {
+  cursor: move;
+}
+
+.land-shapes .land-line {
+  stroke: transparent;
+  stroke-width: 16px;
+  cursor: pointer;
+}
+
+.land-shapes .land-chosen {
+  stroke: var(--accent-purple);
+  stroke-width: 2px;
+  stroke-dasharray: 6 4;
+  pointer-events: none;
+}
+
+.land-sheet .atlas-pin {
+  cursor: move;
+  touch-action: none;
+}
+
+.land-handle {
+  position: absolute;
+  z-index: 3;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 2px solid var(--accent-purple);
+  border-radius: 50%;
+  background: #fff;
+  transform: translate(-50%, -50%);
+  cursor: move;
+  touch-action: none;
+}
+
+.land-handle.half {
+  width: 10px;
+  height: 10px;
+  opacity: 0.65;
+  background: var(--accent-purple);
+}
+
+.land-tools[inert] {
+  opacity: 0.55;
+}
+
+.atlas-edit .land-tools {
+  display: grid;
+  gap: 10px;
+}
+
+.atlas-pages.land-list {
+  max-height: none;
+}
+
+.land-details {
+  display: grid;
+  gap: 8px;
+  padding: 8px 4px 12px 12px;
+}
+
+.atlas-edit summary {
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.land-notes {
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--text-secondary);
 }
 
 .atlas-pin:active,

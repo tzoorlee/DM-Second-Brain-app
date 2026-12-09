@@ -6,11 +6,16 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import type { AtlasAction } from '../api/atlas/route';
 import { atlasApi } from '../components/atlas/api';
 import DrawPanel from '../components/atlas/DrawPanel';
-import { mapOf, startDrawing } from '../components/atlas/drawing';
+import { knownToPlayers, mapOf, startDrawing } from '../components/atlas/drawing';
 import EditPanel from '../components/atlas/EditPanel';
 import MapForm from '../components/atlas/MapForm';
 import MapView, { PARTY, Point } from '../components/atlas/MapView';
 import PlaceCard from '../components/atlas/PlaceCard';
+import { saveRegion } from '../components/atlas/region-picture';
+import { change as changeLand } from '../components/atlas/region-edit';
+import RegionMap from '../components/atlas/RegionMap';
+import RegionPanel from '../components/atlas/RegionPanel';
+import { isChanged, useRegion } from '../components/atlas/useRegion';
 import { placesIn, slugOf } from '../components/atlas/geometry';
 import { ModeSwitch } from '../components/EntitySheet';
 import { latestRequest } from '../components/latest-request';
@@ -19,6 +24,7 @@ import { useWiki } from '../components/useWiki';
 import VaultSetup from '../components/VaultSetup';
 import type { AtlasView, ImageVersion, PinView } from '../utils/atlas';
 import type { CampaignsInfo } from '../utils/campaigns';
+import type { Geography } from '../utils/region/geography';
 import type { Drawing } from '../utils/watabou';
 
 type VaultInfo = { ok: true } | { ok: false; problem: string; message: string };
@@ -46,6 +52,11 @@ function Atlas() {
   const [selected, setSelected] = useState<string | null>(null);
   const [placing, setPlacing] = useState<string | null>(null);
   const [point, setPoint] = useState<Point | null>(null);
+  // The land being drawn, with what is chosen on it and, when asked for, the players' version
+  const region = useRegion();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [playersLand, setPlayersLand] = useState<Geography | null>(null);
+  const [fromWiki, setFromWiki] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const requests = useRef(latestRequest());
@@ -135,6 +146,8 @@ function Atlas() {
   // What was read in DM view is gone the moment Player Safe is on
   const atlas = answer && (dmMode || answer.mode === 'player') ? answer.atlas : null;
   const map = atlas?.maps.find(m => m.id === mapId) ?? atlas?.maps[0] ?? null;
+  // Open in DM view until it is closed, also after a moment in Player Safe
+  const land = dmMode && atlas ? region.land : null;
   const editing = dmMode && panel === 'edit' && map !== null;
   const adding = dmMode && panel === 'new';
   const isPlace = dmMode && entity !== null && placesIn([entity]).length > 0;
@@ -162,6 +175,7 @@ function Atlas() {
     setAnswer(null);
     setError('');
     show('card');
+    setPlayersLand(null);
     wiki.setMode(next);
   };
 
@@ -225,6 +239,77 @@ function Atlas() {
     return id;
   };
 
+  const openLand = (...args: Parameters<typeof region.open>) => {
+    setChosen(null);
+    setPlayersLand(null);
+    setError('');
+    return region.open(...args);
+  };
+
+  const newLand = (name: string, page: string | null) => {
+    const next = openLand({ id: null, name, place: page });
+    // Without a key the answer says so, and the DM can go on by hand
+    region.ask(next, null);
+  };
+
+  const saveLand = async () => {
+    if (!land) return;
+    const { now } = land.history;
+    let id = '';
+    const done = await edit(async () => {
+      try {
+        id = await saveRegion(land, now);
+      } catch (err) {
+        if (!land.id || !/no longer exists|picture of its own/.test((err as Error).message)) throw err;
+        region.update(land.key, () => ({ id: null }));
+        throw new Error('That map was deleted or has another picture now. Save again to keep this land as a new map.');
+      }
+      // Saved: from now on it is this map, also if Player Safe is on
+      region.update(land.key, () => ({ id, saved: now }));
+      return readAsDm();
+    });
+    if (!done) return;
+    region.close();
+    setMapId(id);
+    show('card');
+  };
+
+  // The land of the open map, to edit it or only to draw its pictures again
+  const withLand = async (then: 'edit' | 'redraw') => {
+    if (!map) return;
+    const { id, name } = map;
+    const place = map.place?.page ?? null;
+    let geography: Geography | null = null;
+    const done = await edit(async () => {
+      geography = await atlasApi.readRegion(id);
+      if (then === 'redraw') await saveRegion({ id, name, place }, geography);
+      return readAsDm();
+    });
+    if (done && geography && then === 'edit') openLand({ id, name, place }, geography);
+  };
+
+  const viewAsPlayers = async (on: boolean) => {
+    setPlayersLand(null);
+    if (!on || !land) return;
+    await edit(async () => {
+      const { geography } = await atlasApi.playersRegion(land.history.now);
+      if (readMode() === 'dm') setPlayersLand(geography);
+      return null;
+    });
+  };
+
+  const places = placesIn(wiki.entities);
+  const pagesOf = (slug: string) => wiki.entities.filter(e => slugOf(e.relativePath) === slug);
+  const landProps = {
+    titleOf: (slug: string) => pagesOf(slug)[0]?.title ?? `${slug} (missing)`,
+    isHidden: (slug: string) => !pagesOf(slug).length || !pagesOf(slug).every(knownToPlayers),
+    selected: chosen,
+    onSelect: setChosen,
+    onChange: (next: Geography) => {
+      if (land) region.update(land.key, l => ({ history: changeLand(l.history, next) }));
+    },
+  };
+
   const select = (pin: PinView) => {
     if (editing) {
       setSelected(pin.page);
@@ -239,16 +324,18 @@ function Atlas() {
   return (
     <div className="atlas-screen">
       <header className="table-header atlas-header glass">
-        <Link href={asked.table ? '/table' : '/'} className="studio-back">← {asked.table ? 'Table' : 'Dashboard'}</Link>
+        <Link href={asked.table ? '/table' : '/'} className="studio-back" onClick={e => {
+          if (region.land && isChanged(region.land) && !window.confirm('Leave the Atlas? A map you are working on is not saved.')) e.preventDefault();
+        }}>← {asked.table ? 'Table' : 'Dashboard'}</Link>
         <h1>Atlas</h1>
-        {map && atlas && (
+        {map && atlas && !land && (
           <select value={map.id} onChange={e => openMap(e.target.value)} aria-label="Map">
             {atlas.maps.map(m => <option key={m.id} value={m.id}>{m.name}{m.shown === false ? ' · DM only' : ''}</option>)}
           </select>
         )}
-        {map?.up && <button type="button" className="secondary" onClick={() => openMap(map.up!)}>↑ Up</button>}
+        {map?.up && !land && <button type="button" className="secondary" onClick={() => openMap(map.up!)}>↑ Up</button>}
         <span className="atlas-space" />
-        {dmMode && atlas && (
+        {dmMode && atlas && !land && (
           <>
             {map && <button type="button" className="secondary" aria-pressed={editing} onClick={() => show(editing ? 'card' : 'edit')}>{editing ? 'Done' : 'Edit'}</button>}
             <button type="button" className="secondary" aria-pressed={adding} onClick={() => show(adding ? 'card' : 'new')}>+ Map</button>
@@ -260,7 +347,11 @@ function Atlas() {
       <main className="panel glass atlas-main" aria-label="Map">
         {!dmMode && <div className="mode-banner">Player Safe · DM secrets are hidden</div>}
         {error && <p className="studio-error atlas-error" role="alert">{error}</p>}
-        {map && atlas ? (
+        {land ? (
+          <div className="land-tools land-frame" inert={land.asking || busy}>
+            <RegionMap key={land.key} geography={playersLand ?? land.history.now} readOnly={playersLand !== null} {...landProps} />
+          </div>
+        ) : map && atlas ? (
           <MapView
             key={`${map.id}-${mode}`}
             map={map}
@@ -277,19 +368,49 @@ function Atlas() {
         ) : atlas && (
           <div className="atlas-empty">
             <h2>{dmMode ? 'No maps yet' : 'No maps to show'}</h2>
-            {dmMode && <p>Add a picture from any map maker, or a photo of a drawing, then pin your wiki pages on it.</p>}
+            {dmMode && <p>Draw one from your wiki, or add a picture from any map maker and pin your pages on it.</p>}
             {dmMode && !adding && <button type="button" onClick={() => show('new')}>+ Map</button>}
           </div>
         )}
       </main>
 
-      <aside className="panel glass atlas-side" aria-label={editing || adding ? 'Edit the atlas' : 'Place'}>
+      <aside className="panel glass atlas-side" aria-label={editing || adding || land ? 'Edit the atlas' : 'Place'}>
         <div className="panel-content">
-          {adding ? (
+          {land ? (
+            <RegionPanel
+              key={land.key}
+              land={land}
+              region={region}
+              places={places}
+              busy={busy}
+              playersView={playersLand !== null}
+              onPlayersView={viewAsPlayers}
+              onSave={saveLand}
+              {...landProps}
+            />
+          ) : adding ? (
             <>
               <h2>New map</h2>
+              <div className="atlas-actions" role="group" aria-label="Start from">
+                <button type="button" className="secondary" aria-pressed={!fromWiki} onClick={() => setFromWiki(false)}>From a picture</button>
+                <button type="button" className="secondary" aria-pressed={fromWiki} onClick={() => setFromWiki(true)}>From the wiki</button>
+              </div>
+              {fromWiki && <p className="atlas-hint">The AI reads your places and proposes the land; you correct it on the map. For a region or the whole world.</p>}
               <p className="atlas-hint">Only you see it until you show it to the players.</p>
-              <MapForm entities={wiki.entities} withFile busy={busy} submitLabel={busy ? 'Adding…' : 'Add the map'} onSubmit={create} onCancel={() => show('card')} />
+              {fromWiki ? (
+                <MapForm
+                  key="wiki"
+                  entities={wiki.entities}
+                  withFile={false}
+                  busy={busy}
+                  submitLabel="Ask the AI"
+                  onSubmit={newLand}
+                  other={{ label: 'Start empty', onSubmit: (name, page) => openLand({ id: null, name, place: page }) }}
+                  onCancel={() => show('card')}
+                />
+              ) : (
+                <MapForm key="picture" entities={wiki.entities} withFile busy={busy} submitLabel={busy ? 'Adding…' : 'Add the map'} onSubmit={create} onCancel={() => show('card')} />
+              )}
             </>
           ) : editing && atlas ? (
             <EditPanel
@@ -304,6 +425,7 @@ function Atlas() {
               onPick={pick}
               onChange={change}
               onImage={replaceImage}
+              onLand={withLand}
             />
           ) : panel === 'draw' && isPlace && draft && atlas ? (
             <DrawPanel

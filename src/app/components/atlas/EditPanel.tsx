@@ -23,10 +23,12 @@ interface EditPanelProps {
   onPick: (key: string) => void;
   onChange: (action: AtlasAction) => void;
   onImage: (version: ImageVersion, file: File) => void;
+  // For a map drawn from its land
+  onLand: (then: 'edit' | 'redraw') => void;
 }
 
 // Pins and settings of the open map, in DM view only
-export default function EditPanel({ map, party, entities, busy, selected, placing, point, onPick, onChange, onImage }: EditPanelProps) {
+export default function EditPanel({ map, party, entities, busy, selected, placing, point, onPick, onChange, onImage, onLand }: EditPanelProps) {
   const [query, setQuery] = useState('');
   const [deleting, setDeleting] = useState(false);
 
@@ -55,6 +57,18 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
 
   return (
     <div className="atlas-edit">
+      {map.region && (
+        <>
+          <button type="button" disabled={busy} onClick={() => onLand('edit')}>Edit the land</button>
+          <p className="atlas-hint">Move coasts and roads, or add what is new in the wiki.</p>
+          {map.region.outdated && (
+            <div className="atlas-chosen">
+              <span>The players&apos; picture is out of date: what they know has changed. Once redrawn, show it to them again.</span>
+              <button type="button" disabled={busy} onClick={() => onLand('redraw')}>{busy ? 'Working…' : 'Redraw it'}</button>
+            </div>
+          )}
+        </>
+      )}
       {pin && (
         <div className="atlas-chosen">
           <strong>{pin.title}</strong>
@@ -97,7 +111,7 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
         Show to players
       </label>
       <p className="atlas-hint">
-        The app can&apos;t hide what is drawn in the picture. {map.hasPlayersImage ? 'Players see their own version.' : 'If it shows secrets, add a version for players.'}
+        {map.region ? 'Their picture is drawn without hidden places.' : 'The app can’t hide what is drawn in the picture.'} {map.hasPlayersImage ? 'Players see their own version.' : 'If it shows secrets, add a version for players.'}
       </p>
       {map.shown && placeHidden && <p className="studio-error">Players don&apos;t see this map yet: they don&apos;t know the place it belongs to.</p>}
       {picture(map.hasPlayersImage ? 'Replace the players’ version' : 'Add a version for players', 'players')}
@@ -115,7 +129,7 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
         submitLabel="Save"
         onSubmit={(name, page) => onChange({ action: 'update', id: map.id, name, place: page })}
       />
-      {picture('Replace the picture (pins stay)', 'dm')}
+      {picture(map.region ? 'Use another picture (pins stay, the land is lost)' : 'Replace the picture (pins stay)', 'dm')}
       {deleting ? (
         <div className="atlas-chosen">
           <span>Delete this map, its pictures and its pins? This can&apos;t be undone. Wiki pages stay.</span>

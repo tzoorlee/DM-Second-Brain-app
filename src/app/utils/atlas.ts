@@ -91,6 +91,8 @@ export interface MapView {
   // A map with a pin for this map's place
   up: string | null;
   pins: PinView[];
+  // The picture has a drawing at each pin, from the land: names go over it
+  above: boolean;
   // DM view only
   shown?: boolean;
   hasPlayersImage?: boolean;
@@ -177,6 +179,7 @@ export function atlasView(mode: SearchMode): AtlasView {
       name: map.name,
       place: map.place === null ? null : page(map.place),
       v: fs.statSync(imagePath(imageFor(map, mode)!), { throwIfNoEntry: false })?.mtimeMs ?? 0,
+      above: map.region !== null,
       up: maps.find(m => m.id !== map.id && map.place !== null && m.pins.some(p => p.page === map.place))?.id ?? null,
       pins: map.pins.filter(p => wiki.seesPage(p.page)).map(p => ({
         ...page(p.page),

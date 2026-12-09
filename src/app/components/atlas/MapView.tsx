@@ -204,6 +204,8 @@ export default function MapView({ map, mode, party, selected, editing, point, on
   });
 
   const width = fitWidth(box, image) * zoom;
+  // A region map has a drawing at each place: the name goes over it
+  const above = map.above;
   return (
     <div className="atlas-map">
       <div
@@ -234,7 +236,7 @@ export default function MapView({ map, mode, party, selected, editing, point, on
             <Spot
               key={pin.page}
               {...spot(pin.page, pin)}
-              className={`atlas-pin${pin.map ? ' has-map' : ''}${pin.hidden ? ' hidden-pin' : ''}`}
+              className={`atlas-pin${above ? ' above' : ''}${pin.map ? ' has-map' : ''}${pin.hidden ? ' hidden-pin' : ''}`}
               title={pin.relativePath === null ? 'This page is no longer in the wiki' : pin.hidden ? 'Hidden from players' : undefined}
               onSelect={() => onSelect(pin)}
             >
