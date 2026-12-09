@@ -7,6 +7,12 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.20.1] - 2026-12-10
+
+### Fixed
+
+- Roads join at their crossings, and a village's roads run into its open space, instead of cutting each other with their edges.
+
 ## [0.20.0] - 2026-12-10
 
 ### Added
