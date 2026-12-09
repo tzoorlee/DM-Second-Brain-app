@@ -143,3 +143,4 @@ look; whether the region editor's code is shared or copied.
 
 Interiors of significant places (the DM's wish, 2026-12-10). Villages with this engine.
 Showing the vector drawing directly in the Atlas for sharper zoom.
+Better bridges: one whole bridge across the river, not two broken pieces (the DM, 2026-12-10).
