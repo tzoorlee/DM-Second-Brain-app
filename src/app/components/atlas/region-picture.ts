@@ -1,18 +1,21 @@
+import { CITY_HEIGHT, CITY_SCALE, CITY_WIDTH, drawCity } from '../../utils/city/draw';
+import type { CityPlan } from '../../utils/city/plan';
 import { drawRegion, HEIGHT, WIDTH } from '../../utils/region/draw';
 import type { Geography } from '../../utils/region/geography';
 import { atlasApi } from './api';
 
-const SCALE = 2;
+// A region is 3000 × 2000; a city 4500 × 3000, for its small houses
+const REGION_SCALE = 2;
 
-// The land as a JPEG, in base64. Drawn by the browser: nothing leaves this computer.
-async function toPicture(geography: Geography): Promise<string> {
-  const url = URL.createObjectURL(new Blob([drawRegion(geography)], { type: 'image/svg+xml' }));
+// A drawing as a JPEG, in base64. Drawn by the browser: nothing leaves this computer.
+async function toPicture(svg: string, width: number, height: number): Promise<string> {
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   try {
     const image = new Image();
     image.src = url;
     await image.decode();
     const canvas = document.createElement('canvas');
-    [canvas.width, canvas.height] = [WIDTH * SCALE, HEIGHT * SCALE];
+    [canvas.width, canvas.height] = [width, height];
     canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
     return canvas.toDataURL('image/jpeg', 0.92).split(',')[1];
   } catch {
@@ -22,18 +25,35 @@ async function toPicture(geography: Geography): Promise<string> {
   }
 }
 
+// A page shown or hidden while drawing: the players' picture is drawn again once
+async function twice<T>(send: () => Promise<T>): Promise<T> {
+  try {
+    return await send();
+  } catch (err) {
+    if (!/meanwhile/.test((err as Error).message)) throw err;
+    return send();
+  }
+}
+
+const regionPicture = (g: Geography) => toPicture(drawRegion(g), WIDTH * REGION_SCALE, HEIGHT * REGION_SCALE);
+const cityPicture = (plan: CityPlan) => toPicture(drawCity(plan), CITY_WIDTH * CITY_SCALE, CITY_HEIGHT * CITY_SCALE);
+
 // Draws both pictures and saves them with the land. Answers the map's id.
 export async function saveRegion(map: { id: string | null; name: string; place: string | null }, geography: Geography): Promise<string> {
-  const image = await toPicture(geography);
-  const send = async () => {
+  const image = await regionPicture(geography);
+  const { id } = await twice(async () => {
     const players = await atlasApi.playersRegion(geography);
-    return atlasApi.saveRegion({ id: map.id, name: map.name, place: map.place, geography, image, playersImage: await toPicture(players.geography), playersKey: players.key });
-  };
-  try {
-    return (await send()).id;
-  } catch (err) {
-    // A page was shown or hidden while drawing
-    if (!/meanwhile/.test((err as Error).message)) throw err;
-    return (await send()).id;
-  }
+    return atlasApi.saveRegion({ id: map.id, name: map.name, place: map.place, geography, image, playersImage: await regionPicture(players.geography), playersKey: players.key });
+  });
+  return id;
+}
+
+// The same for a city. `replace`: the map has a picture of its own, which the DM said to replace.
+export async function saveCity(map: { id: string | null; name: string; place: string | null }, plan: CityPlan, replace = false): Promise<string> {
+  const image = await cityPicture(plan);
+  const { id } = await twice(async () => {
+    const players = await atlasApi.playersCity(plan);
+    return atlasApi.saveCity({ id: map.id, name: map.name, place: map.place, plan, image, playersImage: await cityPicture(players.plan), playersKey: players.key, replace });
+  });
+  return id;
 }

@@ -25,10 +25,11 @@ interface EditPanelProps {
   onImage: (version: ImageVersion, file: File) => void;
   // For a map drawn from its land
   onLand: (then: 'edit' | 'redraw') => void;
+  onCity: (then: 'edit' | 'redraw') => void;
 }
 
 // Pins and settings of the open map, in DM view only
-export default function EditPanel({ map, party, entities, busy, selected, placing, point, onPick, onChange, onImage, onLand }: EditPanelProps) {
+export default function EditPanel({ map, party, entities, busy, selected, placing, point, onPick, onChange, onImage, onLand, onCity }: EditPanelProps) {
   const [query, setQuery] = useState('');
   const [deleting, setDeleting] = useState(false);
 
@@ -66,6 +67,23 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
               <span>The players&apos; picture is out of date: what they know has changed. Once redrawn, show it to them again.</span>
               <button type="button" disabled={busy} onClick={() => onLand('redraw')}>{busy ? 'Working…' : 'Redraw it'}</button>
             </div>
+          )}
+        </>
+      )}
+      {map.city && (
+        <>
+          <button type="button" disabled={busy} onClick={() => onCity('edit')}>Edit the city</button>
+          <p className="atlas-hint">Move the square, districts, gates and places; name what players know.</p>
+          {map.city.outdated && (
+            <div className="atlas-chosen">
+              <span>The players&apos; picture is out of date: what they know has changed. Once redrawn, show it to them again.</span>
+              <button type="button" disabled={busy} onClick={() => onCity('redraw')}>{busy ? 'Working…' : 'Redraw it'}</button>
+            </div>
+          )}
+          {map.city.unplanned.length > 0 && (
+            <p className="atlas-hint">
+              Not on the city&apos;s plan, so where the old picture had them: {map.city.unplanned.map(page => map.pins.find(p => p.page === page)?.title ?? page).join(', ')}. Move them, or add them in the city.
+            </p>
           )}
         </>
       )}
@@ -111,11 +129,11 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
         Show to players
       </label>
       <p className="atlas-hint">
-        {map.region ? 'Their picture is drawn without hidden places.' : 'The app can’t hide what is drawn in the picture.'} {map.hasPlayersImage ? 'Players see their own version.' : 'If it shows secrets, add a version for players.'}
+        {map.region || map.city ? 'Their picture is drawn without hidden places.' : 'The app can’t hide what is drawn in the picture.'} {map.hasPlayersImage ? 'Players see their own version.' : 'If it shows secrets, add a version for players.'}
       </p>
       {map.shown && placeHidden && <p className="studio-error">Players don&apos;t see this map yet: they don&apos;t know the place it belongs to.</p>}
       {picture(map.hasPlayersImage ? 'Replace the players’ version' : 'Add a version for players', 'players')}
-      {map.hasPlayersImage && !map.region && (
+      {map.hasPlayersImage && !map.region && !map.city && (
         <button type="button" className="secondary" disabled={busy} onClick={() => onChange({ action: 'remove-players-image', id: map.id })}>Remove the players’ version</button>
       )}
 
@@ -129,7 +147,10 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
         submitLabel="Save"
         onSubmit={(name, page) => onChange({ action: 'update', id: map.id, name, place: page })}
       />
-      {picture(map.region ? 'Use another picture (pins stay, the land and the players’ picture are lost)' : 'Replace the picture (pins stay)', 'dm')}
+      {picture(
+        map.region ? 'Use another picture (pins stay, the land and the players’ picture are lost)' : map.city ? 'Use another picture (pins stay, the city’s plan and the players’ picture are lost)' : 'Replace the picture (pins stay)',
+        'dm',
+      )}
       {deleting ? (
         <div className="atlas-chosen">
           <span>Delete this map, its pictures and its pins? This can&apos;t be undone. Wiki pages stay.</span>

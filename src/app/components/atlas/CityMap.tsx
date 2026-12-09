@@ -1,0 +1,145 @@
+'use client';
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CITY_HEIGHT, CITY_WIDTH, drawCity } from '../../utils/city/draw';
+import type { CityPlan } from '../../utils/city/plan';
+import { findItem, moveItem } from './city-edit';
+import { fitWidth } from './geometry';
+
+interface CityMapProps {
+  plan: CityPlan;
+  // A square, district or gate by id, or a place by page
+  selected: string | null;
+  titleOf: (page: string) => string;
+  isHidden: (page: string) => boolean;
+  // What players get: nothing to move
+  readOnly: boolean;
+  onSelect: (key: string | null) => void;
+  onChange: (next: CityPlan) => void;
+}
+
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-0.5, 0], ArrowRight: [0.5, 0], ArrowUp: [0, -0.5], ArrowDown: [0, 0.5] };
+
+// The city, built again at every change, with handles on the points it is built around
+export default function CityMap({ plan, selected, titleOf, isHidden, readOnly, onSelect, onChange }: CityMapProps) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  const drag = useRef<{ x: number; y: number; id: string; moved: boolean } | null>(null);
+  const [moving, setMoving] = useState<CityPlan | null>(null);
+  const p = moving ?? plan;
+  // Only numbers and the app's own drawings: no text of the wiki or of the AI gets in here
+  const picture = useMemo(() => ({ __html: drawCity(p, { paper: !moving }) }), [p, moving]);
+
+  useEffect(() => {
+    const el = boxRef.current!;
+    const observer = new ResizeObserver(() => setBox({ w: el.offsetWidth, h: el.offsetHeight }));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Moved by how far the mouse went from where the item was
+  const moved = (e: React.PointerEvent): CityPlan | null => {
+    const d = drag.current;
+    if (!d) return null;
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 3) d.moved = true;
+    const from = findItem(plan, d.id);
+    if (!d.moved || !from) return null;
+    const r = sheetRef.current!.getBoundingClientRect();
+    return moveItem(plan, d.id, from.x + ((e.clientX - d.x) / r.width) * 100, from.y + ((e.clientY - d.y) / r.height) * 100);
+  };
+
+  const handle = (id: string) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      e.stopPropagation();
+      onSelect(id);
+      if (e.button !== 0 || readOnly) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      drag.current = { x: e.clientX, y: e.clientY, id, moved: false };
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const next = moved(e);
+      if (next) setMoving(next);
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      const next = moved(e);
+      drag.current = null;
+      setMoving(null);
+      if (next) onChange(next);
+    },
+    onPointerCancel: () => {
+      drag.current = null;
+      setMoving(null);
+    },
+    onClick: () => onSelect(id),
+    onKeyDown: (e: React.KeyboardEvent) => {
+      const by = ARROWS[e.key];
+      const from = findItem(plan, id);
+      if (!by || !from || readOnly || e.metaKey || e.ctrlKey || e.altKey) return;
+      e.preventDefault();
+      onChange(moveItem(plan, id, from.x + by[0], from.y + by[1]));
+    },
+  });
+
+  const width = fitWidth(box, { w: CITY_WIDTH, h: CITY_HEIGHT });
+  const flip = (x: number) => (x > 85 ? ' flip' : '');
+
+  return (
+    <div ref={boxRef} className="atlas-map land-box" onPointerDown={() => onSelect(null)}>
+      <div ref={sheetRef} className="land-sheet" style={{ width, height: (width * CITY_HEIGHT) / CITY_WIDTH }}>
+        <div className="land-picture" dangerouslySetInnerHTML={picture} />
+        {p.districts.map(d => d.name && (
+          <button
+            key={d.id}
+            type="button"
+            className={`city-label${d.known ? ' known' : ''}${d.id === selected ? ' selected' : ''}`}
+            style={{ left: `${d.x}%`, top: `${d.y}%` }}
+            aria-pressed={d.id === selected}
+            title={readOnly ? undefined : d.known ? 'Known to players' : 'Only you see this name'}
+            {...handle(d.id)}
+          >
+            {d.name}{d.guess && !readOnly ? ' ?' : ''}
+          </button>
+        ))}
+        {p.gates.filter(g => g.name || !readOnly).map(g => (
+          <button
+            key={g.id}
+            type="button"
+            className={`city-label gate${g.known ? ' known' : ''}${g.id === selected ? ' selected' : ''}${g.name ? '' : ' nameless'}`}
+            style={{ left: `${g.x}%`, top: `${g.y}%` }}
+            aria-pressed={g.id === selected}
+            aria-label={g.name || 'A gate'}
+            {...handle(g.id)}
+          >
+            {g.name}
+          </button>
+        ))}
+        {!readOnly && p.squares.map((s, i) => (
+          <button
+            key={s.id}
+            type="button"
+            className={`land-handle city-square${s.id === selected ? ' selected' : ''}`}
+            style={{ left: `${s.x}%`, top: `${s.y}%` }}
+            aria-label={i ? `Square ${i + 1}` : 'Main square'}
+            title={i ? 'A square' : 'The main square: the city grows around it'}
+            {...handle(s.id)}
+          />
+        ))}
+        {p.places.map(q => (
+          <button
+            key={q.page}
+            type="button"
+            className={`atlas-pin above${isHidden(q.page) ? ' hidden-pin' : ''}${q.page === selected ? ' selected' : ''}${flip(q.x)}`}
+            style={{ left: `${q.x}%`, top: `${q.y}%` }}
+            aria-pressed={q.page === selected}
+            title={isHidden(q.page) ? 'Hidden from players' : undefined}
+            {...handle(q.page)}
+          >
+            <i aria-hidden="true" />
+            <span>{titleOf(q.page)}{q.guess && !readOnly ? ' ?' : ''}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

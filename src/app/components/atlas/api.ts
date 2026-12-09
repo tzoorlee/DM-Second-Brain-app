@@ -1,6 +1,7 @@
 import type { AtlasAction } from '../../api/atlas/route';
 import type { AtlasView, ImageVersion, MapView } from '../../utils/atlas';
 import type { Suggestion } from '../../utils/drawing-ai';
+import type { CityProposal } from '../../utils/city-ai';
 import type { Proposal } from '../../utils/region-ai';
 import type { CityPlan } from '../../utils/city/plan';
 import type { Geography } from '../../utils/region/geography';
@@ -33,6 +34,7 @@ export const atlasApi = {
   saveRegion: (region: { id: string | null; name: string; place: string | null; geography: Geography; image: string; playersImage: string; playersKey: string }) =>
     post<{ id: string }>('/api/atlas/region', { action: 'save', ...region }),
   proposeRegion: (place: string | null, current: Geography | null, request: string | null) => post<Proposal>('/api/atlas/region/propose', { place, current, request }),
+  proposeCity: (place: string, current: CityPlan | null, request: string | null) => post<CityProposal>('/api/atlas/city/propose', { place, current, request }),
   readCity: (id: string) => answer<CityPlan>(fetch(`/api/atlas/city?${new URLSearchParams({ id, mode: 'dm' })}`)),
   playersCity: (plan: CityPlan) => post<{ plan: CityPlan; key: string }>('/api/atlas/city', { action: 'players', plan }),
   saveCity: (city: { id: string | null; name: string; place: string | null; plan: CityPlan; image: string; playersImage: string; playersKey: string; replace: boolean }) =>

@@ -232,6 +232,17 @@ export default function MapView({ map, mode, party, selected, editing, point, on
             }}
             onError={() => setFailed(true)}
           />
+          {/* Names of districts and gates, under the pins: only those players know, in Player Safe */}
+          {image.w > 0 && map.labels.map(label => (
+            <span
+              key={label.id}
+              className={`city-label${label.kind === 'gate' ? ' gate' : ''}${label.known === false ? ' unknown' : ' known'}`}
+              style={{ left: `${label.x}%`, top: `${label.y}%` }}
+              title={label.known === false ? 'Only you see this name' : undefined}
+            >
+              {label.name}
+            </span>
+          ))}
           {image.w > 0 && map.pins.map(pin => (
             <Spot
               key={pin.page}
