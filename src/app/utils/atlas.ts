@@ -562,7 +562,8 @@ export function saveCity({ id, name, place, plan, image, playersImage, playersKe
     place: old ? old.place : place !== null && wikiFor('dm').find(toSlug(place)) ? toSlug(place) : null,
     image: `${mapId}.${ext}`,
     playersImage: `${mapId}-players.${playersExt}`,
-    shown: false,
+    // The same players' picture: a name marked known needs no new showing
+    shown: old?.city?.key === key ? old.shown : false,
     drawing: null,
     region: null,
     city: { pages: players.places.map(p => p.page), key },
@@ -571,7 +572,7 @@ export function saveCity({ id, name, place, plan, image, playersImage, playersKe
       ...(old?.pins ?? []).filter(pin => !gone(pin.page) && !plan.places.some(p => p.page === pin.page)),
     ],
   };
-  if (old?.shown) {
+  if (old?.shown && !map.shown) {
     old.shown = false;
     saveAtlas(atlas);
   }

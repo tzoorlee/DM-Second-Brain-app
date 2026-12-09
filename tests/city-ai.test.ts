@@ -68,6 +68,15 @@ describe('city proposals', () => {
     expect(prompts[0]).not.toMatch(/An inn of another city|Hidden atlas name|x{4001}/);
   });
 
+  it('never decides by itself what players know', async () => {
+    idea = { ...IDEA, districts: [{ ...IDEA.districts[0], known: true }, { ...IDEA.districts[0], name: 'Lo Staio', known: true }], gates: [{ ...IDEA.gates[0], known: true }] };
+    expect((await post({})).body.plan.districts.map((d: { known: boolean }) => d.known)).toEqual([false, false]);
+    const current = { ...CURRENT, districts: [{ ...CURRENT.districts[0], name: 'La Pesa', known: true }] };
+    const { body } = await post({ current, request: 'More districts' });
+    expect(body.plan.districts.map((d: { name: string; known: boolean }) => [d.name, d.known])).toEqual([['La Pesa', true], ['Lo Staio', false]]);
+    expect(body.plan.gates[0].known).toBe(false);
+  });
+
   it('adds what is new and never moves the rest', async () => {
     const { body } = await post({ current: CURRENT });
     expect(body.plan).toEqual({ ...CURRENT, places: [...CURRENT.places, { page: 'shop', x: 60, y: 60, landmark: 'house', ...note }] });

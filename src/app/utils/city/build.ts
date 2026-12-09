@@ -188,9 +188,11 @@ export function buildCity(plan: CityPlan): City {
   const across: Point = [-towards[1], towards[0]];
   if (plan.water.kind === 'river') {
     const r = random(plan.seed, 'river');
+    // Beside the main square, on a side chosen by the seed
+    const aside = radius * 0.3 * (r() < 0.5 ? -1 : 1);
     river = Array.from({ length: 13 }, (_, k) => {
       const t = (k - 6) * 220;
-      const bend = (r() - 0.5) * 90 * Math.min(1, Math.abs(t) / 300);
+      const bend = aside + (r() - 0.5) * 90 * Math.min(1, Math.abs(t) / 300);
       return [centre[0] + towards[0] * t + across[0] * bend, centre[1] + towards[1] * t + across[1] * bend] as Point;
     });
   } else if (plan.water.kind === 'coast') {
@@ -349,14 +351,23 @@ export function buildCity(plan: CityPlan): City {
     }
   }
 
-  // Landmarks: as large as their cell allows
-  const cellOf = (p: Point) => cells.indexOf(cells.reduce((m, c) => (dist(c.seed, p) < dist(m.seed, p) ? c : m)));
+  // Landmarks: one to a cell, the nearest free one, at the place's point as far as its block allows
+  const taken = new Set<number>();
+  const cellFor = (p: Point) => {
+    const order = cells.map((c, i) => i).sort((a, b) => dist(cells[a].seed, p) - dist(cells[b].seed, p));
+    const free = order.slice(0, 12).find(i => !taken.has(i) && !cells[i].water && !cells[i].square) ?? order[0];
+    taken.add(free);
+    return free;
+  };
   const landmarks = plan.places
     .filter(p => p.landmark !== 'none')
     .map(p => {
-      const cell = cellOf(P(p.x, p.y));
+      const point = P(p.x, p.y);
+      const cell = cellFor(point);
       const poly = cells[cell].poly;
-      const at = middle(poly);
+      const inner = shrink(poly, () => 8, middle(poly));
+      let at = point;
+      for (let t = 0.1; inner.length > 2 && !inside(at, inner) && t <= 1; t += 0.1) at = lerp(point, middle(poly), t);
       const room = Math.min(...poly.map((a, k) => toSegment(at, a, poly[(k + 1) % poly.length])));
       const size = Math.max(6, Math.min(LANDMARK_SIZE[p.landmark], room * 0.75));
       const block = shrink(poly, () => (p.landmark === 'house' || p.landmark === 'inn' || p.landmark === 'tower' ? room * 0.35 : 6), at);

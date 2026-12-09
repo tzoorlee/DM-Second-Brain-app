@@ -70,6 +70,21 @@ describe('city drawing', () => {
     expect(drawCity(plan({ walls: false }))).not.toContain('rx="3"');
   });
 
+  it('keeps the river beside the main square', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const city = buildCity(plan({ seed, water: { kind: 'river', angle: 90, harbour: false } }));
+      expect(city.cells.some(c => c.square)).toBe(true);
+    }
+    expect(cityWarnings(plan({ water: { kind: 'river', angle: 90, harbour: false }, places: [{ page: 'p', x: 50, y: 50, landmark: 'house', ...note }] }))).toEqual([]);
+  });
+
+  it('gives each landmark a building of its own, under its pin', () => {
+    const p = plan({ places: [{ page: 'a', x: 60, y: 40, landmark: 'temple', ...note }, { page: 'b', x: 60.5, y: 40.5, landmark: 'inn', ...note }] });
+    const [a, b] = buildCity(p).landmarks;
+    expect(a.cell).not.toBe(b.cell);
+    expect(Math.hypot(a.at[0] - 900, a.at[1] - 400)).toBeLessThan(12);
+  });
+
   it('warns of places in the water or outside the walls', () => {
     const p = plan({ water: { kind: 'coast', angle: 0, harbour: false }, places: [{ page: 'wet', x: 99, y: 50, landmark: 'house', ...note }, { page: 'far', x: 50, y: 2, landmark: 'house', ...note }, { page: 'ok', x: 50, y: 50, landmark: 'house', ...note }] });
     expect(cityWarnings(p)).toEqual([{ id: 'wet', problem: 'water' }, { id: 'far', problem: 'outside' }]);

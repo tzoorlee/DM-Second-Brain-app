@@ -392,16 +392,18 @@ function Atlas() {
 
   // The plan of the open city map, to edit it or only to draw its pictures again
   const withCity = async (then: 'edit' | 'redraw') => {
-    if (!map?.place) return;
+    if (!map) return;
     const { id, name } = map;
-    const place = map.place.page;
+    const place = map.place?.page ?? null;
+    // The AI and the list of places start from the city's page
+    if (then === 'edit' && place === null) return setError('Give this map its city first, under “This map”.');
     let plan: CityPlan | null = null;
     const done = await edit(async () => {
       plan = await atlasApi.readCity(id);
       if (then === 'redraw') await saveCity({ id, name, place }, plan);
       return readAsDm();
     });
-    if (done && plan && then === 'edit') openCity({ id, name, place, replaces: false }, plan);
+    if (done && plan && then === 'edit' && place) openCity({ id, name, place, replaces: false }, plan);
   };
 
   const viewCityAsPlayers = async (on: boolean) => {

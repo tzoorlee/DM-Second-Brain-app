@@ -95,7 +95,14 @@ export async function proposeCity({ place, current, request }: { place: string; 
   }
   // A road or a neighbour is not a place in the city
   const outside = clean.plan.places.filter(p => !inside.has(p.page) && !current?.places.some(c => c.page === p.page));
-  const plan = { ...clean.plan, places: clean.plan.places.filter(p => p.page !== place && !outside.includes(p)) };
+  // Only the DM says what players know: a name stays known only if it already was
+  const keepKnown = (list: { name: string; known: boolean }[] | undefined) => <T extends { name: string }>(item: T) => ({ ...item, known: list?.some(c => c.known && c.name === item.name) ?? false });
+  const plan = {
+    ...clean.plan,
+    districts: clean.plan.districts.map(keepKnown(current?.districts)),
+    gates: clean.plan.gates.map(keepKnown(current?.gates)),
+    places: clean.plan.places.filter(p => p.page !== place && !outside.includes(p)),
+  };
   const dropped = [...clean.dropped, ...outside.map(p => `${p.page}: not inside the city`)];
   return { plan: current && !request ? addNewPlaces(current, plan) : plan, dropped };
 }

@@ -75,6 +75,15 @@ describe('city maps in the atlas', () => {
     expect(names('player')).toEqual([['Market', undefined]]);
   });
 
+  it('stays shown when only names change', () => {
+    const id = save();
+    updateMap(id, { shown: true });
+    save({ ...PLAN, gates: PLAN.gates.map(g => ({ ...g, known: true })) }, id);
+    expect(only('dm').shown).toBe(true);
+    save({ ...PLAN, seed: 9 }, id);
+    expect(only('dm').shown).toBe(false);
+  });
+
   it('replaces a picture by hand, keeping its pins, only when asked', () => {
     const id = createMap('Carda', 'carda', PNG);
     page('inn');
