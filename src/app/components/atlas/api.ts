@@ -36,7 +36,7 @@ export const atlasApi = {
   saveRegion: (region: { id: string | null; name: string; place: string | null; geography: Geography; image: string; playersImage: string; playersKey: string }) =>
     post<{ id: string }>('/api/atlas/region', { action: 'save', ...region }),
   proposeRegion: (place: string | null, current: Geography | null, request: string | null) => post<Proposal>('/api/atlas/region/propose', { place, current, request }),
-  proposeCity: (place: string, current: CityPlan | null, request: string | null) => post<CityProposal>('/api/atlas/city/propose', { place, current, request }),
+  proposeCity: (place: string, current: CityPlan | null, request: string | null, castle = false) => post<CityProposal>('/api/atlas/city/propose', { place, current, request, castle }),
   readCity: (id: string) => answer<CityPlan>(fetch(`/api/atlas/city?${new URLSearchParams({ id, mode: 'dm' })}`)),
   playersCity: (plan: CityPlan) => post<{ plan: CityPlan; key: string }>('/api/atlas/city', { action: 'players', plan }),
   proposeInterior: (place: string, current: InteriorPlan | null, request: string | null) => post<InteriorProposal>('/api/atlas/interior/propose', { place, current, request }),

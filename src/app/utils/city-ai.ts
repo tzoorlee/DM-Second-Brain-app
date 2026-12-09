@@ -3,7 +3,7 @@ import path from 'path';
 import { CampaignError } from './campaign-error';
 import { addNewPlaces, cleanCityPlan } from './city/check';
 import { CityPlan, DISTRICT_KINDS, freeCityId, LANDMARKS, SIZES, SURROUNDINGS } from './city/plan';
-import { linksTo, placesIn, placesInside, slugOf } from './places';
+import { linksTo, placesDirectlyIn, placesIn, placesInside, slugOf } from './places';
 import { EntitySummary, getEntity, searchEntities } from './search';
 import type { StudioModel } from './studio-ai';
 import { WORLD_BIBLE } from './studio-steps';
@@ -94,7 +94,7 @@ export async function proposeCity({ place, current, request, castle = false }: {
   if (!city) throw new CampaignError('That page is not in the wiki.', 404);
   // A castle's places are its buildings: what is inside them has a map of its own
   const fortress = current ? current.size === 'castle' : castle;
-  const pages = fortress ? placesIn(all).filter(e => slugOf(e.relativePath) === place || linksTo(e.frontmatter.location, place) || linksTo(e.frontmatter.region, place)) : placesInside(all, place);
+  const pages = fortress ? placesDirectlyIn(all, place) : placesInside(all, place);
   const inside = new Set(pages.map(e => slugOf(e.relativePath)));
   const near = around(all, city, inside);
   const missing = [...inside].filter(slug => slug !== place && !current?.places.some(p => p.page === slug) && !current?.surroundings.some(l => l.page === slug));

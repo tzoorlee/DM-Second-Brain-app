@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addCityPlace, addDistrict, addGate, addSquare, addSurrounding, moveItem, removeItem, setItem } from '../src/app/components/atlas/city-edit';
+import { addCityPlace, addDistrict, addGate, addSquare, addSurrounding, moveItem, removeItem, setCastle, setItem, setMoat } from '../src/app/components/atlas/city-edit';
 import { change, start, undo } from '../src/app/components/atlas/region-edit';
 import { defaultCity } from '../src/app/utils/city/check';
 import { CityPlanSchema } from '../src/app/utils/city/check';
@@ -62,5 +62,17 @@ describe('city editing', () => {
     expect(CityPlanSchema.safeParse(plan).success).toBe(true);
     const full = Array.from({ length: 30 }).reduce<CityPlan>(p => addSurrounding(p, 'fields'), PLAN);
     expect(addSurrounding(full, 'fields')).toBe(full);
+  });
+
+  it('turns a town into a castle and back, keeping its districts', () => {
+    const town = { ...defaultCity(5), walls: false };
+    const castle = setCastle(town, true);
+    expect(castle).toMatchObject({ size: 'castle', walls: true, districts: town.districts });
+    const back = setCastle({ ...castle, moat: true }, false);
+    expect(back.size).toBe('medium');
+    expect('moat' in back).toBe(false);
+    expect(back.districts).toEqual(town.districts);
+    expect(setMoat(castle, true).moat).toBe(true);
+    expect('moat' in setMoat({ ...castle, moat: true }, false)).toBe(false);
   });
 });

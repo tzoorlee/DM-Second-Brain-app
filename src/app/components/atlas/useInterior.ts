@@ -40,22 +40,30 @@ const groundOf = (plan: InteriorPlan) => plan.floors.find(f => f.level === 'grou
 export function useInterior() {
   const [inside, setInside] = useState<OpenInterior | null>(null);
   const keys = useRef(0);
+  const shown = useRef(0);
 
   const open = (map: { id: string | null; name: string; place: string; replaces: boolean }, plan: InteriorPlan | null = null) => {
     const now = plan ?? defaultInterior('house', newSeed());
     const next: OpenInterior = { ...map, key: ++keys.current, history: start(now), saved: plan, floor: groundOf(now), asking: false, notes: [], notBuilding: null, error: '' };
     setInside(next);
+    shown.current = next.key;
     return next;
   };
 
   const update = (key: number, to: (inside: OpenInterior) => Partial<OpenInterior>) => setInside(c => (c?.key === key ? { ...c, ...to(c) } : c));
 
-  // fresh: a new building from the wiki. Else, with a request, the building changed.
-  const ask = async (from: OpenInterior, request: string | null, fresh = false) => {
+  // fresh: a new building from the wiki. Else, with a request, the building changed. Answers
+  // 'castle' when the AI says the page is a castle, to draw from above.
+  const ask = async (from: OpenInterior, request: string | null, fresh = false): Promise<boolean | 'castle'> => {
     const { key, place, history: { now } } = from;
     update(key, () => ({ asking: true, notes: [], notBuilding: null, error: '' }));
     try {
       const idea = await atlasApi.proposeInterior(place, fresh ? null : now, request);
+      if (idea.castle) {
+        update(key, () => ({ asking: false, notBuilding: idea.castle }));
+        // Only for the building still open
+        return shown.current === key ? 'castle' : false;
+      }
       if (!idea.plan) {
         update(key, () => ({ asking: false, notBuilding: idea.notBuilding ?? 'The AI says this page is not a building.' }));
         return false;
@@ -75,7 +83,12 @@ export function useInterior() {
     }
   };
 
-  return { inside, open, ask, update, close: () => setInside(null) };
+  const close = () => {
+    shown.current = 0;
+    setInside(null);
+  };
+
+  return { inside, open, ask, update, close };
 }
 
 export type InteriorTools = ReturnType<typeof useInterior>;
