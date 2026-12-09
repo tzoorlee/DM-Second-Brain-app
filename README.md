@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.19.0-blue)
+![version](https://img.shields.io/badge/version-0.20.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -327,6 +327,13 @@ the others stay, and **Edit** lists them to check.
   once you tick **Known to players**.
 - Players' picture has the same streets and walls, and ordinary houses where a hidden place
   stands. **As players see it** shows it before you save.
+- **Villages** too: a village is the smallest size. Its houses stand along the roads in, around
+  an open space with a well, with yards and a few farms apart.
+- **Around**: the land around a village or a city, where the wiki says it is: salt pans, fields,
+  pasture, wood, vineyard, orchard, marsh, docks, a mill, a quarry, a graveyard. One with a page
+  carries that page's pin; players see plain land where its page is hidden from them.
+- Buildings, wells, mills and boats are drawn once, seen from above: **See every symbol**, in the
+  editor, shows them all.
 
 Or, on a place's card in DM view, **Draw its map** opens one of [Watabou's generators](https://watabou.github.io)
 already filled in: city, village, inn or house, cave, dungeon. Make your choices, or let the AI
