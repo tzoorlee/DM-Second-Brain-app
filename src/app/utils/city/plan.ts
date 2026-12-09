@@ -1,0 +1,76 @@
+// The plan of a city map: the few points the AI proposes and the DM moves. The app builds
+// the city around them (build.ts). Used by the server and the browser; checks in check.ts.
+
+export const SIZES = ['town', 'small', 'medium', 'large'] as const;
+export const DISTRICT_KINDS = ['market', 'rich', 'crafts', 'warehouses', 'homes', 'poor', 'harbour', 'temple', 'castle', 'park'] as const;
+export const LANDMARKS = ['palace', 'temple', 'inn', 'tower', 'warehouse', 'house', 'none'] as const;
+export const WATER = ['none', 'river', 'coast'] as const;
+
+export type Size = (typeof SIZES)[number];
+export type DistrictKind = (typeof DISTRICT_KINDS)[number];
+export type Landmark = (typeof LANDMARKS)[number];
+
+interface Note {
+  // The wiki doesn't say it
+  guess: boolean;
+  reason: string;
+}
+
+// Districts and gates are not wiki pages: players see their name only once the DM says
+// they know it
+interface Named extends Note {
+  id: string;
+  name: string;
+  known: boolean;
+}
+
+// Points in percent of the map
+export interface Square extends Note {
+  id: string;
+  x: number;
+  y: number;
+}
+
+export interface District extends Named {
+  kind: DistrictKind;
+  x: number;
+  y: number;
+  // A borough outside the walls
+  outside: boolean;
+}
+
+export interface Gate extends Named {
+  x: number;
+  y: number;
+  // The wiki page of the road it opens on
+  road: string | null;
+}
+
+export interface CityPlace extends Note {
+  page: string;
+  x: number;
+  y: number;
+  landmark: Landmark;
+}
+
+export interface CityPlan {
+  version: 1;
+  seed: number;
+  size: Size;
+  walls: boolean;
+  // angle, in degrees from the east, counterclockwise: where the river comes from, or
+  // where the sea is
+  water: { kind: (typeof WATER)[number]; angle: number; harbour: boolean };
+  squares: Square[];
+  districts: District[];
+  gates: Gate[];
+  places: CityPlace[];
+}
+
+export const MAX_CITY = { squares: 4, districts: 40, gates: 8, places: 100, name: 60, reason: 300 };
+
+export function freeCityId(prefix: 's' | 'd' | 'g', taken: { id: string }[]): string {
+  let n = 1;
+  while (taken.some(t => t.id === `${prefix}${n}`)) n++;
+  return `${prefix}${n}`;
+}
