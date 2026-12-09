@@ -77,9 +77,12 @@ export function drawCity(plan: CityPlan, { paper = true } = {}): string {
   city.lands.forEach(l => l.kind === 'docks' && out.push(drawLand(l, INK, place)));
   // The town's paving, under houses and streets
   city.cells.forEach(c => c.inside && !c.water && out.push(`<path d="${path(c.poly, true)}" fill="#e6dcc3"/>`));
-  for (const road of city.roads) {
-    out.push(`<path d="${path(road)}" fill="none" stroke="#8d7f66" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>`, `<path d="${path(road)}" fill="none" stroke="#efe6cf" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>`);
-  }
+  // Every edge first, then every road on them: crossings join
+  for (const road of city.roads) out.push(`<path d="${path(road)}" fill="none" stroke="#8d7f66" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>`);
+  // A village's open space is part of its roads: they run into it
+  city.plazas.forEach(p => out.push(`<path d="${path(p, true)}" fill="#8d7f66" stroke="#8d7f66" stroke-width="4" stroke-linejoin="round"/>`));
+  for (const road of city.roads) out.push(`<path d="${path(road)}" fill="none" stroke="#efe6cf" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>`);
+  city.plazas.forEach(p => out.push(`<path d="${path(p, true)}" fill="#efe6cf"/>`));
   for (const street of city.streets) out.push(`<path d="${path(street)}" fill="none" stroke="#f3ecd8" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>`);
   city.piers.forEach(p => out.push(`<path d="${path(p, true)}" fill="#b49a76" stroke="${INK}" stroke-width="1.5"/>`));
   // A deck with a railing on each side
@@ -91,7 +94,6 @@ export function drawCity(plan: CityPlan, { paper = true } = {}): string {
     };
     out.push(`<path d="${path([a, b, c, d], true)}" fill="#d9cfb8" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="${rail(a, b, d)}${rail(d, c, a)}" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>`);
   });
-  city.plazas.forEach(p => out.push(`<path d="${path(p, true)}" fill="#f3ecd8" stroke="#d9cfb8" stroke-width="1.5"/>`));
   city.cells.forEach(c => c.square && out.push(`<path d="${path(c.poly, true)}" fill="#f3ecd8" stroke="#f3ecd8" stroke-width="2"/>`));
   if (!city.plazas.length) city.squares.forEach(([x, y]) => out.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" fill="#8fb4cc" stroke="${INK}" stroke-width="1.6"/>`));
   city.yards.forEach(y => out.push(`<path d="${path(y, true)}" fill="#c8d49e" stroke="#a9b57f" stroke-width=".7"/>`));

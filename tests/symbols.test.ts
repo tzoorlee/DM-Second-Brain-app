@@ -46,9 +46,10 @@ describe('symbol library', () => {
     }
   });
 
+  // Changed once on purpose in 0.20.1: road edges drawn before roads
   it('leaves a city without landmarks as it was', () => {
     const base = defaultCity(7);
-    expect(hash(drawCity(base))).toBe('1080edee37f491ee');
-    expect(hash(drawCity({ ...base, water: { kind: 'coast', angle: 30, harbour: true } }))).toBe('8ca88e186b927cc0');
+    expect(hash(drawCity(base))).toBe('b366584f96a37d79');
+    expect(hash(drawCity({ ...base, water: { kind: 'coast', angle: 30, harbour: true } }))).toBe('0d525944b5527e74');
   });
 });
