@@ -3,7 +3,7 @@
 
 export const SIZES = ['town', 'small', 'medium', 'large'] as const;
 export const DISTRICT_KINDS = ['market', 'rich', 'crafts', 'warehouses', 'homes', 'poor', 'harbour', 'temple', 'castle', 'park'] as const;
-export const LANDMARKS = ['palace', 'temple', 'inn', 'tower', 'warehouse', 'house', 'none'] as const;
+export const LANDMARKS = ['palace', 'temple', 'inn', 'tower', 'wizard-tower', 'keep', 'warehouse', 'house', 'none'] as const;
 export const WATER = ['none', 'river', 'coast'] as const;
 
 export type Size = (typeof SIZES)[number];

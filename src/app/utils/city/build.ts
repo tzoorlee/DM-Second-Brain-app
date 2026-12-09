@@ -68,7 +68,7 @@ const HOUSE: Record<DistrictKind, { area: number; keep: number }> = {
   park: { area: 0, keep: 0 },
 };
 
-const LANDMARK_SIZE: Record<Landmark, number> = { palace: 30, temple: 26, inn: 16, tower: 13, warehouse: 22, house: 11, none: 0 };
+const LANDMARK_SIZE: Record<Landmark, number> = { palace: 30, temple: 26, inn: 16, tower: 13, 'wizard-tower': 14, keep: 24, warehouse: 22, house: 11, none: 0 };
 
 // --- Numbers
 
@@ -370,7 +370,7 @@ export function buildCity(plan: CityPlan): City {
       for (let t = 0.1; inner.length > 2 && !inside(at, inner) && t <= 1; t += 0.1) at = lerp(point, middle(poly), t);
       const room = Math.min(...poly.map((a, k) => toSegment(at, a, poly[(k + 1) % poly.length])));
       const size = Math.max(6, Math.min(LANDMARK_SIZE[p.landmark], room * 0.75));
-      const block = shrink(poly, () => (p.landmark === 'house' || p.landmark === 'inn' || p.landmark === 'tower' ? room * 0.35 : 6), at);
+      const block = shrink(poly, () => (p.landmark === 'house' || p.landmark === 'inn' || p.landmark === 'tower' || p.landmark === 'wizard-tower' ? room * 0.35 : 6), at);
       return { page: p.page, at, kind: p.landmark, size, cell, poly: block };
     });
 

@@ -1,7 +1,8 @@
 import type { Point } from '../region/geography';
 import { SYMBOLS } from '../region/symbols';
 import { buildCity, City, CITY_HEIGHT, CITY_WIDTH, dist, inside, middle, riverWidthFor } from './build';
-import { CityPlan, DistrictKind } from './plan';
+import { placeSymbol, symbolDefs } from '../symbols/top';
+import { CityPlan, DistrictKind, Landmark } from './plan';
 
 // Draws a city as SVG, in the watercolour of the region maps. No names and no text: the
 // Atlas's pins and labels carry them.
@@ -31,28 +32,15 @@ export const scaled = (poly: Point[], by: number) => {
   return poly.map((p): Point => [m[0] + (p[0] - m[0]) * by, m[1] + (p[1] - m[1]) * by]);
 };
 
-// A landmark fills its block; a mark on top says what it is
+// A landmark fills its block; the library's symbol on top says what it is
+const BLOCK: Record<Exclude<Landmark, 'none'>, string | null> = {
+  palace: '#8f5a46', temple: '#d8ccb4', inn: '#8f6a3f', tower: null, 'wizard-tower': null, keep: '#a8a094', warehouse: '#9a8a70', house: '#a85a43',
+};
+
 function landmark(l: City['landmarks'][number]): string {
-  const stroke = `stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"`;
-  const [x, y] = l.at.map(v => v.toFixed(1));
-  const s = l.size;
-  const body = (fill: string) => `<path d="${path(l.poly, true)}" fill="${fill}" ${stroke}/>`;
-  switch (l.kind) {
-    case 'palace':
-      return body('#8f5a46') + `<path d="${path(scaled(l.poly, 0.45), true)}" fill="#e9e0c9" ${stroke}/>`;
-    case 'temple':
-      return body('#d8ccb4') + `<circle cx="${x}" cy="${y}" r="${(s * 0.5).toFixed(1)}" fill="#b9a98f" ${stroke}/>`;
-    case 'inn':
-      return body('#8f6a3f') + `<circle cx="${x}" cy="${y}" r="${Math.max(3, s * 0.22).toFixed(1)}" fill="#e0b95a" ${stroke}/>`;
-    case 'tower':
-      return `<circle cx="${x}" cy="${y}" r="${s.toFixed(1)}" fill="#9c958a" ${stroke}/><circle cx="${x}" cy="${y}" r="${(s * 0.45).toFixed(1)}" fill="#7f786e" ${stroke}/>`;
-    case 'warehouse':
-      return body('#9a8a70') + `<path d="${path(scaled(l.poly, 0.6), true)}" fill="none" stroke="${INK}" stroke-width=".8"/>`;
-    case 'house':
-      return body('#a85a43');
-    case 'none':
-      return '';
-  }
+  if (l.kind === 'none') return '';
+  const fill = BLOCK[l.kind];
+  return (fill ? `<path d="${path(l.poly, true)}" fill="${fill}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>` : '') + placeSymbol(l.kind, l.at, l.size);
 }
 
 export function drawCity(plan: CityPlan, { paper = true } = {}): string {
@@ -61,6 +49,7 @@ export function drawCity(plan: CityPlan, { paper = true } = {}): string {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${CITY_WIDTH}" height="${CITY_HEIGHT}" viewBox="0 0 ${CITY_WIDTH} ${CITY_HEIGHT}"><defs>`,
     `${[0, 45, 90, 135].map(a => `<pattern id="city-rows-${a}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(${a})"><path d="M0 3.5h7" stroke="#97a673" stroke-width=".8" opacity=".55"/></pattern>`).join('')}`,
     `<symbol id="city-tree" viewBox="${SYMBOLS['deciduous-1'].viewBox}">${SYMBOLS['deciduous-1'].body}</symbol>`,
+    symbolDefs(city.landmarks.flatMap(l => (l.kind === 'none' ? [] : [l.kind]))),
     paper
       ? '<filter id="city-paper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".012 .016" numOctaves="5" seed="4"/><feColorMatrix values="0 0 0 0 .35 0 0 0 0 .33 0 0 0 0 .25 .9 0 0 0 -.36"/></filter>'
       : '',

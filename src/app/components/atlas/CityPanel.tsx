@@ -158,11 +158,14 @@ export default function CityPanel({ city, tools, places, titleOf, isHidden, sele
         <ul className="atlas-pages land-list">
           {p.places.map((q: CityPlace) => row(q.page, titleOf(q.page), q.landmark === 'none' ? 'pin only' : q.landmark, q, (
             <>
-              <Choice label="Drawn as" value={q.landmark} options={LANDMARKS} name={m => (m === 'none' ? 'nothing, only its pin' : m)} onChange={landmark => onChange(setItem(p, q.page, { landmark: landmark as CityPlace['landmark'] }))} />
+              <Choice label="Drawn as" value={q.landmark} options={LANDMARKS} name={m => (m === 'none' ? 'nothing, only its pin' : m.replace('-', ' '))} onChange={landmark => onChange(setItem(p, q.page, { landmark: landmark as CityPlace['landmark'] }))} />
               {isHidden(q.page) && <p className="atlas-hint">Hidden from players: their picture has ordinary houses here.</p>}
             </>
           ), warnings.get(q.page)))}
         </ul>
+        <p className="atlas-hint">
+          <a href="/atlas/symbols" target="_blank" rel="noreferrer">See every symbol</a>
+        </p>
         {missing.length > 0 && (
           <label>
             Add a place
