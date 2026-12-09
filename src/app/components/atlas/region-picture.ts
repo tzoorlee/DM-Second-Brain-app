@@ -1,5 +1,7 @@
 import { CITY_HEIGHT, CITY_SCALE, CITY_WIDTH, drawCity } from '../../utils/city/draw';
 import type { CityPlan } from '../../utils/city/plan';
+import { drawInterior, INTERIOR_HEIGHT, INTERIOR_WIDTH } from '../../utils/interior/draw';
+import type { InteriorPlan } from '../../utils/interior/plan';
 import { drawRegion, HEIGHT, WIDTH } from '../../utils/region/draw';
 import type { Geography } from '../../utils/region/geography';
 import { atlasApi } from './api';
@@ -54,6 +56,18 @@ export async function saveCity(map: { id: string | null; name: string; place: st
   const { id } = await twice(async () => {
     const players = await atlasApi.playersCity(plan);
     return atlasApi.saveCity({ id: map.id, name: map.name, place: map.place, plan, image, playersImage: await cityPicture(players.plan), playersKey: players.key, replace });
+  });
+  return id;
+}
+
+const interiorPicture = (plan: InteriorPlan) => toPicture(drawInterior(plan), INTERIOR_WIDTH, INTERIOR_HEIGHT);
+
+// The same for a building
+export async function saveInterior(map: { id: string | null; name: string; place: string | null }, plan: InteriorPlan, replace = false): Promise<string> {
+  const image = await interiorPicture(plan);
+  const { id } = await twice(async () => {
+    const players = await atlasApi.playersInterior(plan);
+    return atlasApi.saveInterior({ id: map.id, name: map.name, place: map.place, plan, image, playersImage: await interiorPicture(players.plan), playersKey: players.key, replace });
   });
   return id;
 }

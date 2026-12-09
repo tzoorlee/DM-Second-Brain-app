@@ -13,7 +13,7 @@ export type DistrictKind = (typeof DISTRICT_KINDS)[number];
 export type Landmark = (typeof LANDMARKS)[number];
 export type SurroundingKind = (typeof SURROUNDINGS)[number];
 
-interface Note {
+export interface Note {
   // The wiki doesn't say it
   guess: boolean;
   reason: string;

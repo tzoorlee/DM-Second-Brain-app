@@ -6,6 +6,9 @@ import { CampaignError } from './campaign-error';
 import { ImageExt, imageType } from './image-type';
 import { cityForPlayers, CityPlanSchema, cityPicture } from './city/check';
 import type { CityPlan } from './city/plan';
+import { interiorForPlayers, InteriorPlanSchema, interiorPicture } from './interior/check';
+import { floorFrames, fromPicture, toPicture } from './interior/draw';
+import { InteriorPlan, LEVEL_NAMES } from './interior/plan';
 import { forPlayers, GeographySchema } from './region/check';
 import type { Geography } from './region/geography';
 import { EntitySummary, searchEntities, SearchMode } from './search';
@@ -59,6 +62,8 @@ const MapSchema = z.object({
   region: z.object({ pages: z.array(slug), key: z.string().nullable() }).nullable().default(null),
   // The same, for a city map drawn from its plan, <id>-city.json
   city: z.object({ pages: z.array(slug), key: z.string().nullable() }).nullable().default(null),
+  // The same, for a building's interior drawn from its plan, <id>-interior.json
+  interior: z.object({ pages: z.array(slug), key: z.string().nullable() }).nullable().default(null),
   pins: z.array(z.object({ page: slug, x: percent, y: percent })),
   // Two maps with one file would change each other's picture
 }).refine(m => m.image.startsWith(`${m.id}.`) && (m.playersImage?.startsWith(`${m.id}-players.`) ?? true));
@@ -105,14 +110,16 @@ export interface MapView {
   region?: { outdated: boolean };
   // Drawn from its plan. DM view only: unplanned are the pins of places not on the plan.
   city?: { outdated: boolean; unplanned: string[] };
-  // Names of a city's districts and gates, over the picture. Players get those they know.
+  interior?: { outdated: boolean; unplanned: string[] };
+  // Names of a city's districts and gates, or of a building's floors and rooms, over the
+  // picture. Players get those they know.
   labels: LabelView[];
 }
 
 export interface LabelView {
   id: string;
   name: string;
-  kind: 'district' | 'gate';
+  kind: 'district' | 'gate' | 'floor' | 'room';
   x: number;
   y: number;
   // DM view only
@@ -159,7 +166,7 @@ function wikiFor(mode: SearchMode) {
 }
 
 // What a drawn map was drawn from
-const drawnFrom = (map: StoredMap) => map.region ?? map.city;
+const drawnFrom = (map: StoredMap) => map.region ?? map.city ?? map.interior;
 
 const imageFor = (map: StoredMap, mode: SearchMode, version: ImageVersion = 'dm') =>
   mode === 'player' ? map.playersImage ?? map.image : version === 'players' ? map.playersImage : map.image;
@@ -191,6 +198,23 @@ const planPins = (plan: CityPlan) => [
   ...plan.surroundings.flatMap(({ page, x, y }) => (page ? [{ page, x, y }] : [])),
 ];
 
+const interiorFile = (id: string) => `${DIR}/${id}-interior.json`;
+
+function readInteriorPlan(id: string): InteriorPlan {
+  try {
+    return InteriorPlanSchema.parse(JSON.parse(fs.readFileSync(path.join(getCampaignRoot(), interiorFile(id)), 'utf-8')));
+  } catch {
+    throw new CampaignError(`${interiorFile(id)} can't be read. The map still works, but the building can't be edited.`, 500);
+  }
+}
+
+// Of what the players' picture of a building is drawn from: names are not in it
+export const interiorKey = (players: InteriorPlan) => crypto.createHash('sha256').update(JSON.stringify(InteriorPlanSchema.parse(interiorPicture(players)))).digest('hex');
+
+// The wiki pages a building's plan puts on the map, each with its pin in the picture
+const interiorPins = (plan: InteriorPlan) =>
+  plan.floors.flatMap(f => f.rooms.flatMap(r => (r.page ? [{ page: r.page, floor: f.id, ...((([x, y]) => ({ x, y }))(toPicture(plan, f.id, [r.x, r.y]))) }] : [])));
+
 function readLand(id: string): Geography {
   try {
     return GeographySchema.parse(JSON.parse(fs.readFileSync(path.join(getCampaignRoot(), landFile(id)), 'utf-8')));
@@ -207,7 +231,11 @@ function isOutdated(map: StoredMap, isPublic: (page: string) => boolean): boolea
   const drawn = drawnFrom(map);
   if (!drawn?.key) return false;
   try {
-    const key = map.region ? regionKey(forPlayers(readLand(map.id), isPublic)) : cityKey(cityForPlayers(readPlan(map.id), isPublic));
+    const key = map.region
+      ? regionKey(forPlayers(readLand(map.id), isPublic))
+      : map.city
+        ? cityKey(cityForPlayers(readPlan(map.id), isPublic))
+        : interiorKey(interiorForPlayers(readInteriorPlan(map.id), isPublic));
     return key !== drawn.key;
   } catch {
     return !drawn.pages.every(isPublic);
@@ -232,10 +260,67 @@ function cityParts(map: StoredMap, mode: SearchMode, isPublic: (page: string) =>
   };
 }
 
+// The names over a building, the pins of pages not on its plan, and where players see the
+// others: their picture leaves out secret floors, so the floors move
+function interiorParts(map: StoredMap, mode: SearchMode, isPublic: (page: string) => boolean) {
+  const none = { labels: [] as LabelView[], unplanned: [] as string[], at: (pin: { page: string; x: number; y: number }) => ({ x: pin.x, y: pin.y }) };
+  if (!map.interior) return none;
+  let plan: InteriorPlan;
+  try {
+    plan = readInteriorPlan(map.id);
+  } catch {
+    return none;
+  }
+  const seen = mode === 'dm' ? plan : interiorForPlayers(plan, isPublic);
+  const frames = floorFrames(seen);
+  const labels: LabelView[] = [
+    ...frames.map(f => ({ id: f.id, name: LEVEL_NAMES[f.level], kind: 'floor' as const, x: Math.round((f.x + f.w / 2) * 10) / 10, y: Math.max(1, Math.round((f.y - 4) * 10) / 10) })),
+    ...seen.floors.flatMap(f =>
+      f.rooms.flatMap(r => {
+        if (!r.name) return [];
+        const [x, y] = toPicture(seen, f.id, [r.x, r.y]);
+        return [{ id: r.id, name: r.name, kind: 'room' as const, x, y, ...(mode === 'dm' ? { known: r.known } : {}) }];
+      }),
+    ),
+  ];
+  const pins = interiorPins(plan);
+  return {
+    labels,
+    unplanned: map.pins.filter(pin => !pins.some(p => p.page === pin.page)).map(pin => pin.page),
+    at: (pin: { page: string; x: number; y: number }) => {
+      if (mode === 'dm') return { x: pin.x, y: pin.y };
+      const own = pins.find(p => p.page === pin.page);
+      if (!own) return { x: pin.x, y: pin.y };
+      const [x, y] = toPicture(seen, own.floor, fromPicture(plan, own.floor, [pin.x, pin.y]));
+      return { x, y };
+    },
+  };
+}
+
+// The pages in a building's secret rooms and floors: players get no pin for them, even
+// when they know the page
+function secretPages(map: StoredMap): Set<string> {
+  if (!map.interior) return new Set();
+  try {
+    const plan = readInteriorPlan(map.id);
+    const open = new Set(interiorPins(interiorForPlayers(plan, () => true)).map(p => p.page));
+    return new Set(interiorPins(plan).map(p => p.page).filter(page => !open.has(page)));
+  } catch {
+    return new Set();
+  }
+}
+
+// The pins of a map someone sees
+function pinsSeen(map: StoredMap, mode: SearchMode, wiki: ReturnType<typeof wikiFor>) {
+  const secret = mode === 'dm' ? new Set<string>() : secretPages(map);
+  return map.pins.filter(p => wiki.seesPage(p.page) && !secret.has(p.page));
+}
+
 export function atlasView(mode: SearchMode): AtlasView {
   const atlas = readAtlas();
   const wiki = wikiFor(mode);
   const maps = atlas.maps.filter(wiki.seesMap);
+  const seen = new Map(maps.map(m => [m.id, pinsSeen(m, mode, wiki)]));
   const page = (slug: string) => {
     const found = wiki.find(slug);
     return { page: slug, title: found?.title ?? slug, relativePath: found?.relativePath ?? null };
@@ -243,18 +328,18 @@ export function atlasView(mode: SearchMode): AtlasView {
   return {
     maps: maps.map(map => {
       const city = cityParts(map, mode, wiki.isPublic);
+      const inside = interiorParts(map, mode, wiki.isPublic);
       return {
       id: map.id,
       name: map.name,
       place: map.place === null ? null : page(map.place),
       v: fs.statSync(imagePath(imageFor(map, mode)!), { throwIfNoEntry: false })?.mtimeMs ?? 0,
       above: drawnFrom(map) !== null,
-      labels: city.labels,
-      up: maps.find(m => m.id !== map.id && map.place !== null && m.pins.some(p => p.page === map.place))?.id ?? null,
-      pins: map.pins.filter(p => wiki.seesPage(p.page)).map(p => ({
+      labels: [...city.labels, ...inside.labels],
+      up: maps.find(m => m.id !== map.id && map.place !== null && seen.get(m.id)!.some(p => p.page === map.place))?.id ?? null,
+      pins: seen.get(map.id)!.map(p => ({
         ...page(p.page),
-        x: p.x,
-        y: p.y,
+        ...inside.at(p),
         type: wiki.find(p.page)?.frontmatter.type,
         map: maps.find(m => m.id !== map.id && m.place === p.page)?.id ?? null,
         ...(mode === 'dm' ? { hidden: !wiki.isPublic(p.page) } : {}),
@@ -264,6 +349,7 @@ export function atlasView(mode: SearchMode): AtlasView {
             shown: map.shown, hasPlayersImage: map.playersImage !== null, drawing: map.drawing ?? undefined,
             ...(map.region ? { region: { outdated: isOutdated(map, wiki.isPublic) } } : {}),
             ...(map.city ? { city: { outdated: isOutdated(map, wiki.isPublic), unplanned: city.unplanned } } : {}),
+            ...(map.interior ? { interior: { outdated: isOutdated(map, wiki.isPublic), unplanned: inside.unplanned } } : {}),
           }
         : {}),
       };
@@ -280,7 +366,7 @@ export function mapFor(relativePath: string, mode: SearchMode): string | null {
   const wiki = wikiFor(mode);
   if (!wiki.seesPage(slug)) return null;
   const visible = maps.filter(wiki.seesMap);
-  return (visible.find(m => m.place === slug) ?? visible.find(m => m.pins.some(p => p.page === slug)))?.id ?? null;
+  return (visible.find(m => m.place === slug) ?? visible.find(m => pinsSeen(m, mode, wiki).some(p => p.page === slug)))?.id ?? null;
 }
 
 // Players always get their own version, whatever they ask for. A hidden map answers like a
@@ -337,13 +423,14 @@ const removeImage = (name: string | null) => {
 
 const removeLand = (id: string) => fs.rmSync(resolveInCampaign(landFile(id)), { force: true });
 const removePlan = (id: string) => fs.rmSync(resolveInCampaign(planFile(id)), { force: true });
+const removeInterior = (id: string) => fs.rmSync(resolveInCampaign(interiorFile(id)), { force: true });
 
 export function createMap(name: string, place: string | null, bytes: Uint8Array, drawing: Drawing | null = null): string {
   const atlas = readAtlas();
   const ext = checkImage(bytes);
   const id = crypto.randomBytes(4).toString('hex');
   const map: StoredMap = {
-    id, name: cleanName(name), place: place === null ? null : existingPage(place), image: `${id}.${ext}`, playersImage: null, shown: false, drawing, region: null, city: null, pins: [],
+    id, name: cleanName(name), place: place === null ? null : existingPage(place), image: `${id}.${ext}`, playersImage: null, shown: false, drawing, region: null, city: null, interior: null, pins: [],
   };
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.image}`), bytes);
   saveAtlas({ ...atlas, maps: [...atlas.maps, map] });
@@ -360,11 +447,12 @@ export function setImage(id: string, version: ImageVersion, bytes: Uint8Array, d
   if (version === 'dm') map.drawing = drawing;
   // The land or plan no longer tells what is in this picture. The players' one drawn from it
   // goes too.
-  const was = { region: map.region !== null, city: map.city !== null };
+  const was = { region: map.region !== null, city: map.city !== null, interior: map.interior !== null };
   const drawn = version === 'dm' && drawnFrom(map)?.key ? map.playersImage : null;
   if (drawn) Object.assign(map, { playersImage: null, shown: false });
   if (map.region) map.region = version === 'dm' ? null : { pages: [], key: null };
   if (map.city) map.city = version === 'dm' ? null : { pages: [], key: null };
+  if (map.interior) map.interior = version === 'dm' ? null : { pages: [], key: null };
   const next = `${id}${version === 'players' ? '-players' : ''}.${ext}`;
   // With the same file name, the map must be hidden before the picture changes
   if (old === next) saveAtlas(atlas);
@@ -377,6 +465,7 @@ export function setImage(id: string, version: ImageVersion, bytes: Uint8Array, d
   removeImage(drawn);
   if (was.region && !map.region) removeLand(id);
   if (was.city && !map.city) removePlan(id);
+  if (was.interior && !map.interior) removeInterior(id);
 }
 
 // Without their version players would get the DM's picture
@@ -387,6 +476,7 @@ export function removePlayersImage(id: string): void {
   map.playersImage = null;
   if (map.region) map.region = { pages: [], key: null };
   if (map.city) map.city = { pages: [], key: null };
+  if (map.interior) map.interior = { pages: [], key: null };
   map.shown = false;
   saveAtlas(atlas);
   removeImage(old);
@@ -407,6 +497,7 @@ export function deleteMap(id: string): void {
   removeImage(map.playersImage);
   if (map.region) removeLand(id);
   if (map.city) removePlan(id);
+  if (map.interior) removeInterior(id);
 }
 
 // Adds the page's pin, or moves the one it has
@@ -493,6 +584,7 @@ export function saveRegion({ id, name, place, geography, image, playersImage, pl
     shown: false,
     drawing: null,
     city: null,
+    interior: null,
     region: { pages: [...new Set([...players.places, ...players.areas, ...players.lines].flatMap(item => item.page ?? []))], key },
     pins: [
       ...geography.places.map(({ page, x, y }) => ({ page, x, y })),
@@ -581,6 +673,7 @@ export function saveCity({ id, name, place, plan, image, playersImage, playersKe
     shown: old?.city?.key === key ? old.shown : false,
     drawing: null,
     region: null,
+    interior: null,
     city: { pages: planPins(players).map(p => p.page), key },
     pins: [...pins, ...(old?.pins ?? []).filter(pin => !gone(pin.page) && !pins.some(p => p.page === pin.page))],
   };
@@ -595,5 +688,96 @@ export function saveCity({ id, name, place, plan, image, playersImage, playersKe
   if (old && old.image !== map.image) removeImage(old.image);
   if (old && old.playersImage !== map.playersImage) removeImage(old.playersImage);
   if (old?.region) removeLand(mapId);
+  if (old?.interior) removeInterior(mapId);
+  return mapId;
+}
+
+export function parseInterior(value: unknown): InteriorPlan {
+  const parsed = InteriorPlanSchema.safeParse(value);
+  if (!parsed.success) throw new CampaignError('That building is not valid.', 400);
+  return parsed.data;
+}
+
+// The plan of a building, with each room of a page where its pin is now
+export function readInterior(id: string): InteriorPlan {
+  const { map } = open(id);
+  if (!map.interior) throw new CampaignError('That map is not drawn from its plan.', 404);
+  const plan = readInteriorPlan(id);
+  return {
+    ...plan,
+    floors: plan.floors.map(f => ({
+      ...f,
+      rooms: f.rooms.map(r => {
+        const pin = r.page === null ? undefined : map.pins.find(p => p.page === r.page);
+        if (!pin) return r;
+        const [x, y] = fromPicture(plan, f.id, [pin.x, pin.y]);
+        // A pin that hasn't moved keeps the room's own point
+        const [px, py] = toPicture(plan, f.id, [r.x, r.y]);
+        return Math.abs(px - pin.x) < 0.05 && Math.abs(py - pin.y) < 0.05 ? r : { ...r, x, y };
+      }),
+    })),
+  };
+}
+
+// What may be drawn, and named, for players
+export const playersInterior = (plan: InteriorPlan) => interiorForPlayers(plan, wikiFor('player').isPublic);
+
+export interface InteriorInput {
+  // null for a new map. A map that exists keeps its name and place.
+  id: string | null;
+  name: string;
+  place: string | null;
+  plan: InteriorPlan;
+  image: Uint8Array;
+  playersImage: Uint8Array;
+  // Of the plan `playersImage` was drawn from
+  playersKey: string;
+  // The map has a picture of its own, and the DM said to replace it
+  replace: boolean;
+}
+
+// Both pictures, the plan and its pins, as for a city
+export function saveInterior({ id, name, place, plan, image, playersImage, playersKey, replace }: InteriorInput): string {
+  const { atlas, map: old } = id === null ? { atlas: readAtlas(), map: null } : open(id);
+  if (old && !old.interior && !replace) throw new CampaignError('That map has a picture of its own: replace it from the editor, or save the building as a new map.', 409);
+  const players = playersInterior(plan);
+  const key = interiorKey(players);
+  if (key !== playersKey) throw new CampaignError('What players know has changed meanwhile: save again.', 409);
+  const [ext, playersExt] = [checkImage(image), checkImage(playersImage)];
+  const mapId = old?.id ?? crypto.randomBytes(4).toString('hex');
+  let before: InteriorPlan | null = null;
+  try {
+    before = old?.interior ? readInteriorPlan(mapId) : null;
+  } catch {
+    // Then the pins of removed rooms stay
+  }
+  const pins = interiorPins(plan).map(({ page, x, y }) => ({ page, x, y }));
+  const gone = (page: string) => before !== null && interiorPins(before).some(p => p.page === page) && !pins.some(p => p.page === page);
+  const map: StoredMap = {
+    id: mapId,
+    name: old?.name ?? cleanName(name),
+    place: old ? old.place : place !== null && wikiFor('dm').find(toSlug(place)) ? toSlug(place) : null,
+    image: `${mapId}.${ext}`,
+    playersImage: `${mapId}-players.${playersExt}`,
+    // The same players' picture: a name marked known needs no new showing
+    shown: old?.interior?.key === key ? old.shown : false,
+    drawing: null,
+    region: null,
+    city: null,
+    interior: { pages: interiorPins(players).map(p => p.page), key },
+    pins: [...pins, ...(old?.pins ?? []).filter(pin => !gone(pin.page) && !pins.some(p => p.page === pin.page))],
+  };
+  if (old?.shown && !map.shown) {
+    old.shown = false;
+    saveAtlas(atlas);
+  }
+  writeFileAtomic(resolveInCampaign(interiorFile(mapId)), JSON.stringify(plan, null, 2) + '\n');
+  writeFileAtomic(resolveInCampaign(`${DIR}/${map.image}`), image);
+  writeFileAtomic(resolveInCampaign(`${DIR}/${map.playersImage}`), playersImage);
+  saveAtlas({ ...atlas, maps: old ? atlas.maps.map(m => (m === old ? map : m)) : [...atlas.maps, map] });
+  if (old && old.image !== map.image) removeImage(old.image);
+  if (old && old.playersImage !== map.playersImage) removeImage(old.playersImage);
+  if (old?.region) removeLand(mapId);
+  if (old?.city) removePlan(mapId);
   return mapId;
 }

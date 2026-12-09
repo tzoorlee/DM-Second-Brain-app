@@ -236,7 +236,7 @@ export default function MapView({ map, mode, party, selected, editing, point, on
           {image.w > 0 && map.labels.map(label => (
             <span
               key={label.id}
-              className={`city-label${label.kind === 'gate' ? ' gate' : ''}${label.known === false ? ' unknown' : ' known'}`}
+              className={`city-label${label.kind === 'gate' || label.kind === 'floor' ? ` ${label.kind}` : ''}${label.known === false ? ' unknown' : ' known'}`}
               style={{ left: `${label.x}%`, top: `${label.y}%` }}
               title={label.known === false ? 'Only you see this name' : undefined}
             >

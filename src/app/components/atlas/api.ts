@@ -4,6 +4,8 @@ import type { Suggestion } from '../../utils/drawing-ai';
 import type { CityProposal } from '../../utils/city-ai';
 import type { Proposal } from '../../utils/region-ai';
 import type { CityPlan } from '../../utils/city/plan';
+import type { InteriorProposal } from '../../utils/interior-ai';
+import type { InteriorPlan } from '../../utils/interior/plan';
 import type { Geography } from '../../utils/region/geography';
 import type { Drawing } from '../../utils/watabou';
 import type { SecretsMode } from '../secrets-mode';
@@ -37,6 +39,11 @@ export const atlasApi = {
   proposeCity: (place: string, current: CityPlan | null, request: string | null) => post<CityProposal>('/api/atlas/city/propose', { place, current, request }),
   readCity: (id: string) => answer<CityPlan>(fetch(`/api/atlas/city?${new URLSearchParams({ id, mode: 'dm' })}`)),
   playersCity: (plan: CityPlan) => post<{ plan: CityPlan; key: string }>('/api/atlas/city', { action: 'players', plan }),
+  proposeInterior: (place: string, current: InteriorPlan | null, request: string | null) => post<InteriorProposal>('/api/atlas/interior/propose', { place, current, request }),
+  readInterior: (id: string) => answer<InteriorPlan>(fetch(`/api/atlas/interior?${new URLSearchParams({ id, mode: 'dm' })}`)),
+  playersInterior: (plan: InteriorPlan) => post<{ plan: InteriorPlan; key: string }>('/api/atlas/interior', { action: 'players', plan }),
+  saveInterior: (building: { id: string | null; name: string; place: string | null; plan: InteriorPlan; image: string; playersImage: string; playersKey: string; replace: boolean }) =>
+    post<{ id: string }>('/api/atlas/interior', { action: 'save', ...building }),
   saveCity: (city: { id: string | null; name: string; place: string | null; plan: CityPlan; image: string; playersImage: string; playersKey: string; replace: boolean }) =>
     post<{ id: string }>('/api/atlas/city', { action: 'save', ...city }),
   suggest: (page: string) => post<Suggestion>('/api/atlas/suggest', { page }),

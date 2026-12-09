@@ -41,6 +41,9 @@ const fake: StudioModel = {
   async proposeCityPlan() {
     return null;
   },
+  async proposeInteriorPlan() {
+    return null;
+  },
   async suggestDrawing() {
     return { generator: 'city', people: null, choices: [], reason: '' };
   },

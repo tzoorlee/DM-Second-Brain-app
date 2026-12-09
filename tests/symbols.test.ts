@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { defaultCity } from '../src/app/utils/city/check';
 import { drawCity } from '../src/app/utils/city/draw';
 import { LANDMARKS } from '../src/app/utils/city/plan';
-import { placeSymbol, symbolDefs, TOP_SYMBOLS, TopSymbol } from '../src/app/utils/symbols/top';
+import { renderToStaticMarkup } from 'react-dom/server';
+import Symbols from '../src/app/atlas/symbols/page';
+import { FURNITURE_IDS, placeSymbol, symbolDefs, TOP_SYMBOLS, TopSymbol } from '../src/app/utils/symbols/top';
 
 const hash = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 16);
 // Every tag closed, in order
@@ -29,6 +31,16 @@ describe('symbol library', () => {
       const svg = `<svg xmlns="http://www.w3.org/2000/svg"><defs>${symbolDefs([id])}</defs>${placeSymbol(id, [50, 50], 20, 0.5)}</svg>`;
       expect(balanced(svg)).toBe(true);
       expect(svg).not.toMatch(/<text|NaN|undefined/);
+    }
+  });
+
+  it('has the furniture of interiors, shown in the catalogue', () => {
+    const want = ['table', 'chair', 'bench', 'bed', 'chest', 'wardrobe', 'barrel', 'crate', 'sack', 'shelves', 'hearth', 'oven', 'counter', 'bar', 'anvil', 'forge', 'workbench', 'potters-wheel', 'kiln', 'loom', 'altar', 'pew', 'statue', 'pillar', 'rug', 'desk', 'bookcase', 'weapon-rack', 'stall', 'hay', 'stairs', 'trapdoor', 'well', 'cart', 'door', 'secret-door', 'window'];
+    expect([...FURNITURE_IDS].sort()).toEqual([...want].sort());
+    const page = renderToStaticMarkup(Symbols());
+    for (const id of FURNITURE_IDS) {
+      expect(ids).toContain(id);
+      expect(page).toContain(`href="#top-${id}"`);
     }
   });
 

@@ -7,6 +7,14 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.21.0] - 2026-12-10
+
+### Added
+
+- **Interiors drawn in the app**: on the card of a place that is not a city, **Draw its map → Draw it here**. A tavern, a workshop (smith, farrier, carpenter, potter, weaver, baker, tanner), a house, a temple, a shop or a manor: the AI proposes the floors and rooms from the page, the app draws walls, doors, windows, stairs and furniture, with the floors side by side. Drag a room and the walls follow; it works by hand too.
+- Secret rooms and floors: players' picture gives a secret room's space to its neighbour, and leaves a secret floor out. Room names stay on the map, and players see only those you mark known.
+- Furniture and fittings in the library of symbols: tables, beds, hearths, barrels, a bar, an anvil, altars, shelves and more.
+
 ## [0.20.1] - 2026-12-10
 
 ### Fixed
