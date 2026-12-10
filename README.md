@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.22.0-blue)
+![version](https://img.shields.io/badge/version-0.23.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -357,6 +357,20 @@ The app never writes wiki pages: a keep without a page is drawn, but can't be op
 - The map shows no people: it is a picture everybody shares while you tell the story, not a
   board for tokens.
 
+**Generate**: a map in a few seconds, with no AI, for the place you are improvising at the table
+or the world you are still writing. **+ Map → Generate**, or **Draw its map → Generate** on a
+card: choose a region, a village, a town or city, a castle or a building, and a few choices (size,
+water, walls, ground, coast, kind of building); each click gives another map. In an editor,
+**Generate again** draws a new one from the same choices, and asks first when you changed the map.
+A generated map is saved like any other: DM only, until you tick it for players.
+
+- Its places have no page: a temple, an inn, a village, drawn with no name. Anyone sees them, and
+  no pin. **Give it a page** joins one to a wiki page (on a region its roads follow); **+ Place
+  without a page** adds one by hand. Districts and gates have no name until you give one.
+- **Make it match the wiki**, in the editor of a map with a page, asks the AI to fit it to the
+  page: unnamed places get their pages when the text says which they are, the places missing are
+  added, and nothing gets a name the wiki doesn't give. Without the AI, the map stays as it is.
+
 Or, on a place's card in DM view, **Draw its map** opens one of [Watabou's generators](https://watabou.github.io)
 already filled in: city, village, inn or house, cave, dungeon. Make your choices, or let the AI
 suggest them from the place's wiki page; export the picture there as PNG and drop it back in the
@@ -395,6 +409,7 @@ Campaigns are named by their folder name (the *id*), never by a path.
 - `/api/atlas/city` and `/api/atlas/city/propose` do the same for a city's plan (`place` is the
   city's page), `/api/atlas/interior` and `/api/atlas/interior/propose` for a building's plan.
   A building's proposal has `notBuilding`, a sentence, and no plan when the page is not one.
+  With `match: true` and the map in `current`, a proposal fits the map to the wiki (Make it match the wiki).
 - `GET /api/atlas` returns the maps and pins for a `mode`; `POST /api/atlas` changes them.
   `/api/atlas/image` reads a map's picture (`GET` with `id`, `mode` and `for`), adds a map
   (`POST`) or replaces a picture (`PUT`), with the raw image as the body. The player-safe

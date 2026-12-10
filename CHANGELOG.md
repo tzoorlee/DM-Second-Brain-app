@@ -7,6 +7,14 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.23.0] - 2026-12-10
+
+### Added
+
+- **Generate**: regions, villages, towns and cities, castles and buildings drawn by the app in a few seconds, with no AI, from a few choices. From **+ Map → Generate**, from **Draw its map → Generate** on a card, or with **Generate again** in an editor. The same choices and seed give the same map.
+- Places without a page, on region and city maps: drawn with no name, seen by anyone, with no pin. **Give it a page** joins one to the wiki; **+ Place without a page** adds one.
+- **Make it match the wiki**: the AI fits a map to its page, giving unnamed places their pages and adding the missing ones, and names nothing the wiki doesn't name.
+
 ## [0.22.0] - 2026-12-10
 
 ### Added
