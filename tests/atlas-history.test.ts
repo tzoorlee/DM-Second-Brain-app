@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  atlasView, cancelUnlock, cityKey, createMap, deleteMap, interiorKey, lockMap, playersCity, playersInterior, playersRegion, readCity, readInterior, readRegion,
+  atlasView, cancelUnlock, cityKey, createMap, deleteMap, interiorKey, readImage, readVersionImage, restoreVersion, lockMap, playersCity, playersInterior, playersRegion, readCity, readInterior, readRegion,
   regionKey, removePin, removePlayersImage, saveCity, saveInterior, saveRegion, saveVersion, setImage, setParty, setPin, unlockMap, updateMap,
 } from '../src/app/utils/atlas';
 import { defaultCity } from '../src/app/utils/city/check';
@@ -266,5 +266,72 @@ describe('map history', () => {
     expect(status(() => lockMap(id, { date: 'd', what: 'x' }))).toBe(409);
     expect(status(() => saveVersion(id, { date: 'd', what: '' }))).toBe(400);
     expect(files()).toEqual(before[1]);
+  });
+
+  // v1: PNG with JPG for players, carda at 10,20; v2: PNG2 and no players' picture, carda at 50,50
+  const twoVersions = () => {
+    const id = createMap('World', null, PNG);
+    setImage(id, 'players', JPG);
+    setPin(id, 'carda', 10, 20);
+    lockMap(id, { date: 'd1', what: 'Decided' });
+    unlockMap(id);
+    setImage(id, 'dm', PNG2);
+    removePlayersImage(id);
+    setPin(id, 'carda', 50, 50);
+    saveVersion(id, { date: 'd2', what: 'Changed' });
+    return id;
+  };
+
+  it('restores an old version as a new one, with its pictures and pins', () => {
+    const id = twoVersions();
+    restoreVersion(id, 1, { date: 'd3', what: 'Back to v1' });
+    expect(only('dm')).toMatchObject({ locked: true, hasPlayersImage: true, history: [{ n: 1 }, { n: 2 }, { n: 3, date: 'd3', what: 'Back to v1' }] });
+    expect(only('dm').pins.map(p => [p.page, p.x, p.y])).toEqual([['carda', 10, 20]]);
+    expect(readImage(id, 'dm', 'dm')!.bytes).toEqual(PNG);
+    expect(fs.readFileSync(path.join(dir(), `${id}@3-players.jpg`))).toEqual(JPG);
+    expect(fs.readFileSync(path.join(dir(), `${id}@2.png`))).toEqual(PNG2);
+  });
+
+  it('restores a version without a players picture over one with it', () => {
+    const id = twoVersions();
+    restoreVersion(id, 1, { date: 'd3', what: 'Back to v1' });
+    updateMap(id, { shown: true });
+    restoreVersion(id, 2, { date: 'd4', what: 'Back to v2' });
+    expect(only('dm')).toMatchObject({ hasPlayersImage: false, shown: false });
+    expect(files().filter(f => f.startsWith(`${id}-players`))).toEqual([]);
+  });
+
+  it('keeps Show to players only when the players see the same picture', () => {
+    const id = createMap('World', null, PNG);
+    setImage(id, 'players', JPG);
+    lockMap(id, { date: 'd1', what: 'Decided' });
+    unlockMap(id);
+    setImage(id, 'dm', PNG2);
+    saveVersion(id, { date: 'd2', what: 'Only the DM picture' });
+    updateMap(id, { shown: true });
+    restoreVersion(id, 1, { date: 'd3', what: 'Back to v1' });
+    expect(only('dm').shown).toBe(true);
+    const other = twoVersions();
+    updateMap(other, { shown: true });
+    restoreVersion(other, 1, { date: 'd3', what: 'Back to v1' });
+    expect(atlasView('dm').maps.find(m => m.id === other)!.shown).toBe(false);
+  });
+
+  it('restores only a locked map, and only a version that exists', () => {
+    const id = twoVersions();
+    expect(status(() => restoreVersion(id, 9, { date: 'd', what: 'x' }))).toBe(404);
+    unlockMap(id);
+    const before = [fs.readFileSync(file(), 'utf-8'), files()];
+    expect(status(() => restoreVersion(id, 1, { date: 'd', what: 'x' }))).toBe(409);
+    expect([fs.readFileSync(file(), 'utf-8'), files()]).toEqual(before);
+  });
+
+  it('gives old pictures to the DM only', () => {
+    const id = twoVersions();
+    updateMap(id, { shown: true });
+    expect(readVersionImage(id, 1, 'dm')).toEqual({ bytes: PNG, ext: 'png' });
+    expect(readVersionImage(id, 1, 'player')).toBeNull();
+    expect(readVersionImage(id, 7, 'dm')).toBeNull();
+    expect(readVersionImage('nothere', 1, 'dm')).toBeNull();
   });
 });

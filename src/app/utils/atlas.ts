@@ -1027,3 +1027,30 @@ function bringBack(map: StoredMap, v: StoredVersion): () => void {
     if (was.kind && was.kind !== v.plan) fs.rmSync(resolveInCampaign(PLAN_FILES[was.kind](map.id)), { force: true });
   };
 }
+
+// What players would see of a map: their picture, or the DM's
+const playersBytes = (map: StoredMap) => fs.readFileSync(imagePath(map.playersImage ?? map.image));
+
+// An old version becomes the map again, as a new version. Players keep seeing the map only
+// if their picture is the same.
+export function restoreVersion(id: string, n: number, note: VersionNote): void {
+  const { atlas, map } = open(id);
+  if (!map.locked || !map.versions) throw new CampaignError('Lock the map again before restoring a version.', 409);
+  const v = map.versions.find(v => v.n === n);
+  if (!v) throw new CampaignError('That version no longer exists: reload the page.', 404);
+  const clean = cleanNote(note);
+  const before = playersBytes(map);
+  const done = bringBack(map, v);
+  if (!before.equals(playersBytes(map))) map.shown = false;
+  map.versions.push(snapshot(map, map.versions[map.versions.length - 1].n + 1, clean));
+  saveAtlas(atlas);
+  done();
+}
+
+// The DM's picture of an old version. Players never get one.
+export function readVersionImage(id: string, n: number, mode: SearchMode): { bytes: Buffer<ArrayBuffer>; ext: ImageExt } | null {
+  if (mode !== 'dm') return null;
+  const v = readAtlas().maps.find(m => m.id === id)?.versions?.find(v => v.n === n);
+  if (!v || !fs.existsSync(imagePath(v.image))) return null;
+  return { bytes: fs.readFileSync(imagePath(v.image)), ext: path.extname(v.image).slice(1) as ImageExt };
+}
