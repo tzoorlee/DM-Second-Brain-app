@@ -4,6 +4,7 @@ import type { Geography, GROUNDS } from '../region/geography';
 import { generateBuilding } from './building';
 import { generateCastle } from './castle';
 import { generateCity } from './city';
+import { generateRegion } from './region';
 
 // What the DM picks before generating a map. 'any' leaves it to the seed.
 
@@ -21,13 +22,13 @@ export type Generated = { map: 'region'; geography: Geography } | { map: 'city';
 
 export function generate(choice: Choice, seed: number): Generated {
   switch (choice.what) {
+    case 'region':
+      return { map: 'region', geography: generateRegion(choice, seed) };
     case 'city':
       return { map: 'city', plan: generateCity(choice, seed) };
     case 'castle':
       return { map: 'city', plan: generateCastle(choice, seed) };
     case 'building':
       return { map: 'building', plan: generateBuilding(choice, seed) };
-    default:
-      throw new Error(`Not yet: ${choice.what}`);
   }
 }
