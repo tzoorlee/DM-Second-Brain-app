@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.23.0-blue)
+![version](https://img.shields.io/badge/version-0.24.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -370,6 +370,19 @@ A generated map is saved like any other: DM only, until you tick it for players.
 - **Make it match the wiki**, in the editor of a map with a page, asks the AI to fit it to the
   page: unnamed places get their pages when the text says which they are, the places missing are
   added, and nothing gets a name the wiki doesn't give. Without the AI, the map stays as it is.
+
+**Lock** a map once the place is decided: in **Edit**, the first lock asks the date in the world
+and what happened ("Decided"), and keeps that map as version 1. A locked map's pictures and plan
+can't change by accident: no editor opens, no picture is replaced, and the pins its plan puts on
+the map stay where they are. Show to players, its name and page, the Party flag and other pins stay
+free. When the story changes the place, **Unlock**, change the map as you like, then **Save
+version** with the new date and what happened (for example *The smith died: the workshop is a
+bakery*); **Cancel changes** puts back the last version instead.
+
+- **History** lists every version, newest first. Click one to see its picture; **Back to now**
+  returns. **Restore this one** makes it the current map again, as a new version.
+- Each version keeps its own copy of the pictures and of the plan, next to the map in
+  `output/maps/` (`<id>@<n>…`). Players only ever see the current map: the history is yours.
 
 Or, on a place's card in DM view, **Draw its map** opens one of [Watabou's generators](https://watabou.github.io)
 already filled in: city, village, inn or house, cave, dungeon. Make your choices, or let the AI

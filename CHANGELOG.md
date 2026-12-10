@@ -7,6 +7,13 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.24.0] - 2026-12-10
+
+### Added
+
+- **Lock** a map: its pictures and plan can't change by accident. To change it, **Unlock**, edit it, and **Save version** with the date in the world and what happened; **Cancel changes** puts back the last version.
+- **History** of a map, in DM view: every version with its date and reason, newest first. Click one to see how the place was; **Restore this one** makes it the current map again, as a new version. Players only see the current map.
+
 ## [0.23.0] - 2026-12-10
 
 ### Added

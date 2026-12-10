@@ -38,6 +38,34 @@ describe('atlas API', () => {
     expect((await (await send('POST', { name: 'City', place: 'carda' })).json()).id).toMatch(/^[a-f0-9]{8}$/);
   });
 
+  it('locks, unlocks, saves a version and cancels', async () => {
+    const id = await create();
+    expect((await post({ action: 'lock', id, date: 'd', what: 'Decided' })).body.maps[0]).toMatchObject({ locked: true, history: [{ n: 1 }] });
+    expect((await post({ action: 'unlock', id })).body.maps[0].locked).toBeUndefined();
+    expect((await post({ action: 'save-version', id, date: 'd', what: '' })).status).toBe(400);
+    expect((await post({ action: 'save-version', id, date: 'd', what: 'Changed' })).body.maps[0]).toMatchObject({ locked: true, history: [{ n: 1 }, { n: 2 }] });
+    await post({ action: 'unlock', id });
+    expect((await post({ action: 'cancel', id })).body.maps[0]).toMatchObject({ locked: true, history: [{ n: 1 }, { n: 2 }] });
+    expect((await post({ action: 'cancel', id })).status).toBe(409);
+  });
+
+  it('restores a version, and gives its picture to the DM only', async () => {
+    const id = await create();
+    await post({ action: 'lock', id, date: 'd', what: 'Decided' });
+    await post({ action: 'unlock', id });
+    await post({ action: 'save-version', id, date: 'd', what: 'Changed' });
+    await post({ action: 'update', id, shown: true });
+    expect((await post({ action: 'restore', id, n: 1, date: 'd', what: 'Back to v1' })).body.maps[0].history).toHaveLength(3);
+    expect((await post({ action: 'restore', id, n: 0, date: 'd', what: 'x' })).status).toBe(400);
+    const dm = await picture({ id, mode: 'dm', version: '1' });
+    expect(dm.status).toBe(200);
+    expect(Buffer.from(await dm.arrayBuffer())).toEqual(PNG);
+    expect((await picture({ id, mode: 'player', version: '1' })).status).toBe(404);
+    expect((await picture({ id, version: '1' })).status).toBe(404);
+    expect((await picture({ id, mode: 'dm', version: 'x' })).status).toBe(404);
+    expect((await picture({ id, mode: 'dm', version: '7' })).status).toBe(404);
+  });
+
   it('keeps how a picture was drawn, and refuses nonsense', async () => {
     const drawing = { generator: 'dungeon', name: '', people: null, choices: ['tomb', 'nonsense'], seed: 5 };
     for (const bad of ['{', '{}', JSON.stringify({ ...drawing, seed: 0 })]) {

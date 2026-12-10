@@ -1,15 +1,22 @@
 import { NextResponse } from 'next/server';
-import { createMap, MAX_IMAGE_BYTES, parseDrawing, readImage, setImage } from '../../../utils/atlas';
+import { createMap, MAX_IMAGE_BYTES, parseDrawing, readImage, readVersionImage, setImage } from '../../../utils/atlas';
 import { CampaignError } from '../../../utils/campaign-error';
 import { BadRequest, studioError } from '../../studio/common';
 
 const TYPES = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
 
-// A map's picture. Hidden and missing get the same answer.
+// A map's picture, or the DM's picture of one of its versions. Hidden and missing get the
+// same answer.
 export async function GET(request: Request) {
   try {
     const params = new URL(request.url).searchParams;
-    const image = readImage(params.get('id') ?? '', params.get('mode') === 'dm' ? 'dm' : 'player', params.get('for') === 'players' ? 'players' : 'dm');
+    const [id, mode, version] = [params.get('id') ?? '', params.get('mode') === 'dm' ? 'dm' : 'player', params.get('version')] as const;
+    const image =
+      version === null
+        ? readImage(id, mode, params.get('for') === 'players' ? 'players' : 'dm')
+        : /^[1-9][0-9]{0,8}$/.test(version)
+          ? readVersionImage(id, Number(version), mode)
+          : null;
     if (!image) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     return new Response(image.bytes, {
       headers: {

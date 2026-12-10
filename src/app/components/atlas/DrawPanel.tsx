@@ -31,6 +31,8 @@ interface DrawPanelProps {
   onGenerate?: (choice: Choice, empty: boolean) => void;
 }
 
+export const LOCKED = 'That map is locked: unlock it in Edit to change its drawing.';
+
 // What a building's page is drawn as: the AI decides, or the DM
 export type Drawn = 'any' | 'building' | 'castle';
 
@@ -118,6 +120,16 @@ export default function DrawPanel({ page, map, drawing, onDrawing, busy, onPictu
     if (map) setFile(picture);
     else save(picture);
   };
+
+  if (map?.locked) {
+    return (
+      <div className="atlas-edit">
+        <h2>Draw {page.title}</h2>
+        <p className="atlas-hint">{LOCKED}</p>
+        <button type="button" className="secondary" onClick={onClose}>Close</button>
+      </div>
+    );
+  }
 
   return (
     <div className="atlas-edit">

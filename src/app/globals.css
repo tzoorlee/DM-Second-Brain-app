@@ -2513,6 +2513,45 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   font-size: 13px;
 }
 
+/* Lock, Save version and the history of a map */
+.atlas-history,
+.atlas-note {
+  display: grid;
+  gap: 8px;
+}
+
+.atlas-note label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.atlas-versions {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.atlas-versions button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  width: 100%;
+  text-align: left;
+}
+
+.atlas-versions button > span:last-child {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.atlas-version-bar {
+  margin-bottom: 8px;
+}
+
 @media (max-width: 900px) {
   .atlas-screen {
     grid-template: auto minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr);

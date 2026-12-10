@@ -46,6 +46,34 @@ const DrawingSchema = z
   })
   .transform(d => ({ ...d, choices: cleanChoices(d.generator, d.choices) }));
 
+// What a drawn map was drawn from: the pages drawn in the players' picture, and the key of
+// the land or plan it was drawn from (null for a picture added by hand)
+const DrawnSchema = z.object({ pages: z.array(slug), key: z.string().nullable() }).nullable().default(null);
+const PinsSchema = z.array(z.object({ page: slug, x: percent, y: percent }));
+
+// A version's own copies: <id>@<n>.<ext> and <id>@<n>-players.<ext>
+const versionImage = z.string().regex(/^[a-z0-9]+@[1-9][0-9]*(-players)?\.(png|jpg|webp)$/);
+const PLAN_KINDS = ['land', 'city', 'interior'] as const;
+type PlanKind = (typeof PLAN_KINDS)[number];
+
+// A map as it was when the DM saved it, with the world date and what happened
+const VersionSchema = z.object({
+  n: z.int().min(1),
+  date: z.string().max(60),
+  what: z.string().min(1).max(300),
+  // ISO time of the save
+  saved: z.string(),
+  image: versionImage,
+  playersImage: versionImage.nullable(),
+  // Which plan file it has a copy of: <id>@<n>-land.json, -city.json or -interior.json
+  plan: z.enum(PLAN_KINDS).nullable(),
+  drawing: DrawingSchema.nullable().default(null).catch(null),
+  region: DrawnSchema,
+  city: DrawnSchema,
+  interior: DrawnSchema,
+  pins: PinsSchema,
+});
+
 const MapSchema = z.object({
   id: z.string().regex(/^[a-z0-9]+$/),
   name: z.string(),
@@ -57,16 +85,30 @@ const MapSchema = z.object({
   shown: z.boolean(),
   // How `image` was drawn, to draw it again
   drawing: DrawingSchema.nullable().default(null).catch(null),
-  // For a map drawn from its land, <id>-land.json. The pages drawn in the players' picture,
-  // and the key of the land it was drawn from: null for a picture added by hand.
-  region: z.object({ pages: z.array(slug), key: z.string().nullable() }).nullable().default(null),
+  // For a map drawn from its land, <id>-land.json
+  region: DrawnSchema,
   // The same, for a city map drawn from its plan, <id>-city.json
-  city: z.object({ pages: z.array(slug), key: z.string().nullable() }).nullable().default(null),
+  city: DrawnSchema,
   // The same, for a building's interior drawn from its plan, <id>-interior.json
-  interior: z.object({ pages: z.array(slug), key: z.string().nullable() }).nullable().default(null),
-  pins: z.array(z.object({ page: slug, x: percent, y: percent })),
+  interior: DrawnSchema,
+  pins: PinsSchema,
+  // Absent on a map never locked, so that it is written as before. A locked map's drawing
+  // changes only through a new version.
+  locked: z.literal(true).optional(),
+  // Oldest first. The newest is the map as it was last locked.
+  versions: z.array(VersionSchema).min(1).optional(),
+  // While unlocked: Show to players as it was at Unlock, for Cancel
+  shownAtUnlock: z.boolean().optional(),
   // Two maps with one file would change each other's picture
-}).refine(m => m.image.startsWith(`${m.id}.`) && (m.playersImage?.startsWith(`${m.id}-players.`) ?? true));
+}).refine(
+  m =>
+    m.image.startsWith(`${m.id}.`) &&
+    (m.playersImage?.startsWith(`${m.id}-players.`) ?? true) &&
+    (m.versions ?? []).every(
+      (v, i, all) =>
+        v.image.startsWith(`${m.id}@${v.n}.`) && (v.playersImage?.startsWith(`${m.id}@${v.n}-players.`) ?? true) && (i === 0 || all[i - 1].n < v.n),
+    ),
+);
 
 const AtlasSchema = z.object({
   version: z.literal(1),
@@ -76,6 +118,19 @@ const AtlasSchema = z.object({
 
 type Atlas = z.infer<typeof AtlasSchema>;
 type StoredMap = z.infer<typeof MapSchema>;
+type StoredVersion = z.infer<typeof VersionSchema>;
+
+export interface VersionNote {
+  date: string;
+  what: string;
+}
+
+export interface VersionView {
+  n: number;
+  date: string;
+  what: string;
+  saved: string;
+}
 
 export interface PinView {
   page: string;
@@ -111,6 +166,12 @@ export interface MapView {
   // Drawn from its plan. DM view only: unplanned are the pins of places not on the plan.
   city?: { outdated: boolean; unplanned: string[] };
   interior?: { outdated: boolean; unplanned: string[] };
+  // DM view only: present when locked
+  locked?: boolean;
+  // DM view only, oldest first: absent on a map never locked
+  history?: VersionView[];
+  // DM view only, while locked: the pages whose pin is where the plan or land puts it
+  fixed?: string[];
   // Names of a city's districts and gates, or of a building's floors and rooms, over the
   // picture. Players get those they know.
   labels: LabelView[];
@@ -347,6 +408,9 @@ export function atlasView(mode: SearchMode): AtlasView {
       ...(mode === 'dm'
         ? {
             shown: map.shown, hasPlayersImage: map.playersImage !== null, drawing: map.drawing ?? undefined,
+            ...(map.locked ? { locked: true } : {}),
+            ...(map.versions ? { history: map.versions.map(({ n, date, what, saved }) => ({ n, date, what, saved })) } : {}),
+            ...(map.locked && drawnFrom(map) ? { fixed: map.pins.map(p => p.page).filter(p => plannedPages(map).has(p)) } : {}),
             ...(map.region ? { region: { outdated: isOutdated(map, wiki.isPublic) } } : {}),
             ...(map.city ? { city: { outdated: isOutdated(map, wiki.isPublic), unplanned: city.unplanned } } : {}),
             ...(map.interior ? { interior: { outdated: isOutdated(map, wiki.isPublic), unplanned: inside.unplanned } } : {}),
@@ -440,6 +504,7 @@ export function createMap(name: string, place: string | null, bytes: Uint8Array,
 // A new picture is never on the players' screen before the DM shows it again
 export function setImage(id: string, version: ImageVersion, bytes: Uint8Array, drawing: Drawing | null = null): void {
   const { atlas, map } = open(id);
+  assertUnlocked(map);
   const ext = checkImage(bytes);
   const key = version === 'players' ? 'playersImage' : 'image';
   const old = map[key];
@@ -471,6 +536,7 @@ export function setImage(id: string, version: ImageVersion, bytes: Uint8Array, d
 // Without their version players would get the DM's picture
 export function removePlayersImage(id: string): void {
   const { atlas, map } = open(id);
+  assertUnlocked(map);
   const old = map.playersImage;
   if (!old) return;
   map.playersImage = null;
@@ -498,21 +564,26 @@ export function deleteMap(id: string): void {
   if (map.region) removeLand(id);
   if (map.city) removePlan(id);
   if (map.interior) removeInterior(id);
+  for (const v of map.versions ?? []) for (const name of versionFiles(id, v)) fs.rmSync(resolveInCampaign(`${DIR}/${name}`), { force: true });
 }
 
 // Adds the page's pin, or moves the one it has
 export function setPin(id: string, page: string, x: number, y: number): void {
   const { atlas, map } = open(id);
   checkPosition(x, y);
+  assertFreePin(map, page);
   const pin = map.pins.find(p => p.page === toSlug(page));
   if (pin) Object.assign(pin, { x, y });
   else map.pins.push({ page: existingPage(page), x, y });
+  pinsInVersion(map);
   saveAtlas(atlas);
 }
 
 export function removePin(id: string, page: string): void {
   const { atlas, map } = open(id);
+  assertFreePin(map, page);
   map.pins = map.pins.filter(p => p.page !== toSlug(page));
+  pinsInVersion(map);
   saveAtlas(atlas);
 }
 
@@ -562,6 +633,7 @@ export interface RegionInput {
 export function saveRegion({ id, name, place, geography, image, playersImage, playersKey }: RegionInput): string {
   const { atlas, map: old } = id === null ? { atlas: readAtlas(), map: null } : open(id);
   if (old && !old.region) throw new CampaignError('That map has a picture of its own now: save the land as a new map.', 409);
+  checkRedraw(old, () => same(GeographySchema, geography, readRegion(old!.id)));
   const players = playersRegion(geography);
   const key = regionKey(players);
   if (key !== playersKey) throw new CampaignError('What players know has changed meanwhile: save again.', 409);
@@ -599,6 +671,8 @@ export function saveRegion({ id, name, place, geography, image, playersImage, pl
   writeFileAtomic(resolveInCampaign(landFile(mapId)), JSON.stringify(geography, null, 2) + '\n');
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.image}`), image);
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.playersImage}`), playersImage);
+  if (old) keepHistory(old, map);
+  if (map.locked) redrawVersion(map);
   saveAtlas({ ...atlas, maps: old ? atlas.maps.map(m => (m === old ? map : m)) : [...atlas.maps, map] });
   if (old && old.image !== map.image) removeImage(old.image);
   if (old && old.playersImage !== map.playersImage) removeImage(old.playersImage);
@@ -651,6 +725,7 @@ export interface CityInput {
 export function saveCity({ id, name, place, plan, image, playersImage, playersKey, replace }: CityInput): string {
   const { atlas, map: old } = id === null ? { atlas: readAtlas(), map: null } : open(id);
   if (old && !old.city && !replace) throw new CampaignError('That map has a picture of its own: replace it from the editor, or save the city as a new map.', 409);
+  checkRedraw(old, () => old!.city !== null && same(CityPlanSchema, plan, readCity(old!.id)));
   const players = playersCity(plan);
   const key = cityKey(players);
   if (key !== playersKey) throw new CampaignError('What players know has changed meanwhile: save again.', 409);
@@ -685,6 +760,8 @@ export function saveCity({ id, name, place, plan, image, playersImage, playersKe
   writeFileAtomic(resolveInCampaign(planFile(mapId)), JSON.stringify(plan, null, 2) + '\n');
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.image}`), image);
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.playersImage}`), playersImage);
+  if (old) keepHistory(old, map);
+  if (map.locked) redrawVersion(map);
   saveAtlas({ ...atlas, maps: old ? atlas.maps.map(m => (m === old ? map : m)) : [...atlas.maps, map] });
   if (old && old.image !== map.image) removeImage(old.image);
   if (old && old.playersImage !== map.playersImage) removeImage(old.playersImage);
@@ -741,6 +818,7 @@ export interface InteriorInput {
 export function saveInterior({ id, name, place, plan, image, playersImage, playersKey, replace }: InteriorInput): string {
   const { atlas, map: old } = id === null ? { atlas: readAtlas(), map: null } : open(id);
   if (old && !old.interior && !replace) throw new CampaignError('That map has a picture of its own: replace it from the editor, or save the building as a new map.', 409);
+  checkRedraw(old, () => old!.interior !== null && same(InteriorPlanSchema, plan, readInterior(old!.id)));
   const players = playersInterior(plan);
   const key = interiorKey(players);
   if (key !== playersKey) throw new CampaignError('What players know has changed meanwhile: save again.', 409);
@@ -775,10 +853,213 @@ export function saveInterior({ id, name, place, plan, image, playersImage, playe
   writeFileAtomic(resolveInCampaign(interiorFile(mapId)), JSON.stringify(plan, null, 2) + '\n');
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.image}`), image);
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.playersImage}`), playersImage);
+  if (old) keepHistory(old, map);
+  if (map.locked) redrawVersion(map);
   saveAtlas({ ...atlas, maps: old ? atlas.maps.map(m => (m === old ? map : m)) : [...atlas.maps, map] });
   if (old && old.image !== map.image) removeImage(old.image);
   if (old && old.playersImage !== map.playersImage) removeImage(old.playersImage);
   if (old?.region) removeLand(mapId);
   if (old?.city) removePlan(mapId);
   return mapId;
+}
+
+// The plan file of a drawn map, by kind
+const PLAN_FILES: Record<PlanKind, (id: string) => string> = { land: landFile, city: planFile, interior: interiorFile };
+
+const planKind = (map: { region: unknown; city: unknown; interior: unknown }): PlanKind | null =>
+  map.region ? 'land' : map.city ? 'city' : map.interior ? 'interior' : null;
+
+const versionPlanFile = (id: string, n: number, kind: PlanKind) => `${id}@${n}-${kind}.json`;
+
+// Every file of a version, by name in output/maps
+const versionFiles = (id: string, v: StoredVersion) => [v.image, ...(v.playersImage ? [v.playersImage] : []), ...(v.plan ? [versionPlanFile(id, v.n, v.plan)] : [])];
+
+function cleanNote({ date, what }: VersionNote): VersionNote {
+  const clean = { date: date.trim(), what: what.trim() };
+  if (clean.date.length > 60) throw new CampaignError('Keep the date to 60 characters.', 400);
+  if (!clean.what) throw new CampaignError('Say what happened.', 400);
+  if (clean.what.length > 300) throw new CampaignError('Keep what happened to 300 characters.', 400);
+  return clean;
+}
+
+const copyInMaps = (from: string, to: string) => {
+  const target = resolveInCampaign(`${DIR}/${to}`);
+  writeFileAtomic(target, fs.readFileSync(resolveInCampaign(`${DIR}/${from}`)));
+};
+
+// A copy of the map as it is now, as version n
+function snapshot(map: StoredMap, n: number, note: VersionNote): StoredVersion {
+  const kind = planKind(map);
+  const v: StoredVersion = {
+    n, ...note, saved: new Date().toISOString(),
+    image: map.image.replace(`${map.id}.`, `${map.id}@${n}.`),
+    playersImage: map.playersImage?.replace(`${map.id}-players.`, `${map.id}@${n}-players.`) ?? null,
+    plan: kind && fs.existsSync(resolveInCampaign(PLAN_FILES[kind](map.id))) ? kind : null,
+    drawing: map.drawing, region: map.region, city: map.city, interior: map.interior,
+    pins: map.pins.map(p => ({ ...p })),
+  };
+  copyInMaps(map.image, v.image);
+  if (map.playersImage) copyInMaps(map.playersImage, v.playersImage!);
+  if (v.plan) copyInMaps(path.basename(PLAN_FILES[v.plan](map.id)), versionPlanFile(map.id, n, v.plan));
+  return v;
+}
+
+// The first lock makes version 1 from the map as it is
+export function lockMap(id: string, note: VersionNote): void {
+  const { atlas, map } = open(id);
+  if (map.locked) throw new CampaignError('That map is already locked.', 409);
+  if (map.versions) throw new CampaignError('Save a version, or cancel, to lock this map again.', 409);
+  map.versions = [snapshot(map, 1, cleanNote(note))];
+  map.locked = true;
+  saveAtlas(atlas);
+}
+
+// Every change to a locked map's drawing goes through here
+function assertUnlocked(map: StoredMap): void {
+  if (map.locked) throw new CampaignError('That map is locked: unlock it to change its drawing.', 409);
+}
+
+// The pages a drawn map's land or plan puts somewhere: their pins are part of the drawing
+function plannedPages(map: StoredMap): Set<string> {
+  try {
+    if (map.region) return new Set(readLand(map.id).places.flatMap(p => (p.page ? [p.page] : [])));
+    if (map.city) return new Set(planPins(readPlan(map.id)).map(p => p.page));
+    if (map.interior) return new Set(interiorPins(readInteriorPlan(map.id)).map(p => p.page));
+  } catch {
+    // A plan that can't be read puts nothing anywhere
+  }
+  return new Set();
+}
+
+function assertFreePin(map: StoredMap, page: string): void {
+  if (map.locked && plannedPages(map).has(toSlug(page))) throw new CampaignError('That pin is part of the locked drawing: unlock the map to move it.', 409);
+}
+
+// A locked map's free pins move in its newest version too, so that Cancel puts back what the
+// DM saw before Unlock
+function pinsInVersion(map: StoredMap): void {
+  if (map.locked && map.versions) map.versions[map.versions.length - 1].pins = map.pins.map(p => ({ ...p }));
+}
+
+const same = <T>(schema: z.ZodType<T>, a: unknown, b: unknown) => JSON.stringify(schema.parse(a)) === JSON.stringify(schema.parse(b));
+
+// A locked drawn map is saved again only with the same land or plan: Redraw it
+function checkRedraw(old: StoredMap | null, unchanged: () => boolean): void {
+  if (!old?.locked) return;
+  let ok = false;
+  try {
+    ok = unchanged();
+  } catch {
+    // A plan that can't be read is not the same one
+  }
+  if (!ok) assertUnlocked(old);
+}
+
+// A saved drawn map keeps its lock and its versions
+function keepHistory(old: StoredMap, map: StoredMap): void {
+  if (old.locked) map.locked = true;
+  if (old.versions) map.versions = old.versions;
+  if (old.shownAtUnlock !== undefined) map.shownAtUnlock = old.shownAtUnlock;
+}
+
+// Redrawn while locked: the newest version gets the new pictures, as it is the map now
+function redrawVersion(map: StoredMap): void {
+  const v = map.versions![map.versions!.length - 1];
+  const was = [v.image, v.playersImage];
+  v.image = map.image.replace(`${map.id}.`, `${map.id}@${v.n}.`);
+  v.playersImage = map.playersImage?.replace(`${map.id}-players.`, `${map.id}@${v.n}-players.`) ?? null;
+  copyInMaps(map.image, v.image);
+  if (map.playersImage) copyInMaps(map.playersImage, v.playersImage!);
+  Object.assign(v, { region: map.region, city: map.city, interior: map.interior, pins: map.pins.map(p => ({ ...p })) });
+  for (const name of was) if (name && name !== v.image && name !== v.playersImage) removeImage(name);
+}
+
+export function unlockMap(id: string): void {
+  const { atlas, map } = open(id);
+  if (!map.locked) throw new CampaignError('That map is not locked.', 409);
+  delete map.locked;
+  map.shownAtUnlock = map.shown;
+  saveAtlas(atlas);
+}
+
+// An unlocked map with a history: what Save version and Cancel work on
+function openUnlocked(id: string) {
+  const opened = open(id);
+  if (opened.map.locked) throw new CampaignError('That map is locked: unlock it first.', 409);
+  if (!opened.map.versions) throw new CampaignError('Lock the map first.', 409);
+  return { ...opened, versions: opened.map.versions };
+}
+
+// The map as it is now becomes a new version, and is locked again
+export function saveVersion(id: string, note: VersionNote): void {
+  const { atlas, map, versions } = openUnlocked(id);
+  const clean = cleanNote(note);
+  versions.push(snapshot(map, versions[versions.length - 1].n + 1, clean));
+  delete map.shownAtUnlock;
+  map.locked = true;
+  saveAtlas(atlas);
+}
+
+// As if the DM never unlocked: the last version comes back, and Show to players as it was
+export function cancelUnlock(id: string): void {
+  const { atlas, map, versions } = openUnlocked(id);
+  const { done: clean } = bringBack(atlas, map, versions[versions.length - 1]);
+  map.shown = map.shownAtUnlock ?? map.shown;
+  delete map.shownAtUnlock;
+  map.locked = true;
+  saveAtlas(atlas);
+  clean();
+}
+
+// A version's copies become the current files, and its record the map's drawing. Nothing is
+// written if a copy is gone; if players would see another picture, the map is hidden first.
+// Answers whether it did, and how to remove, once the atlas is saved, the current files the
+// version doesn't have.
+function bringBack(atlas: Atlas, map: StoredMap, v: StoredVersion): { changed: boolean; done: () => void } {
+  for (const name of versionFiles(map.id, v)) {
+    if (!fs.existsSync(imagePath(name))) throw new CampaignError(`The copies of version ${v.n} of this map are missing from ${DIR}: it can't come back.`, 500);
+  }
+  const changed = !playersBytes(map).equals(fs.readFileSync(imagePath(v.playersImage ?? v.image)));
+  if (changed && map.shown) {
+    map.shown = false;
+    saveAtlas(atlas);
+  }
+  const was = { image: map.image, playersImage: map.playersImage, kind: planKind(map) };
+  const image = v.image.replace(`${map.id}@${v.n}.`, `${map.id}.`);
+  const playersImage = v.playersImage?.replace(`${map.id}@${v.n}-players.`, `${map.id}-players.`) ?? null;
+  copyInMaps(v.image, image);
+  if (v.playersImage) copyInMaps(v.playersImage, playersImage!);
+  if (v.plan) copyInMaps(versionPlanFile(map.id, v.n, v.plan), path.basename(PLAN_FILES[v.plan](map.id)));
+  Object.assign(map, { image, playersImage, drawing: v.drawing, region: v.region, city: v.city, interior: v.interior, pins: v.pins.map(p => ({ ...p })) });
+  return { changed, done: () => {
+    if (was.image !== image) removeImage(was.image);
+    if (was.playersImage !== playersImage) removeImage(was.playersImage);
+    if (was.kind && was.kind !== v.plan) fs.rmSync(resolveInCampaign(PLAN_FILES[was.kind](map.id)), { force: true });
+  } };
+}
+
+// What players would see of a map: their picture, or the DM's
+const playersBytes = (map: StoredMap) => fs.readFileSync(imagePath(map.playersImage ?? map.image));
+
+// An old version becomes the map again, as a new version. Players keep seeing the map only
+// if their picture is the same.
+export function restoreVersion(id: string, n: number, note: VersionNote): void {
+  const { atlas, map } = open(id);
+  if (!map.locked || !map.versions) throw new CampaignError('Lock the map again before restoring a version.', 409);
+  const v = map.versions.find(v => v.n === n);
+  if (!v) throw new CampaignError('That version no longer exists: reload the page.', 404);
+  const clean = cleanNote(note);
+  const { changed, done } = bringBack(atlas, map, v);
+  if (changed) map.shown = false;
+  map.versions.push(snapshot(map, map.versions[map.versions.length - 1].n + 1, clean));
+  saveAtlas(atlas);
+  done();
+}
+
+// The DM's picture of an old version. Players never get one.
+export function readVersionImage(id: string, n: number, mode: SearchMode): { bytes: Buffer<ArrayBuffer>; ext: ImageExt } | null {
+  if (mode !== 'dm') return null;
+  const v = readAtlas().maps.find(m => m.id === id)?.versions?.find(v => v.n === n);
+  if (!v || !fs.existsSync(imagePath(v.image))) return null;
+  return { bytes: fs.readFileSync(imagePath(v.image)), ext: path.extname(v.image).slice(1) as ImageExt };
 }

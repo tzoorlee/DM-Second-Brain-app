@@ -49,6 +49,8 @@ export const atlasApi = {
   suggest: (page: string) => post<Suggestion>('/api/atlas/suggest', { page }),
 };
 
-export const imageUrl = (map: MapView, mode: SecretsMode) => `/api/atlas/image?${new URLSearchParams({ id: map.id, mode, v: String(map.v) })}`;
+// With a version, the DM's picture of that version of the map
+export const imageUrl = (map: MapView, mode: SecretsMode, version?: number) =>
+  `/api/atlas/image?${new URLSearchParams({ id: map.id, mode, v: String(map.v), ...(version ? { version: String(version) } : {}) })}`;
 
 export const IMAGE_TYPES = 'image/png,image/jpeg,image/webp';
