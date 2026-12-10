@@ -126,7 +126,7 @@ export async function proposeCity({ place, current, request, castle = false, mat
   const slugs = new Set([...inside, ...near.map(e => slugOf(e.relativePath)), ...(current?.places ?? []).flatMap(p => (p.page ? [p.page] : [])), ...(current?.surroundings ?? []).flatMap(l => (l.page ? [l.page] : []))]);
   let clean: ReturnType<typeof cleanCityPlan>;
   try {
-    clean = cleanCityPlan({ ...(idea as object), seed: current?.seed }, slugs);
+    clean = cleanCityPlan({ ...(idea as object), seed: current?.seed }, slugs, new Set(current?.places.flatMap(p => (p.id ? [p.id] : [])) ?? []));
   } catch {
     throw new CampaignError('The AI’s answer can’t be drawn: try again.', 502);
   }

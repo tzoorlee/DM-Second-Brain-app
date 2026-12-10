@@ -453,14 +453,13 @@ function Atlas() {
     if (!map) return;
     const { id, name } = map;
     const place = map.place?.page ?? null;
-    if (then === 'edit' && place === null) return setError('Give this map its building first, under “This map”.');
     let plan: InteriorPlan | null = null;
     const done = await edit(async () => {
       plan = await atlasApi.readInterior(id);
       if (then === 'redraw') await saveInterior({ id, name, place }, plan);
       return readAsDm();
     });
-    if (done && plan && then === 'edit' && place) openInterior({ id, name, place, replaces: false }, plan);
+    if (done && plan && then === 'edit') openInterior({ id, name, place, replaces: false }, plan);
   };
 
   const viewInteriorAsPlayers = async (on: boolean) => {
@@ -520,15 +519,13 @@ function Atlas() {
     if (!map) return;
     const { id, name } = map;
     const place = map.place?.page ?? null;
-    // The AI and the list of places start from the city's page
-    if (then === 'edit' && place === null) return setError('Give this map its city first, under “This map”.');
     let plan: CityPlan | null = null;
     const done = await edit(async () => {
       plan = await atlasApi.readCity(id);
       if (then === 'redraw') await saveCity({ id, name, place }, plan);
       return readAsDm();
     });
-    if (done && plan && then === 'edit' && place) openCity({ id, name, place, replaces: false }, plan);
+    if (done && plan && then === 'edit') openCity({ id, name, place, replaces: false }, plan);
   };
 
   const viewCityAsPlayers = async (on: boolean) => {

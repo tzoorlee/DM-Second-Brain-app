@@ -53,7 +53,9 @@ const Idea = z.object({
 
 // Keeps what can be drawn from an AI answer, with only pages of the wiki. Throws when there
 // is no geography in it.
-export function cleanGeography(idea: unknown, pages: Set<string>): { geography: Geography; dropped: string[] } {
+// own: the ids of the places with no page already on the map. Players see a place with no page,
+// so the AI keeps those and adds none: a new one could stand where a hidden page is.
+export function cleanGeography(idea: unknown, pages: Set<string>, own: Set<string> = new Set()): { geography: Geography; dropped: string[] } {
   const { seed, km, ground, ...items } = Idea.parse(idea);
   const dropped: string[] = [];
   // Kept, so that land of a hidden page that was renamed doesn't become public
@@ -73,7 +75,8 @@ export function cleanGeography(idea: unknown, pages: Set<string>): { geography: 
     }
     const { id, ...place } = loose;
     const known = place.page !== null && pages.has(place.page);
-    if (place.page !== null && !known && id === undefined) dropped.push(`${place.page}: not in the wiki`);
+    if (!known && (id === undefined || !own.has(id))) dropped.push(place.page !== null ? `${place.page}: not in the wiki` : 'a place without a page the map didn\'t have');
+    else if (!known && places.some(p => p.id === id)) dropped.push(`${id}: a second time`);
     else if (known && places.some(p => p.page === place.page)) dropped.push(`${place.page}: a second time`);
     else if (places.length === MAX.places) dropped.push(`${place.page ?? 'a place'}: too many places`);
     else if (known) {
@@ -81,8 +84,7 @@ export function cleanGeography(idea: unknown, pages: Set<string>): { geography: 
       places.push(place);
     } else {
       if (place.page !== null) dropped.push(`${place.page}: not in the wiki`);
-      const own = id !== undefined && !places.some(p => p.id === id) ? id : freeId('p', places);
-      places.push({ ...place, page: null, id: own });
+      places.push({ ...place, page: null, id });
     }
   }
   for (const item of items.areas) {

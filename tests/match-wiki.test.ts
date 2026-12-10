@@ -106,6 +106,22 @@ describe('making a map match the wiki', () => {
     expect(prompts[0]).toContain(MATCH_REQUEST);
   });
 
+  it('adds no place without a page the map didn’t have: players would see it', async () => {
+    idea = { ...CITY, places: [...CITY.places, { page: null, id: null, x: 30, y: 30, landmark: 'temple', ...plain }, { page: null, id: 'a9', x: 70, y: 70, landmark: 'inn', ...plain }] };
+    const { body } = await call(cityPost, '/api/atlas/city/propose', { place: 'carda', current: CITY, request: 'a shrine', match: false });
+    expect(body.plan.places).toEqual(CITY.places);
+    expect(body.dropped.join(' ')).toContain('without a page');
+  });
+
+  it('keeps a road on its place when the model adds a place with no id before it', async () => {
+    idea = { ...LAND, places: [{ page: null, id: null, x: 10, y: 10, mark: 'inn', ...plain }, ...LAND.places.slice().reverse()], lines: LAND.lines.map(l => ({ ...l, via: [] })) };
+    const { body } = await call(regionPost, '/api/atlas/region/propose', { place: 'saline', current: LAND, request: 'an inn' });
+    const g = body.geography as Geography;
+    expect(g.places.map(p => p.id ?? p.page)).toEqual(['p1', 'carda']);
+    expect(g.places.find(p => p.id === 'p1')).toMatchObject({ x: 30, y: 50 });
+    expect(g.lines[0]).toMatchObject({ from: 'p1', to: 'carda' });
+  });
+
   it('changes nothing without the AI', async () => {
     online = false;
     const { status } = await call(cityPost, '/api/atlas/city/propose', { place: 'carda', current: CITY, request: null, match: true });

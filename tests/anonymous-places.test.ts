@@ -100,12 +100,14 @@ describe('places without a page', () => {
     expect(at(CITY)).toEqual(at(named));
   });
 
-  it('keeps a place with no page in an AI answer, with an id of its own', () => {
-    expect(cleanGeography({ ...OLD_LAND, places: [...OLD_LAND.places, { page: null, x: 1, y: 1, mark: 'inn', ...note }] }, new Set(['carda', 'lair'])).geography.places[2]).toMatchObject({ page: null, id: 'p1' });
-    expect(cleanCityPlan({ ...OLD_CITY, places: [{ page: null, x: 1, y: 1, landmark: 'inn', ...note }] }, new Set()).plan.places).toEqual([{ page: null, id: 'a1', x: 1, y: 1, landmark: 'inn', ...note }]);
+  it('keeps a place with no page the map had in an AI answer, by its id', () => {
+    expect(cleanGeography({ ...OLD_LAND, places: [...OLD_LAND.places, { page: null, id: 'p1', x: 1, y: 1, mark: 'inn', ...note }] }, new Set(['carda', 'lair']), new Set(['p1'])).geography.places[2]).toMatchObject({ page: null, id: 'p1' });
+    expect(cleanCityPlan({ ...OLD_CITY, places: [{ page: null, id: 'a1', x: 1, y: 1, landmark: 'inn', ...note }] }, new Set(), new Set(['a1'])).plan.places).toEqual([{ page: null, id: 'a1', x: 1, y: 1, landmark: 'inn', ...note }]);
+    // One the map didn't have is left out: players would see it
+    expect(cleanCityPlan({ ...OLD_CITY, places: [{ page: null, x: 1, y: 1, landmark: 'inn', ...note }] }, new Set()).plan.places).toEqual([]);
     // The model writes null for a missing id, and may write an empty page
-    expect(cleanCityPlan({ ...OLD_CITY, places: [{ page: null, id: null, x: 1, y: 1, landmark: 'inn', ...note }, { page: '', id: 'a3', x: 2, y: 2, landmark: 'temple', ...note }] }, new Set()).plan.places.map(p => p.id)).toEqual(['a1', 'a3']);
-    expect(cleanGeography({ ...OLD_LAND, places: [...OLD_LAND.places, { page: '', id: 'p4', x: 1, y: 1, mark: 'inn', ...note }] }, new Set(['carda', 'lair'])).geography.places[2]).toMatchObject({ page: null, id: 'p4' });
+    expect(cleanCityPlan({ ...OLD_CITY, places: [{ page: null, id: null, x: 1, y: 1, landmark: 'inn', ...note }, { page: '', id: 'a3', x: 2, y: 2, landmark: 'temple', ...note }] }, new Set(), new Set(['a3'])).plan.places.map(p => p.id)).toEqual(['a3']);
+    expect(cleanGeography({ ...OLD_LAND, places: [...OLD_LAND.places, { page: '', id: 'p4', x: 1, y: 1, mark: 'inn', ...note }] }, new Set(['carda', 'lair']), new Set(['p4'])).geography.places[2]).toMatchObject({ page: null, id: 'p4' });
     // A page not in the wiki is still left out
     expect(cleanCityPlan({ ...OLD_CITY, places: [{ page: 'atlantis', x: 1, y: 1, landmark: 'inn', ...note }] }, new Set()).plan.places).toEqual([]);
   });

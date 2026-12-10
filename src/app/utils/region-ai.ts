@@ -93,7 +93,7 @@ export async function proposeRegion({ place, current, request, match = false }: 
   const slugs = new Set([...pages.map(e => slugOf(e.relativePath)), ...(current?.places ?? []).flatMap(p => (p.page ? [p.page] : []))]);
   let clean: ReturnType<typeof cleanGeography>;
   try {
-    clean = cleanGeography({ ...idea, seed: current?.seed }, slugs);
+    clean = cleanGeography({ ...idea, seed: current?.seed }, slugs, new Set(current?.places.flatMap(p => (p.id ? [p.id] : [])) ?? []));
   } catch {
     throw new CampaignError('The AI’s answer can’t be drawn: try again.', 502);
   }

@@ -63,7 +63,9 @@ const MIDDLE: Square = { id: 's1', x: 50, y: 50, guess: true, reason: '' };
 
 // Keeps what can be built from an AI answer, with only pages of the wiki. Throws when there
 // is no plan in it.
-export function cleanCityPlan(idea: unknown, pages: Set<string>): { plan: CityPlan; dropped: string[] } {
+// own: the ids of the places with no page already on the map. Players see a place with no page,
+// so the AI keeps those and adds none: a new one could stand where a hidden page is.
+export function cleanCityPlan(idea: unknown, pages: Set<string>, own: Set<string> = new Set()): { plan: CityPlan; dropped: string[] } {
   const { seed, size, walls, water, moat, ...items } = Idea.parse(idea);
   const dropped: string[] = [];
   const keep = <T, U>(list: unknown[], schema: z.ZodType<T>, max: number, what: string, add: (item: T, kept: U[]) => U | string): U[] => {
@@ -103,10 +105,10 @@ export function cleanCityPlan(idea: unknown, pages: Set<string>): { plan: CityPl
       if (kept.some(k => k.page === p.page) || surroundings.some(l => l.page === p.page)) return `${p.page}: a second time`;
       return p;
     }
-    if (p.page !== null && id === undefined) return `${p.page}: not in the wiki`;
+    if (id === undefined || !own.has(id)) return p.page !== null ? `${p.page}: not in the wiki` : 'a place without a page the map didn\'t have';
+    if (kept.some(k => k.id === id)) return `${id}: a second time`;
     if (p.page !== null) dropped.push(`${p.page}: not in the wiki`);
-    const own = id !== undefined && !kept.some(k => k.id === id) ? id : freeCityId('a', kept);
-    return { ...p, page: null, id: own };
+    return { ...p, page: null, id };
   });
   return { plan: { version: 1, seed: seed ?? newSeed(), size, walls, water, squares: squares.length ? squares : [MIDDLE], districts, gates, places, surroundings, ...(moat ? { moat: true as const } : {}) }, dropped };
 }
