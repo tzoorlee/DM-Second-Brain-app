@@ -158,6 +158,7 @@ export default function InteriorPanel({ inside, tools, places, titleOf, isHidden
             <button type="button" className="secondary" disabled={!wish.trim()} onClick={async () => {
               if (await tools.ask(inside, wish)) setWish('');
             }}>Change it</button>
+            <button type="button" className="secondary" title="Fit this map to its page: unnamed places get their pages, missing places are added, nothing is named that the wiki doesn't name" onClick={() => tools.ask(inside, null, false, true)}>Make it match the wiki</button>
             <button type="button" className="secondary" title="A new building from the wiki, in place of this one" onClick={() => tools.ask(inside, null, true)}>Start again from the wiki</button>
           </div>
           </>

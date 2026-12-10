@@ -128,6 +128,7 @@ export default function RegionPanel({ land, region, places, titleOf, isHidden, s
               <button type="button" className="secondary" disabled={!wish.trim()} onClick={async () => {
                 if (await region.ask(land, wish)) setWish('');
               }}>Change it</button>
+              {land.place !== null && <button type="button" className="secondary" title="Fit this map to its page: unnamed places get their pages, missing places are added, nothing is named that the wiki doesn't name" onClick={() => region.ask(land, null, true)}>Make it match the wiki</button>}
               <button type="button" className="secondary" disabled={!missing.length} title="Only places not on the map yet. The others stay where they are." onClick={() => region.ask(land, null)}>Add what is new</button>
             </div>
           </>

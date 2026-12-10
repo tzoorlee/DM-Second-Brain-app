@@ -44,11 +44,12 @@ export function useRegion() {
   const update = (key: number, to: (land: Land) => Partial<Land>) => setLand(l => (l?.key === key ? { ...l, ...to(l) } : l));
 
   // Without a request, an empty land is drawn from the wiki, and another gets what is new
-  const ask = async (from: Land, request: string | null) => {
+  // match: Make it match the wiki
+  const ask = async (from: Land, request: string | null, match = false) => {
     const { key, place, history: { now } } = from;
     update(key, () => ({ asking: true, notes: [], error: '' }));
     try {
-      const idea = await atlasApi.proposeRegion(place, isEmpty(now) ? null : now, request);
+      const idea = await atlasApi.proposeRegion(place, isEmpty(now) ? null : now, request, match);
       const notes = [...idea.skipped.map(s => `${s.page}: ${s.why}`), ...idea.dropped];
       const same = JSON.stringify(idea.geography) === JSON.stringify(now);
       update(key, l => ({ asking: false, notes: same ? ['Nothing changed.', ...notes] : notes, history: same ? l.history : change(l.history, idea.geography) }));

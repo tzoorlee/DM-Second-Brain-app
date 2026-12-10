@@ -36,11 +36,13 @@ export const CityPlanSchema = z.object({
 // The AI's answer, before it is put right
 const limit = z.number().transform(n => Math.round(Math.min(100, Math.max(0, n)) * 10) / 10);
 const looseNote = { guess: z.boolean().catch(true), reason: z.string().catch('').transform(s => s.slice(0, MAX_CITY.reason)) };
-const looseNamed = { name: z.string().trim().min(1).max(MAX_CITY.name), known: z.boolean().catch(false), ...looseNote };
+// A generated district or gate has no name
+const looseNamed = { name: z.string().trim().catch('').transform(n => n.slice(0, MAX_CITY.name)), known: z.boolean().catch(false), ...looseNote };
 const LooseSquare = z.object({ x: limit, y: limit, ...looseNote });
 const LooseDistrict = z.object({ ...looseNamed, kind: z.enum(DISTRICT_KINDS), x: limit, y: limit, outside: z.boolean().catch(false) });
 const LooseGate = z.object({ ...looseNamed, x: limit, y: limit, road: slug.nullable().catch(null) });
-const LoosePlace = z.object({ page: slug, x: limit, y: limit, landmark: z.enum(LANDMARKS).catch('none'), ...looseNote });
+// The model writes an empty page for a place with none
+const LoosePlace = z.object({ page: z.preprocess(v => (v === '' ? null : v), slug.nullable()), id: z.string().regex(/^a\d{1,3}$/).optional().catch(undefined), x: limit, y: limit, landmark: z.enum(LANDMARKS).catch('none'), ...looseNote });
 const LooseSurrounding = z.object({ kind: z.enum(SURROUNDINGS), x: limit, y: limit, size: z.enum(['small', 'large']).catch('large'), page: slug.nullable().catch(null), ...looseNote });
 const Idea = z.object({
   seed: z.int().min(1).max(MAX_SEED).optional().catch(undefined),
@@ -93,9 +95,19 @@ export function cleanCityPlan(idea: unknown, pages: Set<string>): { plan: CityPl
     page = null;
     return { id: freeCityId('l', kept), ...l, page };
   });
-  const places = keep<z.infer<typeof LoosePlace>, CityPlace>(items.places, LoosePlace, MAX_CITY.places, 'a place', (p, kept) =>
-    !pages.has(p.page) ? `${p.page}: not in the wiki` : kept.some(k => k.page === p.page) || surroundings.some(l => l.page === p.page) ? `${p.page}: a second time` : p,
-  );
+  // A place with no page keeps its id; one given a page loses it. A page not in the wiki leaves
+  // a place that had an id with none, as it was.
+  const places = keep<z.infer<typeof LoosePlace>, CityPlace>(items.places, LoosePlace, MAX_CITY.places, 'a place', (raw, kept) => {
+    const { id, ...p } = raw;
+    if (p.page !== null && pages.has(p.page)) {
+      if (kept.some(k => k.page === p.page) || surroundings.some(l => l.page === p.page)) return `${p.page}: a second time`;
+      return p;
+    }
+    if (p.page !== null && id === undefined) return `${p.page}: not in the wiki`;
+    if (p.page !== null) dropped.push(`${p.page}: not in the wiki`);
+    const own = id !== undefined && !kept.some(k => k.id === id) ? id : freeCityId('a', kept);
+    return { ...p, page: null, id: own };
+  });
   return { plan: { version: 1, seed: seed ?? newSeed(), size, walls, water, squares: squares.length ? squares : [MIDDLE], districts, gates, places, surroundings, ...(moat ? { moat: true as const } : {}) }, dropped };
 }
 

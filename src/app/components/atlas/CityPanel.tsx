@@ -156,6 +156,7 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
             <button type="button" className="secondary" disabled={!wish.trim()} onClick={async () => {
               if (await tools.ask(city, wish)) setWish('');
             }}>Change it</button>
+            <button type="button" className="secondary" title="Fit this map to its page: unnamed places get their pages, missing places are added, nothing is named that the wiki doesn't name" onClick={() => tools.ask(city, null, false, false, true)}>Make it match the wiki</button>
             <button type="button" className="secondary" disabled={!missing.length} title="Only places not on the map yet. The others stay where they are." onClick={() => tools.ask(city, null)}>Add what is new</button>
             <button type="button" className="secondary" title="A new city from the wiki, in place of this one" onClick={() => tools.ask(city, null, true)}>Start again from the wiki</button>
           </div>

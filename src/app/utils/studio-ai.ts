@@ -509,7 +509,7 @@ const why = { guess: z.boolean(), reason: z.string() };
 const GeographyIdeaSchema = z.object({
   km: z.number(),
   ground: z.enum(GROUNDS),
-  places: z.array(z.object({ page: z.string(), ...point.shape, mark: z.enum(MARKS), ...why })),
+  places: z.array(z.object({ page: z.string().nullable(), id: z.string().nullable(), ...point.shape, mark: z.enum(MARKS), ...why })),
   areas: z.array(z.object({ id: z.string(), kind: z.enum(AREA_KINDS), page: z.string().nullable(), points: z.array(point), ...why })),
   lines: z.array(z.object({ id: z.string(), kind: z.enum(LINE_KINDS), page: z.string().nullable(), from: z.string().nullable(), to: z.string().nullable(), via: z.array(point), ...why })),
   skipped: z.array(z.object({ page: z.string(), why: z.string() })),
@@ -523,7 +523,7 @@ const CityIdeaSchema = z.object({
   squares: z.array(z.object({ ...point.shape, ...why })),
   districts: z.array(z.object({ ...named, kind: z.enum(DISTRICT_KINDS), ...point.shape, outside: z.boolean(), ...why })),
   gates: z.array(z.object({ ...named, ...point.shape, road: z.string().nullable(), ...why })),
-  places: z.array(z.object({ page: z.string(), ...point.shape, landmark: z.enum(LANDMARKS), ...why })),
+  places: z.array(z.object({ page: z.string().nullable(), id: z.string().nullable(), ...point.shape, landmark: z.enum(LANDMARKS), ...why })),
   surroundings: z.array(z.object({ kind: z.enum(SURROUNDINGS), ...point.shape, size: z.enum(['small', 'large']), page: z.string().nullable(), ...why })),
   moat: z.boolean(),
 });

@@ -100,8 +100,13 @@ describe('places without a page', () => {
     expect(at(CITY)).toEqual(at(named));
   });
 
-  it('leaves an AI answer with no page out, as before', () => {
-    expect(cleanGeography({ ...OLD_LAND, places: [...OLD_LAND.places, { page: null, x: 1, y: 1, mark: 'inn', ...note }] }, new Set(['carda', 'lair'])).geography.places).toHaveLength(2);
-    expect(cleanCityPlan({ ...OLD_CITY, places: [{ page: null, x: 1, y: 1, landmark: 'inn', ...note }] }, new Set()).plan.places).toEqual([]);
+  it('keeps a place with no page in an AI answer, with an id of its own', () => {
+    expect(cleanGeography({ ...OLD_LAND, places: [...OLD_LAND.places, { page: null, x: 1, y: 1, mark: 'inn', ...note }] }, new Set(['carda', 'lair'])).geography.places[2]).toMatchObject({ page: null, id: 'p1' });
+    expect(cleanCityPlan({ ...OLD_CITY, places: [{ page: null, x: 1, y: 1, landmark: 'inn', ...note }] }, new Set()).plan.places).toEqual([{ page: null, id: 'a1', x: 1, y: 1, landmark: 'inn', ...note }]);
+    // The model writes null for a missing id, and may write an empty page
+    expect(cleanCityPlan({ ...OLD_CITY, places: [{ page: null, id: null, x: 1, y: 1, landmark: 'inn', ...note }, { page: '', id: 'a3', x: 2, y: 2, landmark: 'temple', ...note }] }, new Set()).plan.places.map(p => p.id)).toEqual(['a1', 'a3']);
+    expect(cleanGeography({ ...OLD_LAND, places: [...OLD_LAND.places, { page: '', id: 'p4', x: 1, y: 1, mark: 'inn', ...note }] }, new Set(['carda', 'lair'])).geography.places[2]).toMatchObject({ page: null, id: 'p4' });
+    // A page not in the wiki is still left out
+    expect(cleanCityPlan({ ...OLD_CITY, places: [{ page: 'atlantis', x: 1, y: 1, landmark: 'inn', ...note }] }, new Set()).plan.places).toEqual([]);
   });
 });

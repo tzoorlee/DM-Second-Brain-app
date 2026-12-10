@@ -38,7 +38,8 @@ const limit = (min: number, max: number) => z.number().transform(n => Math.min(m
 const loosePoint = z.tuple([limit(-20, 120), limit(-20, 120)]);
 const looseNote = { guess: z.boolean().catch(true), reason: z.string().catch('').transform(s => s.slice(0, MAX.reason)) };
 const loosePage = slug.nullable().catch(null);
-const LoosePlace = z.object({ page: slug, x: limit(0, 100), y: limit(0, 100), mark: z.enum(MARKS).catch('none'), ...looseNote });
+// The model writes an empty page for a place with none
+const LoosePlace = z.object({ page: z.preprocess(v => (v === '' ? null : v), slug.nullable()), id: z.string().regex(/^p\d{1,4}$/).optional().catch(undefined), x: limit(0, 100), y: limit(0, 100), mark: z.enum(MARKS).catch('none'), ...looseNote });
 const LooseArea = z.object({ id: id.catch(''), kind: z.enum(AREA_KINDS), page: loosePage, points: z.array(loosePoint).min(3).transform(p => p.slice(0, MAX.points)), ...looseNote });
 const LooseLine = z.object({ id: id.catch(''), kind: z.enum(LINE_KINDS), page: loosePage, from: slug.nullable(), to: slug.nullable(), via: z.array(loosePoint).transform(p => p.slice(0, MAX.via)), ...looseNote });
 const Idea = z.object({
@@ -62,13 +63,27 @@ export function cleanGeography(idea: unknown, pages: Set<string>): { geography: 
   const places: Place[] = [];
   const areas: Area[] = [];
   const lines: Line[] = [];
+  // A place with no page keeps its id; one given a page loses it, and its lines end on the page
+  const named = new Map<string, string>();
   for (const item of items.places) {
-    const place = LoosePlace.safeParse(item).data;
-    if (!place) dropped.push('a place that makes no sense');
-    else if (!pages.has(place.page)) dropped.push(`${place.page}: not in the wiki`);
-    else if (places.some(p => p.page === place.page)) dropped.push(`${place.page}: a second time`);
-    else if (places.length === MAX.places) dropped.push(`${place.page}: too many places`);
-    else places.push(place);
+    const loose = LoosePlace.safeParse(item).data;
+    if (!loose) {
+      dropped.push('a place that makes no sense');
+      continue;
+    }
+    const { id, ...place } = loose;
+    const known = place.page !== null && pages.has(place.page);
+    if (place.page !== null && !known && id === undefined) dropped.push(`${place.page}: not in the wiki`);
+    else if (known && places.some(p => p.page === place.page)) dropped.push(`${place.page}: a second time`);
+    else if (places.length === MAX.places) dropped.push(`${place.page ?? 'a place'}: too many places`);
+    else if (known) {
+      if (id !== undefined) named.set(id, place.page!);
+      places.push(place);
+    } else {
+      if (place.page !== null) dropped.push(`${place.page}: not in the wiki`);
+      const own = id !== undefined && !places.some(p => p.id === id) ? id : freeId('p', places);
+      places.push({ ...place, page: null, id: own });
+    }
   }
   for (const item of items.areas) {
     const area = LooseArea.safeParse(item).data;
@@ -80,8 +95,10 @@ export function cleanGeography(idea: unknown, pages: Set<string>): { geography: 
     }
   }
   for (const item of items.lines) {
-    const line = LooseLine.safeParse(item).data;
-    const missing = line && [line.from, line.to].find(end => end !== null && !places.some(p => p.page === end));
+    const loose = LooseLine.safeParse(item).data;
+    const end = (e: string | null) => (e !== null ? (named.get(e) ?? e) : e);
+    const line = loose && { ...loose, from: end(loose.from), to: end(loose.to) };
+    const missing = line && [line.from, line.to].find(e => e !== null && !places.some(p => placeKey(p) === e));
     if (!line || !ends(line)) dropped.push('a road or river without two ends');
     else if (missing) dropped.push(`${line.kind} to ${missing}: not on the map`);
     else if (lines.length === MAX.lines) dropped.push(`${line.kind}: too many`);

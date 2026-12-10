@@ -47,7 +47,8 @@ export function useCity() {
 
   // fresh: a new city from the wiki, or a castle. Else, with a request, the city changed;
   // without, what is new.
-  const ask = async (from: OpenCity, request: string | null, fresh = false, castle = false) => {
+  // match: Make it match the wiki
+  const ask = async (from: OpenCity, request: string | null, fresh = false, castle = false, match = false) => {
     const { key, place, history: { now } } = from;
     if (place === null) {
       update(key, () => ({ error: 'The AI reads the map’s page: this map has none.' }));
@@ -55,7 +56,7 @@ export function useCity() {
     }
     update(key, () => ({ asking: true, notes: [], error: '' }));
     try {
-      const idea = await atlasApi.proposeCity(place, fresh ? null : now, request, castle);
+      const idea = await atlasApi.proposeCity(place, fresh ? null : now, request, castle, match);
       const same = JSON.stringify(idea.plan) === JSON.stringify(now);
       update(key, c => ({ asking: false, notes: same ? ['Nothing changed.', ...idea.dropped] : idea.dropped, history: same ? c.history : change(c.history, idea.plan) }));
       return true;

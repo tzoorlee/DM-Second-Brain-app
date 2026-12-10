@@ -55,7 +55,8 @@ export function useInterior() {
 
   // fresh: a new building from the wiki. Else, with a request, the building changed. Answers
   // 'castle' when the AI says the page is a castle, to draw from above.
-  const ask = async (from: OpenInterior, request: string | null, fresh = false): Promise<boolean | 'castle'> => {
+  // match: Make it match the wiki
+  const ask = async (from: OpenInterior, request: string | null, fresh = false, match = false): Promise<boolean | 'castle'> => {
     const { key, place, history: { now } } = from;
     if (place === null) {
       update(key, () => ({ error: 'The AI reads the map’s page: this map has none.' }));
@@ -63,7 +64,7 @@ export function useInterior() {
     }
     update(key, () => ({ asking: true, notes: [], notBuilding: null, error: '' }));
     try {
-      const idea = await atlasApi.proposeInterior(place, fresh ? null : now, request);
+      const idea = await atlasApi.proposeInterior(place, fresh ? null : now, request, match);
       if (idea.castle) {
         update(key, () => ({ asking: false, notBuilding: idea.castle }));
         // Only for the building still open
