@@ -154,6 +154,15 @@ Both are checked against the wiki (what was played is the strongest constraint).
 its status — draft, written, ingested — and, once written, **Ingest it now** and the
 terminal command. After the agent has ingested one, it is read-only: start a new one to add more.
 
+**Maps next to the draft**: in *Geography and cosmology*, *Worldbuilding*, *Starting point*
+and every **+ Prepare**, the chat column has a **Map** menu. **+ Map** asks a name and a few
+choices and generates the map, with no AI; **Another** draws a new one, and **Make it match the
+draft** asks the AI to fit it to what the draft says about that name. Both are proposals you
+**Keep** or **Discard**. The maps live in the [Atlas](#atlas), hidden from players, with no page
+yet. **Approve** locks them with the step; until the next session is played, **Change map** and
+**Finish correction** correct the first version instead of adding one to the map's history.
+Once the ingest writes the page, the Atlas offers to **Tie** the map to it.
+
 **AI credentials**: set `ANTHROPIC_API_KEY` in `.env.local`, or run `ant auth login`. With a
 user-level key (`sk-ant-usr…`), also set `ANTHROPIC_WORKSPACE_ID` to the workspace to use. The
 eleven steps use `claude-opus-5-5` (`STUDIO_MODEL`); Session, Prepare and Interlude use the
@@ -395,7 +404,8 @@ adventures, commercial ones too, but the author asks not to sell the maps themse
 Maps are stored in the campaign, in `output/maps/` (`atlas.json`, the pictures
 and, for a region, a city or a building, what it is drawn from: `<id>-land.json`, `<id>-city.json`,
 `<id>-interior.json`). The ingest doesn't read them; the AI gets a region's land, a city's plan or
-a building's plan only when you ask for a change or for what is new. Also, a new campaign made from this world doesn't get them.
+a building's plan only when you ask for a change or for what is new, and a Studio map's plan with
+its step's draft when you ask it to match the draft. Also, a new campaign made from this world doesn't get them.
 
 ## API
 

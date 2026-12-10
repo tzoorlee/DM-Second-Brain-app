@@ -7,6 +7,14 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.25.0] - 2026-12-10
+
+### Added
+
+- **Maps in the World Studio**: in *Geography and cosmology*, *Worldbuilding*, *Starting point* and every **+ Prepare**, the chat column has a **Map** menu. **+ Map** generates a region, village, town, castle or building with a name, shown large next to the draft. **Another** draws a new one; **Make it match the draft** asks the AI to fit the map to what the draft says about that name. Both are proposals: **Keep** saves, **Discard** throws away. The maps live in the Atlas, hidden from players, with no page yet.
+- **Approve** on the step locks its maps. Until a session is played, **Change map** and **Finish correction** rewrite version 1 instead of adding a version to the history; after a session, changes go into the history as for any map.
+- In the Atlas, a Studio map shows **no page yet** until the ingest writes its page; then the app offers to **Tie** it to the page with its name, or **Not this one**. **Edit in the Atlas ↗** opens the map with a link back to its step.
+
 ## [0.24.0] - 2026-12-10
 
 ### Added
