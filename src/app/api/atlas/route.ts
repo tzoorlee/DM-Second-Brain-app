@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { atlasView, deleteMap, removePin, removePlayersImage, setParty, setPin, updateMap } from '../../utils/atlas';
+import {
+  atlasView, cancelUnlock, deleteMap, lockMap, removePin, removePlayersImage, saveVersion, setParty, setPin, unlockMap, updateMap,
+} from '../../utils/atlas';
 import { CampaignError } from '../../utils/campaign-error';
 import { BadRequest, readJson, studioError } from '../studio/common';
 
@@ -22,6 +24,11 @@ const Action = z.discriminatedUnion('action', [
   z.object({ action: z.literal('party'), party: z.object({ map: z.string(), x: z.number(), y: z.number() }).nullable() }),
   z.object({ action: z.literal('remove-players-image'), id }),
   z.object({ action: z.literal('delete'), id }),
+  // The history of a map: Lock makes version 1, Save version the next one
+  z.object({ action: z.literal('lock'), id, date: z.string(), what: z.string() }),
+  z.object({ action: z.literal('unlock'), id }),
+  z.object({ action: z.literal('save-version'), id, date: z.string(), what: z.string() }),
+  z.object({ action: z.literal('cancel'), id }),
 ]);
 export type AtlasAction = z.infer<typeof Action>;
 
@@ -38,6 +45,10 @@ export async function POST(request: Request) {
     else if (a.action === 'unpin') removePin(a.id, a.page);
     else if (a.action === 'party') setParty(a.party);
     else if (a.action === 'remove-players-image') removePlayersImage(a.id);
+    else if (a.action === 'lock') lockMap(a.id, a);
+    else if (a.action === 'unlock') unlockMap(a.id);
+    else if (a.action === 'save-version') saveVersion(a.id, a);
+    else if (a.action === 'cancel') cancelUnlock(a.id);
     else deleteMap(a.id);
     return NextResponse.json(atlasView('dm'));
   } catch (error) {

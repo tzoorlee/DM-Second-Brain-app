@@ -38,6 +38,17 @@ describe('atlas API', () => {
     expect((await (await send('POST', { name: 'City', place: 'carda' })).json()).id).toMatch(/^[a-f0-9]{8}$/);
   });
 
+  it('locks, unlocks, saves a version and cancels', async () => {
+    const id = await create();
+    expect((await post({ action: 'lock', id, date: 'd', what: 'Decided' })).body.maps[0]).toMatchObject({ locked: true, history: [{ n: 1 }] });
+    expect((await post({ action: 'unlock', id })).body.maps[0].locked).toBeUndefined();
+    expect((await post({ action: 'save-version', id, date: 'd', what: '' })).status).toBe(400);
+    expect((await post({ action: 'save-version', id, date: 'd', what: 'Changed' })).body.maps[0]).toMatchObject({ locked: true, history: [{ n: 1 }, { n: 2 }] });
+    await post({ action: 'unlock', id });
+    expect((await post({ action: 'cancel', id })).body.maps[0]).toMatchObject({ locked: true, history: [{ n: 1 }, { n: 2 }] });
+    expect((await post({ action: 'cancel', id })).status).toBe(409);
+  });
+
   it('keeps how a picture was drawn, and refuses nonsense', async () => {
     const drawing = { generator: 'dungeon', name: '', people: null, choices: ['tomb', 'nonsense'], seed: 5 };
     for (const bad of ['{', '{}', JSON.stringify({ ...drawing, seed: 0 })]) {

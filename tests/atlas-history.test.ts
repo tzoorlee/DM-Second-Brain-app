@@ -2,8 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  atlasView, cityKey, createMap, deleteMap, interiorKey, lockMap, playersCity, playersInterior, playersRegion, readCity, readInterior, readRegion,
-  regionKey, removePin, removePlayersImage, saveCity, saveInterior, saveRegion, setImage, setParty, setPin, updateMap,
+  atlasView, cancelUnlock, cityKey, createMap, deleteMap, interiorKey, lockMap, playersCity, playersInterior, playersRegion, readCity, readInterior, readRegion,
+  regionKey, removePin, removePlayersImage, saveCity, saveInterior, saveRegion, saveVersion, setImage, setParty, setPin, unlockMap, updateMap,
 } from '../src/app/utils/atlas';
 import { defaultCity } from '../src/app/utils/city/check';
 import type { CityPlan } from '../src/app/utils/city/plan';
@@ -202,5 +202,69 @@ describe('map history', () => {
     updateMap(id, { name: 'Mondo', place: 'carda', shown: true });
     setParty({ map: id, x: 1, y: 1 });
     expect(only('dm')).toMatchObject({ name: 'Mondo', shown: true, locked: true });
+  });
+
+  it('keeps the history when a drawn map is saved while unlocked', () => {
+    const id = saveCity(cityInput(PLAN));
+    lockMap(id, { date: 'd', what: 'Decided' });
+    unlockMap(id);
+    saveCity(cityInput({ ...PLAN, places: PLAN.places.slice(1) }, id));
+    expect(stored()).toMatchObject({ versions: [{ n: 1 }], shownAtUnlock: false });
+    expect(stored().locked).toBeUndefined();
+  });
+
+  it('unlocks, saves several edits as one version, and locks again', () => {
+    const id = createMap('World', null, PNG);
+    lockMap(id, { date: '1492-Kythorn-02', what: 'Decided' });
+    unlockMap(id);
+    expect(only('dm').locked).toBeUndefined();
+    setImage(id, 'dm', JPG);
+    setImage(id, 'players', PNG2);
+    saveVersion(id, { date: '1492-Kythorn-14', what: 'Fire in the cellar' });
+    expect(only('dm')).toMatchObject({ locked: true, history: [{ n: 1 }, { n: 2, date: '1492-Kythorn-14', what: 'Fire in the cellar' }] });
+    expect(fs.readFileSync(path.join(dir(), `${id}@2.jpg`))).toEqual(JPG);
+    expect(fs.readFileSync(path.join(dir(), `${id}@2-players.png`))).toEqual(PNG2);
+    expect(fs.readFileSync(path.join(dir(), `${id}@1.png`))).toEqual(PNG);
+    expect(stored().shownAtUnlock).toBeUndefined();
+  });
+
+  it('cancels to the last version exactly, across a change of picture type and plan', () => {
+    const id = saveCity(cityInput(PLAN));
+    setPin(id, 'carda', 3, 3);
+    updateMap(id, { shown: true });
+    lockMap(id, { date: 'd', what: 'Decided' });
+    const snap = () => ({ atlas: fs.readFileSync(file(), 'utf-8'), files: files(), bytes: files().map(f => fs.readFileSync(path.join(dir(), f))) });
+    const before = snap();
+    unlockMap(id);
+    setImage(id, 'dm', JPG);
+    setPin(id, 'carda', 9, 9);
+    cancelUnlock(id);
+    expect(snap()).toEqual(before);
+  });
+
+  it('puts back Show to players as it was at Unlock', () => {
+    const id = createMap('World', null, PNG);
+    lockMap(id, { date: 'd', what: 'Decided' });
+    unlockMap(id);
+    updateMap(id, { shown: true });
+    cancelUnlock(id);
+    expect(only('dm').shown).toBe(false);
+  });
+
+  it('answers a stale tab with 409 and writes nothing', () => {
+    const id = createMap('World', null, PNG);
+    expect(status(() => unlockMap(id))).toBe(409);
+    expect(status(() => saveVersion(id, { date: 'd', what: 'x' }))).toBe(409);
+    expect(status(() => cancelUnlock(id))).toBe(409);
+    lockMap(id, { date: 'd', what: 'Decided' });
+    const before = [fs.readFileSync(file(), 'utf-8'), files()];
+    expect(status(() => saveVersion(id, { date: 'd', what: 'x' }))).toBe(409);
+    expect(status(() => cancelUnlock(id))).toBe(409);
+    expect(status(() => lockMap(id, { date: 'd', what: 'x' }))).toBe(409);
+    expect([fs.readFileSync(file(), 'utf-8'), files()]).toEqual(before);
+    unlockMap(id);
+    expect(status(() => lockMap(id, { date: 'd', what: 'x' }))).toBe(409);
+    expect(status(() => saveVersion(id, { date: 'd', what: '' }))).toBe(400);
+    expect(files()).toEqual(before[1]);
   });
 });

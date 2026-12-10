@@ -973,3 +973,57 @@ function redrawVersion(map: StoredMap): void {
   Object.assign(v, { region: map.region, city: map.city, interior: map.interior, pins: map.pins.map(p => ({ ...p })) });
   for (const name of was) if (name && name !== v.image && name !== v.playersImage) removeImage(name);
 }
+
+export function unlockMap(id: string): void {
+  const { atlas, map } = open(id);
+  if (!map.locked) throw new CampaignError('That map is not locked.', 409);
+  delete map.locked;
+  map.shownAtUnlock = map.shown;
+  saveAtlas(atlas);
+}
+
+// An unlocked map with a history: what Save version and Cancel work on
+function openUnlocked(id: string) {
+  const opened = open(id);
+  if (opened.map.locked) throw new CampaignError('That map is locked: unlock it first.', 409);
+  if (!opened.map.versions) throw new CampaignError('Lock the map first.', 409);
+  return { ...opened, versions: opened.map.versions };
+}
+
+// The map as it is now becomes a new version, and is locked again
+export function saveVersion(id: string, note: VersionNote): void {
+  const { atlas, map, versions } = openUnlocked(id);
+  const clean = cleanNote(note);
+  versions.push(snapshot(map, versions[versions.length - 1].n + 1, clean));
+  delete map.shownAtUnlock;
+  map.locked = true;
+  saveAtlas(atlas);
+}
+
+// As if the DM never unlocked: the last version comes back, and Show to players as it was
+export function cancelUnlock(id: string): void {
+  const { atlas, map, versions } = openUnlocked(id);
+  const clean = bringBack(map, versions[versions.length - 1]);
+  map.shown = map.shownAtUnlock ?? map.shown;
+  delete map.shownAtUnlock;
+  map.locked = true;
+  saveAtlas(atlas);
+  clean();
+}
+
+// A version's copies become the current files, and its record the map's drawing. Answers how
+// to remove, once the atlas is saved, the current files the version doesn't have.
+function bringBack(map: StoredMap, v: StoredVersion): () => void {
+  const was = { image: map.image, playersImage: map.playersImage, kind: planKind(map) };
+  const image = v.image.replace(`${map.id}@${v.n}.`, `${map.id}.`);
+  const playersImage = v.playersImage?.replace(`${map.id}@${v.n}-players.`, `${map.id}-players.`) ?? null;
+  copyInMaps(v.image, image);
+  if (v.playersImage) copyInMaps(v.playersImage, playersImage!);
+  if (v.plan) copyInMaps(versionPlanFile(map.id, v.n, v.plan), path.basename(PLAN_FILES[v.plan](map.id)));
+  Object.assign(map, { image, playersImage, drawing: v.drawing, region: v.region, city: v.city, interior: v.interior, pins: v.pins.map(p => ({ ...p })) });
+  return () => {
+    if (was.image !== image) removeImage(was.image);
+    if (was.playersImage !== playersImage) removeImage(was.playersImage);
+    if (was.kind && was.kind !== v.plan) fs.rmSync(resolveInCampaign(PLAN_FILES[was.kind](map.id)), { force: true });
+  };
+}
