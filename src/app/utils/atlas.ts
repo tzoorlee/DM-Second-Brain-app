@@ -72,6 +72,9 @@ const VersionSchema = z.object({
   city: DrawnSchema,
   interior: DrawnSchema,
   pins: PinsSchema,
+  // On the first version of a Studio map: the latest session played when it was locked,
+  // null before the first. While it is still the latest, version 1 can be corrected.
+  before: z.string().nullable().optional(),
 });
 
 const MapSchema = z.object({
@@ -99,6 +102,12 @@ const MapSchema = z.object({
   versions: z.array(VersionSchema).min(1).optional(),
   // While unlocked: Show to players as it was at Unlock, for Cancel
   shownAtUnlock: z.boolean().optional(),
+  // Made in the World Studio: the step or item it belongs to. Absent on every other map.
+  studio: z.int().min(0).optional(),
+  // A Studio map of the whole world. Else a Studio map with no place has no page yet.
+  world: z.literal(true).optional(),
+  // Pages the DM said this map is not the map of
+  notThisOne: z.array(slug).optional(),
   // Two maps with one file would change each other's picture
 }).refine(
   m =>
@@ -168,6 +177,9 @@ export interface MapView {
   interior?: { outdated: boolean; unplanned: string[] };
   // DM view only: present when locked
   locked?: boolean;
+  // DM view only: made in this World Studio step, and whether it is the whole world
+  studio?: number;
+  world?: true;
   // DM view only, oldest first: absent on a map never locked
   history?: VersionView[];
   // DM view only, while locked: the pages whose pin is where the plan or land puts it
@@ -409,6 +421,8 @@ export function atlasView(mode: SearchMode): AtlasView {
         ? {
             shown: map.shown, hasPlayersImage: map.playersImage !== null, drawing: map.drawing ?? undefined,
             ...(map.locked ? { locked: true } : {}),
+            ...(map.studio !== undefined ? { studio: map.studio } : {}),
+            ...(map.world ? { world: true as const } : {}),
             ...(map.versions ? { history: map.versions.map(({ n, date, what, saved }) => ({ n, date, what, saved })) } : {}),
             ...(map.locked && drawnFrom(map) ? { fixed: map.pins.map(p => p.page).filter(p => plannedPages(map).has(p)) } : {}),
             ...(map.region ? { region: { outdated: isOutdated(map, wiki.isPublic) } } : {}),
@@ -618,6 +632,9 @@ export function readRegion(id: string): Geography {
 export const playersRegion = (g: Geography) => forPlayers(g, wikiFor('player').isPublic);
 
 export interface RegionInput {
+  // A new map made in the World Studio: its step, and whether it is the whole world
+  studio?: number;
+  world?: boolean;
   // null for a new map. A map that exists keeps its name and place.
   id: string | null;
   name: string;
@@ -630,7 +647,7 @@ export interface RegionInput {
 }
 
 // Both pictures, the land and its pins. As every new picture, for the DM only until shown.
-export function saveRegion({ id, name, place, geography, image, playersImage, playersKey }: RegionInput): string {
+export function saveRegion({ id, name, place, geography, image, playersImage, playersKey, studio, world }: RegionInput): string {
   const { atlas, map: old } = id === null ? { atlas: readAtlas(), map: null } : open(id);
   if (old && !old.region) throw new CampaignError('That map has a picture of its own now: save the land as a new map.', 409);
   checkRedraw(old, () => same(GeographySchema, geography, readRegion(old!.id)));
@@ -672,6 +689,7 @@ export function saveRegion({ id, name, place, geography, image, playersImage, pl
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.image}`), image);
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.playersImage}`), playersImage);
   if (old) keepHistory(old, map);
+  keepStudio(old, map, { studio, world });
   if (map.locked) redrawVersion(map);
   saveAtlas({ ...atlas, maps: old ? atlas.maps.map(m => (m === old ? map : m)) : [...atlas.maps, map] });
   if (old && old.image !== map.image) removeImage(old.image);
@@ -707,6 +725,9 @@ export function readCity(id: string): CityPlan {
 export const playersCity = (plan: CityPlan) => cityForPlayers(plan, wikiFor('player').isPublic);
 
 export interface CityInput {
+  // A new map made in the World Studio: its step, and whether it is the whole world
+  studio?: number;
+  world?: boolean;
   // null for a new map. A map that exists keeps its name and place.
   id: string | null;
   name: string;
@@ -722,7 +743,7 @@ export interface CityInput {
 
 // Both pictures, the plan and its pins. As every new picture, for the DM only until shown.
 // Pins of places not on the plan stay where they were.
-export function saveCity({ id, name, place, plan, image, playersImage, playersKey, replace }: CityInput): string {
+export function saveCity({ id, name, place, plan, image, playersImage, playersKey, replace, studio, world }: CityInput): string {
   const { atlas, map: old } = id === null ? { atlas: readAtlas(), map: null } : open(id);
   if (old && !old.city && !replace) throw new CampaignError('That map has a picture of its own: replace it from the editor, or save the city as a new map.', 409);
   checkRedraw(old, () => old!.city !== null && same(CityPlanSchema, plan, readCity(old!.id)));
@@ -761,6 +782,7 @@ export function saveCity({ id, name, place, plan, image, playersImage, playersKe
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.image}`), image);
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.playersImage}`), playersImage);
   if (old) keepHistory(old, map);
+  keepStudio(old, map, { studio, world });
   if (map.locked) redrawVersion(map);
   saveAtlas({ ...atlas, maps: old ? atlas.maps.map(m => (m === old ? map : m)) : [...atlas.maps, map] });
   if (old && old.image !== map.image) removeImage(old.image);
@@ -801,6 +823,9 @@ export function readInterior(id: string): InteriorPlan {
 export const playersInterior = (plan: InteriorPlan) => interiorForPlayers(plan, wikiFor('player').isPublic);
 
 export interface InteriorInput {
+  // A new map made in the World Studio: its step, and whether it is the whole world
+  studio?: number;
+  world?: boolean;
   // null for a new map. A map that exists keeps its name and place.
   id: string | null;
   name: string;
@@ -815,7 +840,7 @@ export interface InteriorInput {
 }
 
 // Both pictures, the plan and its pins, as for a city
-export function saveInterior({ id, name, place, plan, image, playersImage, playersKey, replace }: InteriorInput): string {
+export function saveInterior({ id, name, place, plan, image, playersImage, playersKey, replace, studio, world }: InteriorInput): string {
   const { atlas, map: old } = id === null ? { atlas: readAtlas(), map: null } : open(id);
   if (old && !old.interior && !replace) throw new CampaignError('That map has a picture of its own: replace it from the editor, or save the building as a new map.', 409);
   checkRedraw(old, () => old!.interior !== null && same(InteriorPlanSchema, plan, readInterior(old!.id)));
@@ -854,6 +879,7 @@ export function saveInterior({ id, name, place, plan, image, playersImage, playe
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.image}`), image);
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.playersImage}`), playersImage);
   if (old) keepHistory(old, map);
+  keepStudio(old, map, { studio, world });
   if (map.locked) redrawVersion(map);
   saveAtlas({ ...atlas, maps: old ? atlas.maps.map(m => (m === old ? map : m)) : [...atlas.maps, map] });
   if (old && old.image !== map.image) removeImage(old.image);
@@ -960,6 +986,14 @@ function keepHistory(old: StoredMap, map: StoredMap): void {
   if (old.locked) map.locked = true;
   if (old.versions) map.versions = old.versions;
   if (old.shownAtUnlock !== undefined) map.shownAtUnlock = old.shownAtUnlock;
+}
+
+// A map keeps the Studio step it was made in; only a new one takes the step asked for
+function keepStudio(old: StoredMap | null, map: StoredMap, asked: { studio?: number; world?: boolean }): void {
+  const from = old ?? { studio: asked.studio, world: asked.world && asked.studio !== undefined ? (true as const) : undefined, notThisOne: undefined };
+  if (from.studio !== undefined) map.studio = from.studio;
+  if (from.world) map.world = true;
+  if (from.notThisOne) map.notThisOne = from.notThisOne;
 }
 
 // Redrawn while locked: the newest version gets the new pictures, as it is the map now
