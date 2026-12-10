@@ -33,18 +33,22 @@ export const atlasApi = {
   replaceImage: (id: string, version: ImageVersion, file: File, drawing?: Drawing) => upload('PUT', { id, for: version, ...drawn(drawing) }, file),
   readRegion: (id: string) => answer<Geography>(fetch(`/api/atlas/region?${new URLSearchParams({ id, mode: 'dm' })}`)),
   playersRegion: (geography: Geography) => post<{ geography: Geography; key: string }>('/api/atlas/region', { action: 'players', geography }),
-  saveRegion: (region: { id: string | null; name: string; place: string | null; geography: Geography; image: string; playersImage: string; playersKey: string }) =>
+  saveRegion: (region: { id: string | null; studio?: number; world?: boolean; name: string; place: string | null; geography: Geography; image: string; playersImage: string; playersKey: string }) =>
     post<{ id: string }>('/api/atlas/region', { action: 'save', ...region }),
   proposeRegion: (place: string | null, current: Geography | null, request: string | null, match = false) => post<Proposal>('/api/atlas/region/propose', { place, current, request, match }),
   proposeCity: (place: string, current: CityPlan | null, request: string | null, castle = false, match = false) => post<CityProposal>('/api/atlas/city/propose', { place, current, request, castle, match }),
   readCity: (id: string) => answer<CityPlan>(fetch(`/api/atlas/city?${new URLSearchParams({ id, mode: 'dm' })}`)),
   playersCity: (plan: CityPlan) => post<{ plan: CityPlan; key: string }>('/api/atlas/city', { action: 'players', plan }),
   proposeInterior: (place: string, current: InteriorPlan | null, request: string | null, match = false) => post<InteriorProposal>('/api/atlas/interior/propose', { place, current, request, match }),
+  // Make it match the draft: a Studio map fitted to its step's draft
+  matchRegionDraft: (step: number, name: string, current: Geography) => post<Proposal>('/api/atlas/region/propose', { place: null, draft: { step, name }, current, request: null, match: true }),
+  matchCityDraft: (step: number, name: string, current: CityPlan) => post<CityProposal>('/api/atlas/city/propose', { place: null, draft: { step, name }, current, request: null, match: true }),
+  matchInteriorDraft: (step: number, name: string, current: InteriorPlan) => post<InteriorProposal>('/api/atlas/interior/propose', { place: null, draft: { step, name }, current, request: null, match: true }),
   readInterior: (id: string) => answer<InteriorPlan>(fetch(`/api/atlas/interior?${new URLSearchParams({ id, mode: 'dm' })}`)),
   playersInterior: (plan: InteriorPlan) => post<{ plan: InteriorPlan; key: string }>('/api/atlas/interior', { action: 'players', plan }),
-  saveInterior: (building: { id: string | null; name: string; place: string | null; plan: InteriorPlan; image: string; playersImage: string; playersKey: string; replace: boolean }) =>
+  saveInterior: (building: { id: string | null; studio?: number; world?: boolean; name: string; place: string | null; plan: InteriorPlan; image: string; playersImage: string; playersKey: string; replace: boolean }) =>
     post<{ id: string }>('/api/atlas/interior', { action: 'save', ...building }),
-  saveCity: (city: { id: string | null; name: string; place: string | null; plan: CityPlan; image: string; playersImage: string; playersKey: string; replace: boolean }) =>
+  saveCity: (city: { id: string | null; studio?: number; world?: boolean; name: string; place: string | null; plan: CityPlan; image: string; playersImage: string; playersKey: string; replace: boolean }) =>
     post<{ id: string }>('/api/atlas/city', { action: 'save', ...city }),
   suggest: (page: string) => post<Suggestion>('/api/atlas/suggest', { page }),
 };

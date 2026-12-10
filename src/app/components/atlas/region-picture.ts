@@ -41,21 +41,21 @@ const regionPicture = (g: Geography) => toPicture(drawRegion(g), WIDTH * REGION_
 const cityPicture = (plan: CityPlan) => toPicture(drawCity(plan), CITY_WIDTH * CITY_SCALE, CITY_HEIGHT * CITY_SCALE);
 
 // Draws both pictures and saves them with the land. Answers the map's id.
-export async function saveRegion(map: { id: string | null; name: string; place: string | null }, geography: Geography): Promise<string> {
+export async function saveRegion(map: { id: string | null; name: string; place: string | null; studio?: number; world?: boolean }, geography: Geography): Promise<string> {
   const image = await regionPicture(geography);
   const { id } = await twice(async () => {
     const players = await atlasApi.playersRegion(geography);
-    return atlasApi.saveRegion({ id: map.id, name: map.name, place: map.place, geography, image, playersImage: await regionPicture(players.geography), playersKey: players.key });
+    return atlasApi.saveRegion({ id: map.id, name: map.name, place: map.place, studio: map.studio, world: map.world, geography, image, playersImage: await regionPicture(players.geography), playersKey: players.key });
   });
   return id;
 }
 
 // The same for a city. `replace`: the map has a picture of its own, which the DM said to replace.
-export async function saveCity(map: { id: string | null; name: string; place: string | null }, plan: CityPlan, replace = false): Promise<string> {
+export async function saveCity(map: { id: string | null; name: string; place: string | null; studio?: number; world?: boolean }, plan: CityPlan, replace = false): Promise<string> {
   const image = await cityPicture(plan);
   const { id } = await twice(async () => {
     const players = await atlasApi.playersCity(plan);
-    return atlasApi.saveCity({ id: map.id, name: map.name, place: map.place, plan, image, playersImage: await cityPicture(players.plan), playersKey: players.key, replace });
+    return atlasApi.saveCity({ id: map.id, name: map.name, place: map.place, studio: map.studio, world: map.world, plan, image, playersImage: await cityPicture(players.plan), playersKey: players.key, replace });
   });
   return id;
 }
@@ -63,11 +63,11 @@ export async function saveCity(map: { id: string | null; name: string; place: st
 const interiorPicture = (plan: InteriorPlan) => toPicture(drawInterior(plan), INTERIOR_WIDTH, INTERIOR_HEIGHT);
 
 // The same for a building
-export async function saveInterior(map: { id: string | null; name: string; place: string | null }, plan: InteriorPlan, replace = false): Promise<string> {
+export async function saveInterior(map: { id: string | null; name: string; place: string | null; studio?: number; world?: boolean }, plan: InteriorPlan, replace = false): Promise<string> {
   const image = await interiorPicture(plan);
   const { id } = await twice(async () => {
     const players = await atlasApi.playersInterior(plan);
-    return atlasApi.saveInterior({ id: map.id, name: map.name, place: map.place, plan, image, playersImage: await interiorPicture(players.plan), playersKey: players.key, replace });
+    return atlasApi.saveInterior({ id: map.id, name: map.name, place: map.place, studio: map.studio, world: map.world, plan, image, playersImage: await interiorPicture(players.plan), playersKey: players.key, replace });
   });
   return id;
 }

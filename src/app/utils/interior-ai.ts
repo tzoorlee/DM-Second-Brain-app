@@ -3,6 +3,7 @@ import path from 'path';
 import { CampaignError } from './campaign-error';
 import { cleanInteriorPlan } from './interior/check';
 import { BUILDINGS, BUILDING_SIZES, CRAFTS, freeInteriorId, InteriorPlan, LEVELS, ROOM_KINDS, Room } from './interior/plan';
+import { draftBlock, DraftSource } from './match-wiki';
 import { placesIn, placesInside, slugOf } from './places';
 import { EntitySummary, getEntity, searchEntities } from './search';
 import type { StudioModel } from './studio-ai';
@@ -87,12 +88,18 @@ function sameIds(plan: InteriorPlan, current: InteriorPlan | null): InteriorPlan
 // Without `current`, a new building; with it and a request, the building changed as the DM
 // asks. Reads the world bible and the places, never the atlas.
 // match: the request is Make it match the wiki's (the rooms have no names to invent)
-export async function proposeInterior({ place, current, request }: { place: string; current: InteriorPlan | null; request: string | null; match?: boolean }, model: StudioModel): Promise<InteriorProposal> {
+// draft: Make it match the draft, for a Studio map with no page yet: the draft takes the
+// place of the pages, and no room gets a page
+export async function proposeInterior(
+  { place, draft, current, request }: { place: string | null; draft?: DraftSource; current: InteriorPlan | null; request: string | null; match?: boolean },
+  model: StudioModel,
+): Promise<InteriorProposal> {
   const all = searchEntities('', 'dm');
-  const building = placesIn(all).find(e => slugOf(e.relativePath) === place);
-  if (!building) throw new CampaignError('That page is not in the wiki.', 404);
+  const building = place === null ? undefined : placesIn(all).find(e => slugOf(e.relativePath) === place);
+  if (!draft && !building) throw new CampaignError('That page is not in the wiki.', 404);
+  if (draft && !current) throw new CampaignError('Send the map to fit.', 400);
   if (current && !request) throw new CampaignError('Say what to change.', 400);
-  const inside = placesInside(all, place).filter(e => slugOf(e.relativePath) !== place);
+  const inside = building ? placesInside(all, place!).filter(e => slugOf(e.relativePath) !== place) : [];
   const known = new Set(searchEntities('', 'player').map(e => e.relativePath));
   const page = (e: EntitySummary, max: number) => {
     const body = getEntity(e.relativePath, 'dm')?.body ?? '';
@@ -102,7 +109,10 @@ export async function proposeInterior({ place, current, request }: { place: stri
   const task = current
     ? `This is the building now. Change it as the DM asks, and answer with the whole building: everything else stays exactly as it is, rooms, points, names, reasons and guesses too.\n<building>${toModel(current)}</building>\n<request>\n${request}\n</request>`
     : `Draw the inside of "${place}".`;
-  const prompt = `<world-bible>\n${readBible()}\n</world-bible>\n\n<building>\n${page(building, MAX_PAGE)}\n</building>\n\n<inside>\n${inside.map(e => page(e, MAX_INSIDE)).join('\n\n')}\n</inside>\n\n${task}`;
+  const sources = draft
+    ? draftBlock(draft)
+    : `<building>\n${page(building!, MAX_PAGE)}\n</building>\n\n<inside>\n${inside.map(e => page(e, MAX_INSIDE)).join('\n\n')}\n</inside>`;
+  const prompt = `<world-bible>\n${readBible()}\n</world-bible>\n\n${sources}\n\n${task}`;
   const idea = await model.proposeInteriorPlan(SYSTEM, prompt);
 
   const notBuilding = typeof idea === 'object' && idea !== null && 'notBuilding' in idea && typeof idea.notBuilding === 'string' && idea.notBuilding.trim() ? idea.notBuilding.trim().slice(0, 300) : null;

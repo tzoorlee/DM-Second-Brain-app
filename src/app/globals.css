@@ -1263,6 +1263,68 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   color: var(--text-muted);
 }
 
+/* The chat column of a step with maps: Chat, or the map drawn next to the draft */
+.studio-map-switch {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px 0;
+}
+
+.studio-map-pick select {
+  max-width: 260px;
+}
+
+.studio-map-pick.on select {
+  border-color: var(--accent-gold);
+}
+
+.studio-map {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.studio-map h2 {
+  font-size: 15px;
+}
+
+.studio-map-picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  background: #f4ecd8;
+}
+
+.studio-map-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-map-atlas {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.studio-map-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.studio-map-tie {
+  font-size: 13px;
+  padding: 8px 10px;
+  border: 1px solid var(--accent-gold);
+  border-radius: 6px;
+}
+
 @media (max-width: 900px) {
   .studio {
     grid-template-columns: minmax(0, 1fr);
@@ -2570,4 +2632,8 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   color: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+
+.atlas-tie {
+  margin: 8px 12px 0;
 }

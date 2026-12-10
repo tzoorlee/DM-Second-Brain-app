@@ -9,6 +9,7 @@ import { linkedPages, PLAN_TOOLS, runPlanTool } from './plan-tools';
 import { DISTRICT_KINDS, LANDMARKS, SIZES, SURROUNDINGS, WATER } from './city/plan';
 import { BUILDING_SIZES, BUILDINGS, CRAFTS, LEVELS, ROOM_KINDS, ROOM_SIZES } from './interior/plan';
 import { AREA_KINDS, GROUNDS, LINE_KINDS, MARKS } from './region/geography';
+import { lockStudioMaps } from './atlas';
 import { getEntity, searchEntities } from './search';
 import { readRecap, recapNumbers } from './session-plan';
 import { COHERENCE_SYSTEM, FRONTS_COHERENCE, FRONTS_RULE, ITEM_BRIEFS, KEPT_RULE, PLAN_COHERENCE, STEP_BRIEFS, STUDIO_ROLE, TRUTHS_COHERENCE } from './studio-prompts';
@@ -16,7 +17,7 @@ import { beforeFrontsSaved } from './fronts';
 import { keepFrontMarks, parseFronts } from './fronts-format';
 import { inheritedContext } from './studio-inherited';
 import { Inconsistency, listSteps, loadStep, Proposal, saveStep, StepState } from './studio-state';
-import { campaignHasSessions, FRONTS_FILE, getStep, keepsMarks, readStepContent, stepNumber, STUDIO_STEPS, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent } from './studio-steps';
+import { campaignHasSessions, FRONTS_FILE, getStep, keepsMarks, readStepContent, stepHasMaps, stepNumber, STUDIO_STEPS, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent } from './studio-steps';
 import { getCampaignRoot } from './vault';
 import { getField, getSections, replaceSections } from './worldbible';
 
@@ -475,6 +476,16 @@ export async function approveStep(
     // Open before a check that no longer finds them: fixed. Without a check, the DM keeps them.
     inconsistencies: [...state.inconsistencies.map(i => (i.status === 'open' ? { ...i, status: checking ? ('fixed' as const) : ('kept' as const) } : i)), ...warnings],
   });
+  // The maps drawn next to this draft are decided with it. The draft is approved even if the
+  // atlas can't be read: the DM is told the maps are not locked.
+  if (stepHasMaps(n)) {
+    try {
+      lockStudioMaps(n);
+    } catch (error) {
+      const unlocked = `The maps of this step were not locked: ${(error as Error).message}`;
+      notice = { notice: notice.notice ? `${notice.notice} ${unlocked}` : unlocked };
+    }
+  }
   return { written, ...(warnings.length ? { issues: warnings } : {}), ...notice };
 }
 

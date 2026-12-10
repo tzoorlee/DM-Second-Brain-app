@@ -3,7 +3,7 @@ import path from 'path';
 import { CampaignError } from './campaign-error';
 import { addNewPlaces, cleanCityPlan } from './city/check';
 import { CityPlan, DISTRICT_KINDS, freeCityId, LANDMARKS, SIZES, SURROUNDINGS } from './city/plan';
-import { NO_PAGE_RULE } from './match-wiki';
+import { draftBlock, DraftSource, NO_PAGE_RULE } from './match-wiki';
 import { linksTo, placesDirectlyIn, placesIn, placesInside, slugOf } from './places';
 import { EntitySummary, getEntity, searchEntities } from './search';
 import type { StudioModel } from './studio-ai';
@@ -95,15 +95,21 @@ function around(all: EntitySummary[], city: EntitySummary, inside: Set<string>):
 // have yet; with a request too, the city changed as the DM asks. Reads the world bible and the
 // places, never the atlas.
 // match: Make it match the wiki, which names nothing the text doesn't
-export async function proposeCity({ place, current, request, castle = false, match = false }: { place: string; current: CityPlan | null; request: string | null; castle?: boolean; match?: boolean }, model: StudioModel): Promise<CityProposal> {
+// draft: Make it match the draft, for a Studio map with no page yet: the draft takes the
+// place of the pages, and no place gets a page
+export async function proposeCity(
+  { place, draft, current, request, castle = false, match = false }: { place: string | null; draft?: DraftSource; current: CityPlan | null; request: string | null; castle?: boolean; match?: boolean },
+  model: StudioModel,
+): Promise<CityProposal> {
   const all = searchEntities('', 'dm');
-  const city = placesIn(all).find(e => slugOf(e.relativePath) === place);
-  if (!city) throw new CampaignError('That page is not in the wiki.', 404);
+  const city = place === null ? undefined : placesIn(all).find(e => slugOf(e.relativePath) === place);
+  if (!draft && !city) throw new CampaignError('That page is not in the wiki.', 404);
+  if (draft && !current) throw new CampaignError('Send the map to fit.', 400);
   // A castle's places are its buildings: what is inside them has a map of its own
   const fortress = current ? current.size === 'castle' : castle;
-  const pages = fortress ? placesDirectlyIn(all, place) : placesInside(all, place);
+  const pages = !city ? [] : fortress ? placesDirectlyIn(all, place!) : placesInside(all, place!);
   const inside = new Set(pages.map(e => slugOf(e.relativePath)));
-  const near = around(all, city, inside);
+  const near = city ? around(all, city, inside) : [];
   const missing = [...inside].filter(slug => slug !== place && !current?.places.some(p => p.page === slug) && !current?.surroundings.some(l => l.page === slug));
   if (current && !request && !missing.length) throw new CampaignError('Every place is already on this map.', 409);
 
@@ -120,7 +126,10 @@ export async function proposeCity({ place, current, request, castle = false, mat
     : request
       ? `This is the map now. Change it as the DM asks, and answer with the whole map: everything else stays exactly as it is, names, reasons and guesses too.\n<map>${toModel(current)}</map>\n<request>\n${request}\n</request>${match && missing.length ? `\nNot on the map: ${missing.join(', ')}` : ''}`
       : `This is the map now. Add only the places that are not on it. What is there can't move.\n<map>${toModel(current)}</map>\nNot on the map: ${missing.join(', ')}`;
-  const prompt = `<world-bible>\n${readBible()}\n</world-bible>\n\n<city>\n${pages.map(e => page(e, MAX_PAGE)).join('\n\n')}\n</city>\n\n<around>\n${near.map(e => page(e, MAX_AROUND)).join('\n\n')}\n</around>\n\n${task}`;
+  const sources = draft
+    ? draftBlock(draft)
+    : `<city>\n${pages.map(e => page(e, MAX_PAGE)).join('\n\n')}\n</city>\n\n<around>\n${near.map(e => page(e, MAX_AROUND)).join('\n\n')}\n</around>`;
+  const prompt = `<world-bible>\n${readBible()}\n</world-bible>\n\n${sources}\n\n${task}`;
   const idea = await model.proposeCityPlan(system(match), prompt);
 
   const slugs = new Set([...inside, ...near.map(e => slugOf(e.relativePath)), ...(current?.places ?? []).flatMap(p => (p.page ? [p.page] : [])), ...(current?.surroundings ?? []).flatMap(l => (l.page ? [l.page] : []))]);
@@ -133,7 +142,7 @@ export async function proposeCity({ place, current, request, castle = false, mat
   // A road or a neighbour is not a place in the city
   const outside = clean.plan.places.filter(p => p.page !== null && !inside.has(p.page) && !current?.places.some(c => c.page === p.page));
   // Matching the wiki, a name is the text's or the DM's, never the AI's
-  const text = [readBible(), ...[...pages, ...near].map(e => getEntity(e.relativePath, 'dm')?.body ?? '')].join('\n').toLowerCase();
+  const text = [readBible(), draft?.text ?? '', ...[...pages, ...near].map(e => getEntity(e.relativePath, 'dm')?.body ?? '')].join('\n').toLowerCase();
   const ownName = (list: { name: string }[] | undefined) => <T extends { name: string }>(item: T): T =>
     !match || !item.name || text.includes(item.name.toLowerCase()) || list?.some(c => c.name === item.name) ? item : { ...item, name: '' };
   // Only the DM says what players know: a name stays known only if it already was

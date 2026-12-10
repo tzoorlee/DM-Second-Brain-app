@@ -21,6 +21,7 @@ const Action = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('save'), id: z.string().nullable(), name: z.string(), place: z.string().nullable(), plan: z.unknown(),
     image: picture, playersImage: picture, playersKey: z.string(), replace: z.boolean(),
+    studio: z.int().min(0).optional(), world: z.boolean().optional(),
   }),
 ]);
 

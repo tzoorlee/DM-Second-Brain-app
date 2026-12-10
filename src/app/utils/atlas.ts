@@ -12,6 +12,8 @@ import { InteriorPlan, LEVEL_NAMES } from './interior/plan';
 import { forPlayers, GeographySchema } from './region/check';
 import type { Geography } from './region/geography';
 import { EntitySummary, searchEntities, SearchMode } from './search';
+import { placesIn } from './places';
+import { latestSession } from './studio-items';
 import { resolveInCampaign, writeFileAtomic } from './studio-steps';
 import { getCampaignRoot } from './vault';
 import { cleanChoices, Drawing, GENERATOR_IDS, MAX_PEOPLE, MAX_SEED } from './watabou';
@@ -72,6 +74,9 @@ const VersionSchema = z.object({
   city: DrawnSchema,
   interior: DrawnSchema,
   pins: PinsSchema,
+  // On the first version of a Studio map: the latest session played when it was locked,
+  // null before the first. While it is still the latest, version 1 can be corrected.
+  before: z.string().nullable().optional(),
 });
 
 const MapSchema = z.object({
@@ -99,6 +104,12 @@ const MapSchema = z.object({
   versions: z.array(VersionSchema).min(1).optional(),
   // While unlocked: Show to players as it was at Unlock, for Cancel
   shownAtUnlock: z.boolean().optional(),
+  // Made in the World Studio: the step or item it belongs to. Absent on every other map.
+  studio: z.int().min(0).optional(),
+  // A Studio map of the whole world. Else a Studio map with no place has no page yet.
+  world: z.literal(true).optional(),
+  // Pages the DM said this map is not the map of
+  notThisOne: z.array(slug).optional(),
   // Two maps with one file would change each other's picture
 }).refine(
   m =>
@@ -168,6 +179,14 @@ export interface MapView {
   interior?: { outdated: boolean; unplanned: string[] };
   // DM view only: present when locked
   locked?: boolean;
+  // DM view only: made in this World Studio step, and whether it is the whole world
+  studio?: number;
+  world?: true;
+  // DM view only: a Studio map whose version 1 can still be corrected, as no session was
+  // played since it was locked
+  correctable?: true;
+  // DM view only: the one place page with this Studio map's name, while it has no page yet
+  tie?: { page: string; title: string };
   // DM view only, oldest first: absent on a map never locked
   history?: VersionView[];
   // DM view only, while locked: the pages whose pin is where the plan or land puts it
@@ -377,9 +396,23 @@ function pinsSeen(map: StoredMap, mode: SearchMode, wiki: ReturnType<typeof wiki
   return map.pins.filter(p => wiki.seesPage(p.page) && !secret.has(p.page));
 }
 
+// Names compared for the tie hint: case, accents, spaces and hyphens folded
+const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase().replace(/[\s_-]+/g, ' ').trim();
+
+// A Studio map with no page yet, and one place page with its name: the DM may tie them
+function tieFor(map: StoredMap, places: EntitySummary[]): { page: string; title: string } | undefined {
+  if (map.studio === undefined || map.place !== null || map.world) return undefined;
+  const name = fold(map.name);
+  const found = places.filter(e => fold(e.title) === name || fold(slugOf(e.relativePath)) === name);
+  const slugs = [...new Set(found.map(e => slugOf(e.relativePath)))];
+  if (slugs.length !== 1 || map.notThisOne?.includes(slugs[0])) return undefined;
+  return { page: slugs[0], title: found[0].title };
+}
+
 export function atlasView(mode: SearchMode): AtlasView {
   const atlas = readAtlas();
   const wiki = wikiFor(mode);
+  const places = mode === 'dm' && atlas.maps.some(m => m.studio !== undefined && m.place === null) ? placesIn(searchEntities('', 'dm')) : [];
   const maps = atlas.maps.filter(wiki.seesMap);
   const seen = new Map(maps.map(m => [m.id, pinsSeen(m, mode, wiki)]));
   const page = (slug: string) => {
@@ -409,6 +442,10 @@ export function atlasView(mode: SearchMode): AtlasView {
         ? {
             shown: map.shown, hasPlayersImage: map.playersImage !== null, drawing: map.drawing ?? undefined,
             ...(map.locked ? { locked: true } : {}),
+            ...(map.studio !== undefined ? { studio: map.studio } : {}),
+            ...(map.world ? { world: true as const } : {}),
+            ...(isCorrectable(map) ? { correctable: true as const } : {}),
+            ...((tie => (tie ? { tie } : {}))(tieFor(map, places))),
             ...(map.versions ? { history: map.versions.map(({ n, date, what, saved }) => ({ n, date, what, saved })) } : {}),
             ...(map.locked && drawnFrom(map) ? { fixed: map.pins.map(p => p.page).filter(p => plannedPages(map).has(p)) } : {}),
             ...(map.region ? { region: { outdated: isOutdated(map, wiki.isPublic) } } : {}),
@@ -556,6 +593,14 @@ export function updateMap(id: string, change: { name?: string; place?: string | 
   saveAtlas(atlas);
 }
 
+// Not this one: the hint to tie this map to that page stays away
+export function refuseTie(id: string, page: string): void {
+  const { atlas, map } = open(id);
+  const slug = toSlug(page);
+  if (!map.notThisOne?.includes(slug)) map.notThisOne = [...(map.notThisOne ?? []), slug];
+  saveAtlas(atlas);
+}
+
 export function deleteMap(id: string): void {
   const { atlas, map } = open(id);
   saveAtlas({ ...atlas, maps: atlas.maps.filter(m => m !== map), party: atlas.party?.map === id ? null : atlas.party });
@@ -618,6 +663,9 @@ export function readRegion(id: string): Geography {
 export const playersRegion = (g: Geography) => forPlayers(g, wikiFor('player').isPublic);
 
 export interface RegionInput {
+  // A new map made in the World Studio: its step, and whether it is the whole world
+  studio?: number;
+  world?: boolean;
   // null for a new map. A map that exists keeps its name and place.
   id: string | null;
   name: string;
@@ -630,7 +678,7 @@ export interface RegionInput {
 }
 
 // Both pictures, the land and its pins. As every new picture, for the DM only until shown.
-export function saveRegion({ id, name, place, geography, image, playersImage, playersKey }: RegionInput): string {
+export function saveRegion({ id, name, place, geography, image, playersImage, playersKey, studio, world }: RegionInput): string {
   const { atlas, map: old } = id === null ? { atlas: readAtlas(), map: null } : open(id);
   if (old && !old.region) throw new CampaignError('That map has a picture of its own now: save the land as a new map.', 409);
   checkRedraw(old, () => same(GeographySchema, geography, readRegion(old!.id)));
@@ -672,6 +720,7 @@ export function saveRegion({ id, name, place, geography, image, playersImage, pl
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.image}`), image);
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.playersImage}`), playersImage);
   if (old) keepHistory(old, map);
+  keepStudio(old, map, { studio, world });
   if (map.locked) redrawVersion(map);
   saveAtlas({ ...atlas, maps: old ? atlas.maps.map(m => (m === old ? map : m)) : [...atlas.maps, map] });
   if (old && old.image !== map.image) removeImage(old.image);
@@ -707,6 +756,9 @@ export function readCity(id: string): CityPlan {
 export const playersCity = (plan: CityPlan) => cityForPlayers(plan, wikiFor('player').isPublic);
 
 export interface CityInput {
+  // A new map made in the World Studio: its step, and whether it is the whole world
+  studio?: number;
+  world?: boolean;
   // null for a new map. A map that exists keeps its name and place.
   id: string | null;
   name: string;
@@ -722,7 +774,7 @@ export interface CityInput {
 
 // Both pictures, the plan and its pins. As every new picture, for the DM only until shown.
 // Pins of places not on the plan stay where they were.
-export function saveCity({ id, name, place, plan, image, playersImage, playersKey, replace }: CityInput): string {
+export function saveCity({ id, name, place, plan, image, playersImage, playersKey, replace, studio, world }: CityInput): string {
   const { atlas, map: old } = id === null ? { atlas: readAtlas(), map: null } : open(id);
   if (old && !old.city && !replace) throw new CampaignError('That map has a picture of its own: replace it from the editor, or save the city as a new map.', 409);
   checkRedraw(old, () => old!.city !== null && same(CityPlanSchema, plan, readCity(old!.id)));
@@ -761,6 +813,7 @@ export function saveCity({ id, name, place, plan, image, playersImage, playersKe
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.image}`), image);
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.playersImage}`), playersImage);
   if (old) keepHistory(old, map);
+  keepStudio(old, map, { studio, world });
   if (map.locked) redrawVersion(map);
   saveAtlas({ ...atlas, maps: old ? atlas.maps.map(m => (m === old ? map : m)) : [...atlas.maps, map] });
   if (old && old.image !== map.image) removeImage(old.image);
@@ -801,6 +854,9 @@ export function readInterior(id: string): InteriorPlan {
 export const playersInterior = (plan: InteriorPlan) => interiorForPlayers(plan, wikiFor('player').isPublic);
 
 export interface InteriorInput {
+  // A new map made in the World Studio: its step, and whether it is the whole world
+  studio?: number;
+  world?: boolean;
   // null for a new map. A map that exists keeps its name and place.
   id: string | null;
   name: string;
@@ -815,7 +871,7 @@ export interface InteriorInput {
 }
 
 // Both pictures, the plan and its pins, as for a city
-export function saveInterior({ id, name, place, plan, image, playersImage, playersKey, replace }: InteriorInput): string {
+export function saveInterior({ id, name, place, plan, image, playersImage, playersKey, replace, studio, world }: InteriorInput): string {
   const { atlas, map: old } = id === null ? { atlas: readAtlas(), map: null } : open(id);
   if (old && !old.interior && !replace) throw new CampaignError('That map has a picture of its own: replace it from the editor, or save the building as a new map.', 409);
   checkRedraw(old, () => old!.interior !== null && same(InteriorPlanSchema, plan, readInterior(old!.id)));
@@ -854,6 +910,7 @@ export function saveInterior({ id, name, place, plan, image, playersImage, playe
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.image}`), image);
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.playersImage}`), playersImage);
   if (old) keepHistory(old, map);
+  keepStudio(old, map, { studio, world });
   if (map.locked) redrawVersion(map);
   saveAtlas({ ...atlas, maps: old ? atlas.maps.map(m => (m === old ? map : m)) : [...atlas.maps, map] });
   if (old && old.image !== map.image) removeImage(old.image);
@@ -904,14 +961,71 @@ function snapshot(map: StoredMap, n: number, note: VersionNote): StoredVersion {
   return v;
 }
 
-// The first lock makes version 1 from the map as it is
+// The first lock makes version 1 from the map as it is. A Studio map's records the latest
+// session played, so that it can be corrected until the next one.
+function firstLock(map: StoredMap, note: VersionNote): void {
+  const v = snapshot(map, 1, cleanNote(note));
+  if (map.studio !== undefined) v.before = latestSession();
+  map.versions = [v];
+  map.locked = true;
+}
+
 export function lockMap(id: string, note: VersionNote): void {
   const { atlas, map } = open(id);
   if (map.locked) throw new CampaignError('That map is already locked.', 409);
   if (map.versions) throw new CampaignError('Save a version, or cancel, to lock this map again.', 409);
-  map.versions = [snapshot(map, 1, cleanNote(note))];
-  map.locked = true;
+  firstLock(map, note);
   saveAtlas(atlas);
+}
+
+// Before play, a change to a Studio map is a correction of version 1, not a new version
+function isCorrectable(map: StoredMap): boolean {
+  const v = map.versions;
+  return map.studio !== undefined && v?.length === 1 && v[0].before !== undefined && v[0].before === latestSession();
+}
+
+// Version 1 becomes the map as it is now, keeping its note. A plan that can't be read would
+// replace version 1's good copy: nothing is written then.
+function correct(map: StoredMap): void {
+  if (map.region) readLand(map.id);
+  else if (map.city) readPlan(map.id);
+  else if (map.interior) readInteriorPlan(map.id);
+  const old = map.versions![0];
+  const v = snapshot(map, 1, { date: old.date, what: old.what });
+  v.before = old.before;
+  const kept = new Set(versionFiles(map.id, v));
+  for (const name of versionFiles(map.id, old)) if (!kept.has(name)) removeImage(name);
+  map.versions = [v];
+  delete map.shownAtUnlock;
+  map.locked = true;
+}
+
+export function finishCorrection(id: string): void {
+  const { atlas, map } = open(id);
+  if (map.locked || !isCorrectable(map)) throw new CampaignError('This map can\'t be corrected any more: save a version instead.', 409);
+  correct(map);
+  saveAtlas(atlas);
+}
+
+export const STUDIO_NOTE: VersionNote = { date: '', what: 'Approved in the World Studio' };
+
+// A Studio step approved: its maps never locked are locked, and those being corrected get
+// their new version 1. A map that can't be read is left as it is.
+export function lockStudioMaps(n: number): void {
+  const atlas = readAtlas();
+  let changed = false;
+  for (const map of atlas.maps) {
+    if (map.studio !== n || map.locked) continue;
+    try {
+      if (!map.versions) firstLock(map, STUDIO_NOTE);
+      else if (isCorrectable(map)) correct(map);
+      else continue;
+      changed = true;
+    } catch {
+      // The others still lock
+    }
+  }
+  if (changed) saveAtlas(atlas);
 }
 
 // Every change to a locked map's drawing goes through here
@@ -962,6 +1076,14 @@ function keepHistory(old: StoredMap, map: StoredMap): void {
   if (old.shownAtUnlock !== undefined) map.shownAtUnlock = old.shownAtUnlock;
 }
 
+// A map keeps the Studio step it was made in; only a new one takes the step asked for
+function keepStudio(old: StoredMap | null, map: StoredMap, asked: { studio?: number; world?: boolean }): void {
+  const from = old ?? { studio: asked.studio, world: asked.world && asked.studio !== undefined ? (true as const) : undefined, notThisOne: undefined };
+  if (from.studio !== undefined) map.studio = from.studio;
+  if (from.world) map.world = true;
+  if (from.notThisOne) map.notThisOne = from.notThisOne;
+}
+
 // Redrawn while locked: the newest version gets the new pictures, as it is the map now
 function redrawVersion(map: StoredMap): void {
   const v = map.versions![map.versions!.length - 1];
@@ -993,6 +1115,7 @@ function openUnlocked(id: string) {
 // The map as it is now becomes a new version, and is locked again
 export function saveVersion(id: string, note: VersionNote): void {
   const { atlas, map, versions } = openUnlocked(id);
+  if (isCorrectable(map)) throw new CampaignError('Finish the correction instead: no session was played since this map was approved.', 409);
   const clean = cleanNote(note);
   versions.push(snapshot(map, versions[versions.length - 1].n + 1, clean));
   delete map.shownAtUnlock;

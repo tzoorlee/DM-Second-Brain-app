@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CampaignError } from '../src/app/utils/campaign-error';
 import { createItem, itemStatus, latestSession, listItems } from '../src/app/utils/studio-items';
 import { createAnthropicModel } from '../src/app/utils/studio-ai';
-import { getStep, readStepContent, resolveInCampaign, writeStepContent } from '../src/app/utils/studio-steps';
+import { getStep, readStepContent, resolveInCampaign, stepHasMaps, writeStepContent } from '../src/app/utils/studio-steps';
 import { isolateEnv, makeCampaign, makeTempDir } from './helpers';
 
 let root: string;
@@ -26,6 +26,16 @@ describe('Prepare and Interlude items', () => {
 
   it('cannot be created before the first session', () => {
     expect(() => createItem('prepare', 'The Frozen North', {}, today)).toThrow(CampaignError);
+  });
+
+  it('knows which steps have maps', () => {
+    startCampaign();
+    const prepare = createItem('prepare', 'The Frozen North', {}, today);
+    const interlude = createItem('interlude', 'The fire', { dateInWorld: 'day 3', afterSession: 'session-14' }, today);
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].filter(stepHasMaps)).toEqual([3, 7, 8]);
+    expect(stepHasMaps(prepare.n)).toBe(true);
+    expect(stepHasMaps(interlude.n)).toBe(false);
+    expect(stepHasMaps(999)).toBe(false);
   });
 
   it('knows the latest session', () => {

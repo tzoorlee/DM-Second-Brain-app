@@ -4,9 +4,12 @@ import Link from 'next/link';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import DraftPanel from '../components/studio/DraftPanel';
 import SrdStep from '../components/studio/SrdStep';
+import StudioMap from '../components/studio/StudioMap';
 import StepList from '../components/studio/StepList';
 import StudioChat from '../components/studio/StudioChat';
 import SummaryStep from '../components/studio/SummaryStep';
+import type { MapView } from '../utils/atlas';
+import { hasMaps } from '../utils/map-steps';
 import { ITEM_BRIEFS, STEP_BRIEFS } from '../utils/studio-prompts';
 import { StepWithDraft, StudioOverview, studioApi } from '../components/studio/api';
 
@@ -27,6 +30,17 @@ export default function StudioPage() {
   const [step, setStep] = useState<StepWithDraft | null>(null);
   const [tab, setTab] = useState<Tab>('chat');
   const [error, setError] = useState('');
+  // Counts the reads of the steps: an approval, a write or a chat turn reads the maps again
+  const [refreshes, setRefreshes] = useState(0);
+  // The chat column shows the chat or, in steps with maps, the map of the step
+  const [column, setColumn] = useState<'chat' | 'map'>('chat');
+  // The map on screen: undefined until the step's maps are read, null for + Map
+  const [mapId, setMapId] = useState<string | null | undefined>(undefined);
+  const [maps, setMaps] = useState<MapView[]>([]);
+  const onMaps = useCallback((list: MapView[]) => {
+    setMaps(list);
+    setMapId(id => (id === undefined ? list[0]?.id ?? null : id));
+  }, []);
   // The step on screen now: a chat that ends after the DM switched steps refreshes this one
   const currentRef = useRef<number | null>(null);
 
@@ -34,6 +48,7 @@ export default function StudioPage() {
     try {
       const next = await studioApi.overview();
       setOverview(next);
+      setRefreshes(r => r + 1);
       const target = n ?? currentRef.current ?? next.steps.find(s => s.status !== 'approved')?.n ?? 1;
       currentRef.current = target;
       setCurrent(target);
@@ -70,6 +85,9 @@ export default function StudioPage() {
     setStep(null);
     refresh(n);
     setTab('chat');
+    setColumn('chat');
+    setMapId(undefined);
+    setMaps([]);
     window.history.replaceState(null, '', `/studio?step=${n}`);
   };
 
@@ -96,6 +114,7 @@ export default function StudioPage() {
       ? (current === 5 ? 'raw/house-rules.md' : 'raw/worldbuilding/starting-point.md')
       : FILE_LABELS[info.kind] ?? '';
   const readOnly = item?.status === 'ingested' || item?.status === 'played';
+  const withMaps = !readOnly && hasMaps(current, item?.kind);
 
   let right: ReactNode = null;
   if (info.kind === 'srd') right = <SrdStep current={overview.rulesEdition} onChanged={() => refresh()} />;
@@ -144,7 +163,30 @@ export default function StudioPage() {
         />
       </div>
       <div className="studio-col studio-col-chat glass">
-        {readOnly ? (
+        {withMaps && (
+          <div className="studio-map-switch">
+            <button type="button" className={column === 'chat' ? undefined : 'secondary'} aria-pressed={column === 'chat'} onClick={() => setColumn('chat')}>Chat</button>
+            <label className={column === 'map' ? 'studio-map-pick on' : 'studio-map-pick'}>
+              <select
+                aria-label="Map"
+                value={column === 'map' ? mapId ?? 'new' : ''}
+                onFocus={() => setColumn('map')}
+                onChange={e => {
+                  setColumn('map');
+                  setMapId(e.target.value === 'new' ? null : e.target.value);
+                }}
+                onClick={() => setColumn('map')}
+              >
+                {column !== 'map' && <option value="">Map{maps.length ? ` (${maps.length})` : ''}</option>}
+                {maps.map(m => <option key={m.id} value={m.id}>Map: {m.name}</option>)}
+                <option value="new">+ Map</option>
+              </select>
+            </label>
+          </div>
+        )}
+        {withMaps && column === 'map' ? (
+          <StudioMap step={current} aiAvailable={overview.aiAvailable} stamp={refreshes} selected={mapId} onSelect={setMapId} onMaps={onMaps} />
+        ) : readOnly ? (
           <p className="studio-nochat">{item?.status === 'played' ? 'This session has been played, so its plan is read-only.' : 'The agent already ingested this file, so it is read-only here. To add more, start a new preparation or interlude.'}</p>
         ) : step && info.kind !== 'srd' ? (
           <StudioChat step={step} aiAvailable={overview.aiAvailable} published={overview.published} questions={(item ? ITEM_BRIEFS[item.kind] : STEP_BRIEFS[info.n])?.questions ?? []} onChanged={() => refresh()} onOpenStep={select} />

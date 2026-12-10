@@ -74,7 +74,11 @@ export default function HistoryPanel({ map, busy, viewing, onView, onChange }: H
         <>
           <div className="atlas-chosen">
             <strong>Unlocked</strong>
-            <button type="button" disabled={busy || asking !== null} onClick={() => ask({ kind: 'save-version' }, { date: last.date, what: '' })}>Save version…</button>
+            {map.correctable ? (
+              <button type="button" disabled={busy || asking !== null} onClick={() => onChange({ action: 'finish-correction', id: map.id })}>Finish correction</button>
+            ) : (
+              <button type="button" disabled={busy || asking !== null} onClick={() => ask({ kind: 'save-version' }, { date: last.date, what: '' })}>Save version…</button>
+            )}
             <button type="button" className="secondary" disabled={busy} onClick={() => setCancelling(true)}>Cancel changes</button>
           </div>
           {cancelling && (
@@ -84,7 +88,11 @@ export default function HistoryPanel({ map, busy, viewing, onView, onChange }: H
               <button type="button" className="secondary" onClick={() => setCancelling(false)}>Keep them</button>
             </div>
           )}
-          <p className="atlas-hint">Change the map, then save it as a new version with its date. Cancel changes puts back the last version, as if you never unlocked.</p>
+          <p className="atlas-hint">
+            {map.correctable
+              ? 'Being corrected for the World Studio: no session was played since this step was approved, so Finish correction rewrites version 1 instead of adding one.'
+              : 'Change the map, then save it as a new version with its date. Cancel changes puts back the last version, as if you never unlocked.'}
+          </p>
         </>
       ) : (
         <>

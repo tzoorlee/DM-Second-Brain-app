@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { CampaignError } from './campaign-error';
-import { NO_PAGE_RULE } from './match-wiki';
+import { draftBlock, DraftSource, NO_PAGE_RULE } from './match-wiki';
 import { placesIn, placesInside, slugOf } from './places';
 import { addNew, cleanGeography } from './region/check';
 import { AREA_KINDS, Geography, GROUNDS, MARKS, Point } from './region/geography';
@@ -64,9 +64,15 @@ function readBible(): string {
 
 // Without `current`, a new land. With it, only the places it doesn't have yet; with a request
 // too, the land changed as the DM asks. Reads the world bible and the places, never the atlas.
-export async function proposeRegion({ place, current, request, match = false }: { place: string | null; current: Geography | null; request: string | null; match?: boolean }, model: StudioModel): Promise<Proposal> {
+// draft: Make it match the draft, for a Studio map with no page yet: the draft takes the
+// place of the pages, and no place gets a page
+export async function proposeRegion(
+  { place, draft, current, request, match = false }: { place: string | null; draft?: DraftSource; current: Geography | null; request: string | null; match?: boolean },
+  model: StudioModel,
+): Promise<Proposal> {
   const all = searchEntities('', 'dm');
-  const pages = place === null ? placesIn(all) : placesInside(all, place);
+  if (draft && !current) throw new CampaignError('Send the map to fit.', 400);
+  const pages = draft ? [] : place === null ? placesIn(all) : placesInside(all, place);
   if (place !== null && !pages.some(e => slugOf(e.relativePath) === place)) throw new CampaignError('That page is not in the wiki.', 404);
   const missing = pages.map(e => slugOf(e.relativePath)).filter(slug => slug !== place && !current?.places.some(p => p.page === slug));
   if (current && !request && !missing.length) throw new CampaignError('Every place is already on this map.', 409);
@@ -82,7 +88,8 @@ export async function proposeRegion({ place, current, request, match = false }: 
     : request
       ? `This is the map now. Change it as the DM asks, and answer with the whole map: everything else stays exactly as it is, ids, reasons and guesses too.\n<map>${toModel(current)}</map>\n<request>\n${request}\n</request>${match && missing.length ? `\nNot on the map: ${missing.join(', ')}` : ''}`
       : `This is the map now. Add only the places that are not on it, with the roads and paths that reach them. What is there can't move.\n<map>${toModel(current)}</map>\nNot on the map: ${missing.join(', ')}`;
-  const idea = fromModel(await model.proposeGeography(SYSTEM, `<world-bible>\n${readBible()}\n</world-bible>\n\n${text.join('\n\n')}\n\n${task}`));
+  const sources = draft ? draftBlock(draft) : text.join('\n\n');
+  const idea = fromModel(await model.proposeGeography(SYSTEM, `<world-bible>\n${readBible()}\n</world-bible>\n\n${sources}\n\n${task}`));
 
   const adding = current !== null && !request;
   if (adding && Array.isArray(idea.places)) {

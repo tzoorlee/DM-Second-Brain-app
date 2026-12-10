@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { CampaignError } from './campaign-error';
 import { EMPTY_FRONTS, keepFrontMarks } from './fronts-format';
+import { hasMaps } from './map-steps';
 import { emptyPlan, keepMarks, PLAN_HEADINGS } from './plan-format';
 import { readRecap } from './recaps';
 import { inheritedFrom } from './studio-inherited';
@@ -97,6 +98,16 @@ export function getStep(n: number): StudioStep {
     n: item.n, id: item.kind, title: item.title, kind: item.kind, file: item.file,
     ...(item.kind === 'session' ? { session: item.session, headings: [...PLAN_HEADINGS] } : {}),
   };
+}
+
+// The steps whose Map tab draws maps next to the draft (map-steps.ts)
+export function stepHasMaps(n: number): boolean {
+  try {
+    const kind = n > 100 ? getStep(n).kind : undefined;
+    return hasMaps(n, kind === 'prepare' || kind === 'interlude' || kind === 'session' ? kind : undefined);
+  } catch {
+    return false;
+  }
 }
 
 // The agent's log names each source file it ingested (template 0.6.0)
