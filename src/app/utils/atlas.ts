@@ -12,6 +12,7 @@ import { InteriorPlan, LEVEL_NAMES } from './interior/plan';
 import { forPlayers, GeographySchema } from './region/check';
 import type { Geography } from './region/geography';
 import { EntitySummary, searchEntities, SearchMode } from './search';
+import { placesIn } from './places';
 import { latestSession } from './studio-items';
 import { resolveInCampaign, writeFileAtomic } from './studio-steps';
 import { getCampaignRoot } from './vault';
@@ -184,6 +185,8 @@ export interface MapView {
   // DM view only: a Studio map whose version 1 can still be corrected, as no session was
   // played since it was locked
   correctable?: true;
+  // DM view only: the one place page with this Studio map's name, while it has no page yet
+  tie?: { page: string; title: string };
   // DM view only, oldest first: absent on a map never locked
   history?: VersionView[];
   // DM view only, while locked: the pages whose pin is where the plan or land puts it
@@ -393,9 +396,23 @@ function pinsSeen(map: StoredMap, mode: SearchMode, wiki: ReturnType<typeof wiki
   return map.pins.filter(p => wiki.seesPage(p.page) && !secret.has(p.page));
 }
 
+// Names compared for the tie hint: case, Unicode form, spaces and hyphens folded
+const fold = (s: string) => s.normalize('NFC').toLocaleLowerCase().replace(/[\s_-]+/g, ' ').trim();
+
+// A Studio map with no page yet, and one place page with its name: the DM may tie them
+function tieFor(map: StoredMap, places: EntitySummary[]): { page: string; title: string } | undefined {
+  if (map.studio === undefined || map.place !== null || map.world) return undefined;
+  const name = fold(map.name);
+  const found = places.filter(e => fold(e.title) === name || fold(slugOf(e.relativePath)) === name);
+  const slugs = [...new Set(found.map(e => slugOf(e.relativePath)))];
+  if (slugs.length !== 1 || map.notThisOne?.includes(slugs[0])) return undefined;
+  return { page: slugs[0], title: found[0].title };
+}
+
 export function atlasView(mode: SearchMode): AtlasView {
   const atlas = readAtlas();
   const wiki = wikiFor(mode);
+  const places = mode === 'dm' && atlas.maps.some(m => m.studio !== undefined && m.place === null) ? placesIn(searchEntities('', 'dm')) : [];
   const maps = atlas.maps.filter(wiki.seesMap);
   const seen = new Map(maps.map(m => [m.id, pinsSeen(m, mode, wiki)]));
   const page = (slug: string) => {
@@ -428,6 +445,7 @@ export function atlasView(mode: SearchMode): AtlasView {
             ...(map.studio !== undefined ? { studio: map.studio } : {}),
             ...(map.world ? { world: true as const } : {}),
             ...(isCorrectable(map) ? { correctable: true as const } : {}),
+            ...(tieFor(map, places) ? { tie: tieFor(map, places) } : {}),
             ...(map.versions ? { history: map.versions.map(({ n, date, what, saved }) => ({ n, date, what, saved })) } : {}),
             ...(map.locked && drawnFrom(map) ? { fixed: map.pins.map(p => p.page).filter(p => plannedPages(map).has(p)) } : {}),
             ...(map.region ? { region: { outdated: isOutdated(map, wiki.isPublic) } } : {}),
@@ -572,6 +590,14 @@ export function updateMap(id: string, change: { name?: string; place?: string | 
   if (change.name !== undefined) map.name = cleanName(change.name);
   if (change.place !== undefined) map.place = change.place === null ? null : existingPage(change.place);
   if (change.shown !== undefined) map.shown = change.shown;
+  saveAtlas(atlas);
+}
+
+// Not this one: the hint to tie this map to that page stays away
+export function refuseTie(id: string, page: string): void {
+  const { atlas, map } = open(id);
+  const slug = toSlug(page);
+  if (!map.notThisOne?.includes(slug)) map.notThisOne = [...(map.notThisOne ?? []), slug];
   saveAtlas(atlas);
 }
 

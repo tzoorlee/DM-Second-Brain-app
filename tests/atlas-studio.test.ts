@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  atlasView, cityKey, deleteMap, finishCorrection, lockMap, lockStudioMaps, playersCity, playersRegion, readCity, regionKey, saveCity, saveRegion, saveVersion, unlockMap,
+  atlasView, cityKey, deleteMap, finishCorrection, lockMap, lockStudioMaps, refuseTie, updateMap, playersCity, playersRegion, readCity, regionKey, saveCity, saveRegion, saveVersion, unlockMap,
 } from '../src/app/utils/atlas';
 import { defaultCity } from '../src/app/utils/city/check';
 import type { CityPlan } from '../src/app/utils/city/plan';
@@ -202,6 +202,74 @@ describe('Studio maps locked on approval', () => {
     const a = saveCity({ ...cityInput(PLAN), studio: 7 });
     deleteMap(a);
     expect(() => lockStudioMaps(7)).not.toThrow();
+  });
+});
+
+describe('tying a Studio map to its page', () => {
+  isolateEnv();
+  beforeEach(() => {
+    root = makeCampaign(makeTempDir(), 'test');
+    process.env.VAULT_PATH = root;
+  });
+  const named = (name: string, extra: object = {}) => saveCity({ ...cityInput(PLAN), name, studio: 7, ...extra });
+  const city = (file: string, title: string) => writePage(root, `locations/cities/${file}.md`, { type: 'city' }, `# ${title}`);
+
+  it('offers to tie a Studio map to the page with its name', () => {
+    city('città-alta'.normalize('NFD'), 'Città Alta');
+    named('città alta');
+    expect(only('dm').tie).toEqual({ page: 'città-alta', title: 'Città Alta' });
+  });
+
+  it('matches the page name when the title differs', () => {
+    city('ashford', 'The Port of Ashford');
+    named('Ashford');
+    expect(only('dm').tie).toEqual({ page: 'ashford', title: 'The Port of Ashford' });
+  });
+
+  it('offers nothing for whole-world, non-Studio or already tied maps', () => {
+    city('ashford', 'Ashford');
+    named('Ashford', { world: true });
+    saveCity({ ...cityInput(PLAN), name: 'Ashford' });
+    const tied = named('Ashford');
+    updateMap(tied, { place: 'ashford' });
+    expect(atlasView('dm').maps.map(m => m.tie)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('offers nothing after Not this one', () => {
+    city('ashford', 'Ashford');
+    const id = named('Ashford');
+    refuseTie(id, 'ashford');
+    expect(stored().notThisOne).toEqual(['ashford']);
+    expect(only('dm').tie).toBeUndefined();
+  });
+
+  it('offers nothing to players', () => {
+    city('ashford', 'Ashford');
+    const id = named('Ashford');
+    updateMap(id, { shown: true });
+    expect(only('player')).not.toHaveProperty('tie');
+  });
+
+  it('offers nothing when two pages match', () => {
+    city('ashford', 'Ashford');
+    writePage(root, 'locations/places/ashford-keep.md', { type: 'location' }, '# Ashford');
+    named('Ashford');
+    expect(only('dm').tie).toBeUndefined();
+  });
+
+  it('offers nothing for a page that is not a place', () => {
+    writePage(root, 'characters/ashford.md', { type: 'npc' }, '# Ashford');
+    named('Ashford');
+    expect(only('dm').tie).toBeUndefined();
+  });
+
+  it('refuses through the atlas route', async () => {
+    const { POST } = await import('../src/app/api/atlas/route');
+    city('ashford', 'Ashford');
+    const id = named('Ashford');
+    const res = await POST(new Request('http://x/api/atlas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'not-this-one', id, page: 'ashford' }) }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).maps[0].tie).toBeUndefined();
   });
 });
 
