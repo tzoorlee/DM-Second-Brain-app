@@ -1003,7 +1003,7 @@ export function saveVersion(id: string, note: VersionNote): void {
 // As if the DM never unlocked: the last version comes back, and Show to players as it was
 export function cancelUnlock(id: string): void {
   const { atlas, map, versions } = openUnlocked(id);
-  const clean = bringBack(map, versions[versions.length - 1]);
+  const { done: clean } = bringBack(atlas, map, versions[versions.length - 1]);
   map.shown = map.shownAtUnlock ?? map.shown;
   delete map.shownAtUnlock;
   map.locked = true;
@@ -1011,9 +1011,19 @@ export function cancelUnlock(id: string): void {
   clean();
 }
 
-// A version's copies become the current files, and its record the map's drawing. Answers how
-// to remove, once the atlas is saved, the current files the version doesn't have.
-function bringBack(map: StoredMap, v: StoredVersion): () => void {
+// A version's copies become the current files, and its record the map's drawing. Nothing is
+// written if a copy is gone; if players would see another picture, the map is hidden first.
+// Answers whether it did, and how to remove, once the atlas is saved, the current files the
+// version doesn't have.
+function bringBack(atlas: Atlas, map: StoredMap, v: StoredVersion): { changed: boolean; done: () => void } {
+  for (const name of versionFiles(map.id, v)) {
+    if (!fs.existsSync(imagePath(name))) throw new CampaignError(`The copies of version ${v.n} of this map are missing from ${DIR}: it can't come back.`, 500);
+  }
+  const changed = !playersBytes(map).equals(fs.readFileSync(imagePath(v.playersImage ?? v.image)));
+  if (changed && map.shown) {
+    map.shown = false;
+    saveAtlas(atlas);
+  }
   const was = { image: map.image, playersImage: map.playersImage, kind: planKind(map) };
   const image = v.image.replace(`${map.id}@${v.n}.`, `${map.id}.`);
   const playersImage = v.playersImage?.replace(`${map.id}@${v.n}-players.`, `${map.id}-players.`) ?? null;
@@ -1021,11 +1031,11 @@ function bringBack(map: StoredMap, v: StoredVersion): () => void {
   if (v.playersImage) copyInMaps(v.playersImage, playersImage!);
   if (v.plan) copyInMaps(versionPlanFile(map.id, v.n, v.plan), path.basename(PLAN_FILES[v.plan](map.id)));
   Object.assign(map, { image, playersImage, drawing: v.drawing, region: v.region, city: v.city, interior: v.interior, pins: v.pins.map(p => ({ ...p })) });
-  return () => {
+  return { changed, done: () => {
     if (was.image !== image) removeImage(was.image);
     if (was.playersImage !== playersImage) removeImage(was.playersImage);
     if (was.kind && was.kind !== v.plan) fs.rmSync(resolveInCampaign(PLAN_FILES[was.kind](map.id)), { force: true });
-  };
+  } };
 }
 
 // What players would see of a map: their picture, or the DM's
@@ -1039,9 +1049,8 @@ export function restoreVersion(id: string, n: number, note: VersionNote): void {
   const v = map.versions.find(v => v.n === n);
   if (!v) throw new CampaignError('That version no longer exists: reload the page.', 404);
   const clean = cleanNote(note);
-  const before = playersBytes(map);
-  const done = bringBack(map, v);
-  if (!before.equals(playersBytes(map))) map.shown = false;
+  const { changed, done } = bringBack(atlas, map, v);
+  if (changed) map.shown = false;
   map.versions.push(snapshot(map, map.versions[map.versions.length - 1].n + 1, clean));
   saveAtlas(atlas);
   done();

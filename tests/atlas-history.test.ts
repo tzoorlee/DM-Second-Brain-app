@@ -334,4 +334,45 @@ describe('map history', () => {
     expect(readVersionImage(id, 7, 'dm')).toBeNull();
     expect(readVersionImage('nothere', 1, 'dm')).toBeNull();
   });
+
+  it('brings back nothing when a version lost its copies', () => {
+    const id = saveCity(cityInput(PLAN));
+    lockMap(id, { date: 'd', what: 'Decided' });
+    unlockMap(id);
+    setImage(id, 'players', PNG2);
+    saveVersion(id, { date: 'd2', what: 'Changed' });
+    updateMap(id, { shown: true });
+    fs.rmSync(path.join(dir(), `${id}@1-city.json`));
+    const snap = () => ({ atlas: fs.readFileSync(file(), 'utf-8'), files: files(), bytes: files().map(f => fs.readFileSync(path.join(dir(), f))) });
+    const before = snap();
+    expect(status(() => restoreVersion(id, 1, { date: 'd', what: 'Back to v1' }))).toBe(500);
+    expect(snap()).toEqual(before);
+  });
+
+  it('hides the map from players before their picture changes', () => {
+    const id = saveCity(cityInput(PLAN));
+    lockMap(id, { date: 'd', what: 'Decided' });
+    unlockMap(id);
+    setImage(id, 'players', PNG2);
+    saveVersion(id, { date: 'd2', what: 'Changed' });
+    updateMap(id, { shown: true });
+    // The plan copy can't be read once the pictures are copied
+    fs.rmSync(path.join(dir(), `${id}@1-city.json`));
+    fs.mkdirSync(path.join(dir(), `${id}@1-city.json`));
+    expect(() => restoreVersion(id, 1, { date: 'd', what: 'Back to v1' })).toThrow();
+    expect(stored().shown).toBe(false);
+  });
+
+  it('hides the map before Cancel puts back another players picture', () => {
+    const id = createMap('World', null, PNG);
+    setImage(id, 'players', JPG);
+    lockMap(id, { date: 'd', what: 'Decided' });
+    unlockMap(id);
+    setImage(id, 'players', PNG2);
+    updateMap(id, { shown: true });
+    fs.rmSync(path.join(dir(), `${id}@1.png`));
+    fs.mkdirSync(path.join(dir(), `${id}@1.png`));
+    expect(() => cancelUnlock(id)).toThrow();
+    expect(stored().shown).toBe(false);
+  });
 });

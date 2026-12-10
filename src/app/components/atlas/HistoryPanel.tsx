@@ -21,6 +21,8 @@ export default function HistoryPanel({ map, busy, viewing, onView, onChange }: H
   const [asking, setAsking] = useState<Asking | null>(null);
   const [date, setDate] = useState('');
   const [what, setWhat] = useState('');
+  // Cancel changes throws away every change since Unlock: asked first
+  const [cancelling, setCancelling] = useState(false);
   const history = map.history ?? [];
   const last = history[history.length - 1];
   const shown = history.find(v => v.n === viewing) ?? null;
@@ -73,8 +75,15 @@ export default function HistoryPanel({ map, busy, viewing, onView, onChange }: H
           <div className="atlas-chosen">
             <strong>Unlocked</strong>
             <button type="button" disabled={busy || asking !== null} onClick={() => ask({ kind: 'save-version' }, { date: last.date, what: '' })}>Save version…</button>
-            <button type="button" className="secondary" disabled={busy} onClick={() => onChange({ action: 'cancel', id: map.id })}>Cancel changes</button>
+            <button type="button" className="secondary" disabled={busy} onClick={() => setCancelling(true)}>Cancel changes</button>
           </div>
+          {cancelling && (
+            <div className="atlas-chosen">
+              <span>Throw away every change since you unlocked, and put back v{last.n}?</span>
+              <button type="button" disabled={busy} onClick={async () => setCancelling(!(await onChange({ action: 'cancel', id: map.id })))}>Throw them away</button>
+              <button type="button" className="secondary" onClick={() => setCancelling(false)}>Keep them</button>
+            </div>
+          )}
           <p className="atlas-hint">Change the map, then save it as a new version with its date. Cancel changes puts back the last version, as if you never unlocked.</p>
         </>
       ) : (
@@ -104,7 +113,7 @@ export default function HistoryPanel({ map, busy, viewing, onView, onChange }: H
           </ol>
           {shown && shown !== last && (
             map.locked ? (
-              <button type="button" disabled={busy || asking !== null} onClick={() => ask({ kind: 'restore', n: shown.n }, { date: shown.date, what: `Back to v${shown.n}` })}>
+              <button type="button" disabled={busy || asking !== null} onClick={() => ask({ kind: 'restore', n: shown.n }, { date: last.date, what: `Back to v${shown.n}` })}>
                 Restore this one…
               </button>
             ) : (
