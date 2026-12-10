@@ -86,7 +86,8 @@ function sameIds(plan: InteriorPlan, current: InteriorPlan | null): InteriorPlan
 
 // Without `current`, a new building; with it and a request, the building changed as the DM
 // asks. Reads the world bible and the places, never the atlas.
-export async function proposeInterior({ place, current, request }: { place: string; current: InteriorPlan | null; request: string | null }, model: StudioModel): Promise<InteriorProposal> {
+// match: the request is Make it match the wiki's (the rooms have no names to invent)
+export async function proposeInterior({ place, current, request }: { place: string; current: InteriorPlan | null; request: string | null; match?: boolean }, model: StudioModel): Promise<InteriorProposal> {
   const all = searchEntities('', 'dm');
   const building = placesIn(all).find(e => slugOf(e.relativePath) === place);
   if (!building) throw new CampaignError('That page is not in the wiki.', 404);

@@ -14,8 +14,8 @@ export interface OpenInterior {
   // null until it is saved as a map
   id: string | null;
   name: string;
-  // The building's page
-  place: string;
+  // The building's page; none for a map generated without one
+  place: string | null;
   // The map has a picture of its own: saving replaces it, once the DM says so
   replaces: boolean;
   history: History<InteriorPlan>;
@@ -42,8 +42,9 @@ export function useInterior() {
   const keys = useRef(0);
   const shown = useRef(0);
 
-  const open = (map: { id: string | null; name: string; place: string; replaces: boolean }, plan: InteriorPlan | null = null) => {
-    const now = plan ?? defaultInterior('house', newSeed());
+  // first: a generated building, not saved yet
+  const open = (map: { id: string | null; name: string; place: string | null; replaces: boolean }, plan: InteriorPlan | null = null, first?: InteriorPlan) => {
+    const now = plan ?? first ?? defaultInterior('house', newSeed());
     const next: OpenInterior = { ...map, key: ++keys.current, history: start(now), saved: plan, floor: groundOf(now), asking: false, notes: [], notBuilding: null, error: '' };
     setInside(next);
     shown.current = next.key;
@@ -54,11 +55,16 @@ export function useInterior() {
 
   // fresh: a new building from the wiki. Else, with a request, the building changed. Answers
   // 'castle' when the AI says the page is a castle, to draw from above.
-  const ask = async (from: OpenInterior, request: string | null, fresh = false): Promise<boolean | 'castle'> => {
+  // match: Make it match the wiki
+  const ask = async (from: OpenInterior, request: string | null, fresh = false, match = false): Promise<boolean | 'castle'> => {
     const { key, place, history: { now } } = from;
+    if (place === null) {
+      update(key, () => ({ error: 'The AI reads the map’s page: this map has none.' }));
+      return false;
+    }
     update(key, () => ({ asking: true, notes: [], notBuilding: null, error: '' }));
     try {
-      const idea = await atlasApi.proposeInterior(place, fresh ? null : now, request);
+      const idea = await atlasApi.proposeInterior(place, fresh ? null : now, request, match);
       if (idea.castle) {
         update(key, () => ({ asking: false, notBuilding: idea.castle }));
         // Only for the building still open

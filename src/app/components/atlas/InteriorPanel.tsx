@@ -5,6 +5,7 @@ import { interiorWarnings } from '../../utils/interior/draw';
 import { BUILDING_SIZES, BUILDINGS, CRAFTS, InteriorPlan, Level, LEVEL_NAMES, LEVELS, MAX_INTERIOR, Room, ROOM_KINDS, ROOM_SIZES } from '../../utils/interior/plan';
 import type { EntitySummary } from '../../utils/search';
 import { newSeed } from '../../utils/watabou';
+import { GenerateAgain } from './GeneratePanel';
 import { slugOf } from './geometry';
 import { addFloor, addRoom, removeFloor, removeRoom, setBuilding, setFloor, setRoom } from './interior-edit';
 import { redo, undo } from './region-edit';
@@ -147,15 +148,23 @@ export default function InteriorPanel({ inside, tools, places, titleOf, isHidden
           <button type="button" className="secondary" disabled={!inside.history.future.length} onClick={() => step(redo)}>Redo</button>
           <button type="button" className="secondary" title="Same rooms, other furniture and shapes" onClick={() => onChange(setBuilding(p, { seed: newSeed() }))}>Other details</button>
         </div>
+        <GenerateAgain current={{ map: 'building', plan: p }} changed={isInteriorChanged(inside) && inside.history.past.length > 0} whats={['building']} onGenerated={m => m.map === 'building' && onChange(m.plan)} />
 
-        <h3>Ask the AI</h3>
-        <textarea value={wish} maxLength={2000} rows={2} onChange={e => setWish(e.target.value)} placeholder="Tell it what to change: a stable behind…" aria-label="What the AI should change" />
-        <div className="atlas-actions">
-          <button type="button" className="secondary" disabled={!wish.trim()} onClick={async () => {
-            if (await tools.ask(inside, wish)) setWish('');
-          }}>Change it</button>
-          <button type="button" className="secondary" title="A new building from the wiki, in place of this one" onClick={() => tools.ask(inside, null, true)}>Start again from the wiki</button>
-        </div>
+        {inside.place !== null ? (
+          <>
+          <h3>Ask the AI</h3>
+          <textarea value={wish} maxLength={2000} rows={2} onChange={e => setWish(e.target.value)} placeholder="Tell it what to change: a stable behind…" aria-label="What the AI should change" />
+          <div className="atlas-actions">
+            <button type="button" className="secondary" disabled={!wish.trim()} onClick={async () => {
+              if (await tools.ask(inside, wish)) setWish('');
+            }}>Change it</button>
+            <button type="button" className="secondary" title="Fit this map to its page: unnamed places get their pages, missing places are added, nothing is named that the wiki doesn't name" onClick={() => tools.ask(inside, null, false, true)}>Make it match the wiki</button>
+            <button type="button" className="secondary" title="A new building from the wiki, in place of this one" onClick={() => tools.ask(inside, null, true)}>Start again from the wiki</button>
+          </div>
+          </>
+        ) : (
+          <p className="atlas-hint">This map has no page: give it one under “This map” to ask the AI.</p>
+        )}
         {inside.notes.length > 0 && (
           <details>
             <summary>Left out by the AI or the app ({inside.notes.length})</summary>

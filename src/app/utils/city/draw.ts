@@ -1,3 +1,4 @@
+import { placeKey } from '../region/geography';
 import type { Point } from '../region/geography';
 import { SYMBOLS } from '../region/symbols';
 import { buildCity, City, CITY_HEIGHT, CITY_WIDTH, dist, inside, middle, riverWidthFor } from './build';
@@ -179,8 +180,8 @@ export function cityWarnings(plan: CityPlan): { id: string; problem: 'water' | '
     const cell = city.cells.reduce((m, c) => (dist(c.seed, at) < dist(m.seed, at) ? c : m));
     // A castle has no districts: what is beyond its wall is outside
     const inDistrict = plan.size !== 'castle' && cell.district >= 0 ? !plan.districts[cell.district].outside : true;
-    if (cell.water || (city.sea && inside(at, city.sea))) out.push({ id: p.page, problem: 'water' });
-    else if (city.wall && inDistrict && !inside(at, city.wall)) out.push({ id: p.page, problem: 'outside' });
+    if (cell.water || (city.sea && inside(at, city.sea))) out.push({ id: placeKey(p), problem: 'water' });
+    else if (city.wall && inDistrict && !inside(at, city.wall)) out.push({ id: placeKey(p), problem: 'outside' });
   }
   return out;
 }

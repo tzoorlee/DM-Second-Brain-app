@@ -13,8 +13,8 @@ export interface OpenCity {
   // null until it is saved as a map
   id: string | null;
   name: string;
-  // The city's page
-  place: string;
+  // The city's page; none for a map generated without one
+  place: string | null;
   // The map has a picture of its own: saving replaces it, once the DM says so
   replaces: boolean;
   history: History<CityPlan>;
@@ -35,8 +35,9 @@ export function useCity() {
   const keys = useRef(0);
 
   // A new one is a city, or a castle when asked
-  const open = (map: { id: string | null; name: string; place: string; replaces: boolean }, plan: CityPlan | null = null, size: CityPlan['size'] = 'medium') => {
-    const now = plan ?? defaultCity(newSeed(), size);
+  // first: a generated city, not saved yet
+  const open = (map: { id: string | null; name: string; place: string | null; replaces: boolean }, plan: CityPlan | null = null, size: CityPlan['size'] = 'medium', first?: CityPlan) => {
+    const now = plan ?? first ?? defaultCity(newSeed(), size);
     const next: OpenCity = { ...map, key: ++keys.current, history: start(now), saved: plan, asking: false, notes: [], error: '' };
     setCity(next);
     return next;
@@ -46,11 +47,16 @@ export function useCity() {
 
   // fresh: a new city from the wiki, or a castle. Else, with a request, the city changed;
   // without, what is new.
-  const ask = async (from: OpenCity, request: string | null, fresh = false, castle = false) => {
+  // match: Make it match the wiki
+  const ask = async (from: OpenCity, request: string | null, fresh = false, castle = false, match = false) => {
     const { key, place, history: { now } } = from;
+    if (place === null) {
+      update(key, () => ({ error: 'The AI reads the map’s page: this map has none.' }));
+      return false;
+    }
     update(key, () => ({ asking: true, notes: [], error: '' }));
     try {
-      const idea = await atlasApi.proposeCity(place, fresh ? null : now, request, castle);
+      const idea = await atlasApi.proposeCity(place, fresh ? null : now, request, castle, match);
       const same = JSON.stringify(idea.plan) === JSON.stringify(now);
       update(key, c => ({ asking: false, notes: same ? ['Nothing changed.', ...idea.dropped] : idea.dropped, history: same ? c.history : change(c.history, idea.plan) }));
       return true;

@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from 'react';
 import { inWater } from '../../utils/region/draw';
-import { Area, AREA_KINDS, Geography, GROUNDS, Line, LINE_KINDS, MARKS, Place } from '../../utils/region/geography';
+import { Area, AREA_KINDS, Geography, GROUNDS, Line, LINE_KINDS, MARKS, Place, placeKey } from '../../utils/region/geography';
 import type { EntitySummary } from '../../utils/search';
 import { newSeed } from '../../utils/watabou';
+import { GenerateAgain } from './GeneratePanel';
 import { slugOf } from './geometry';
-import { addArea, addLine, addPlace, redo, remove, setArea, setEnd, setLine, setPlace, toFront, undo } from './region-edit';
+import { addAnonymousPlace, addArea, addLine, addPlace, givePage, noPage, redo, remove, setArea, setEnd, setLine, setPlace, toFront, undo } from './region-edit';
 import { isChanged, isEmpty, Land, RegionTools } from './useRegion';
 
 interface RegionPanelProps {
@@ -50,7 +51,11 @@ export default function RegionPanel({ land, region, places, titleOf, isHidden, s
   const step = (to: typeof undo) => region.update(land.key, l => ({ history: to(l.history) }));
   // A page gone from the wiki stays in the list: without it the land would look like nobody's
   const owners = (page: string | null) => ['', ...new Set([...(page ? [page] : []), ...places.map(e => slugOf(e.relativePath))])];
-  const lineName = (l: Line) => (l.page ? titleOf(l.page) : `${title(l.kind)}${l.from ? ` from ${titleOf(l.from)}` : ''}${l.to ? ` to ${titleOf(l.to)}` : ''}`);
+  const nameOf = (key: string) => {
+    const place = g.places.find(p => placeKey(p) === key);
+    return place && place.page === null ? noPage(place.mark) : titleOf(key);
+  };
+  const lineName = (l: Line) => (l.page ? titleOf(l.page) : `${title(l.kind)}${l.from ? ` from ${nameOf(l.from)}` : ''}${l.to ? ` to ${nameOf(l.to)}` : ''}`);
 
   const row = (key: string, name: string, kind: string, item: { guess: boolean; reason: string }, details: React.ReactNode, warning?: string) => (
     <li key={key}>
@@ -111,6 +116,7 @@ export default function RegionPanel({ land, region, places, titleOf, isHidden, s
           <button type="button" className="secondary" disabled={!land.history.future.length} onClick={() => step(redo)}>Redo</button>
           <button type="button" className="secondary" title="Same land, other trees and coastlines" onClick={() => onChange({ ...g, seed: newSeed() })}>Other details</button>
         </div>
+        <GenerateAgain current={{ map: 'region', geography: g }} changed={isChanged(land) && land.history.past.length > 0} whats={['region']} onGenerated={m => m.map === 'region' && onChange(m.geography)} />
 
         <h3>Ask the AI</h3>
         {isEmpty(g) ? (
@@ -122,6 +128,7 @@ export default function RegionPanel({ land, region, places, titleOf, isHidden, s
               <button type="button" className="secondary" disabled={!wish.trim()} onClick={async () => {
                 if (await region.ask(land, wish)) setWish('');
               }}>Change it</button>
+              {land.place !== null && <button type="button" className="secondary" title="Fit this map to its page: unnamed places get their pages, missing places are added, nothing is named that the wiki doesn't name" onClick={() => region.ask(land, null, true)}>Make it match the wiki</button>}
               <button type="button" className="secondary" disabled={!missing.length} title="Only places not on the map yet. The others stay where they are." onClick={() => region.ask(land, null)}>Add what is new</button>
             </div>
           </>
@@ -135,9 +142,25 @@ export default function RegionPanel({ land, region, places, titleOf, isHidden, s
 
         <h3>Places</h3>
         <ul className="atlas-pages land-list">
-          {g.places.map((p: Place) => row(p.page, titleOf(p.page), p.mark === 'none' ? 'name only' : p.mark, p, (
-            <Choice label="Drawn as" value={p.mark} options={MARKS} name={m => (m === 'none' ? 'nothing, only its name' : m)} onChange={mark => onChange(setPlace(g, p.page, { mark: mark as Place['mark'] }))} />
-          ), wet.has(p.page) ? 'in the water' : undefined))}
+          {g.places.map((p: Place) => row(placeKey(p), nameOf(placeKey(p)), p.mark === 'none' ? 'name only' : p.mark, p, (
+            <>
+              <Choice label="Drawn as" value={p.mark} options={MARKS} name={m => (m === 'none' ? 'nothing, only its name' : m)} onChange={mark => onChange(setPlace(g, placeKey(p), { mark: mark as Place['mark'] }))} />
+              {p.page === null && p.id && missing.length > 0 && (
+                <label>
+                  Give it a page
+                  <select value="" onChange={e => {
+                    if (!e.target.value) return;
+                    onChange(givePage(g, p.id!, e.target.value));
+                    onSelect(e.target.value);
+                  }}>
+                    <option value="">Choose a page of the wiki…</option>
+                    {missing.map(e => <option key={e.relativePath} value={slugOf(e.relativePath)}>{e.title}</option>)}
+                  </select>
+                </label>
+              )}
+              {p.page === null && <p className="atlas-hint">No page: players always see it, with no name.</p>}
+            </>
+          ), wet.has(placeKey(p)) ? 'in the water' : undefined))}
         </ul>
         {missing.length > 0 && (
           <label>
@@ -153,6 +176,12 @@ export default function RegionPanel({ land, region, places, titleOf, isHidden, s
             </select>
           </label>
         )}
+
+        <button type="button" className="secondary" disabled={g.places.length >= 100} title="A village, an inn or a ruin the wiki doesn't name: give it a page later" onClick={() => {
+          const next = addAnonymousPlace(g, 'village');
+          onChange(next);
+          onSelect(placeKey(next.places[next.places.length - 1]));
+        }}>+ Place without a page</button>
 
         <h3>Land and water</h3>
         <ul className="atlas-pages land-list">
@@ -176,7 +205,7 @@ export default function RegionPanel({ land, region, places, titleOf, isHidden, s
             <>
               <Choice label="Kind" value={l.kind} options={LINE_KINDS} onChange={kind => onChange(setLine(g, l.id, { kind: kind as Line['kind'] }))} />
               {(['from', 'to'] as const).map(end => (
-                <Choice key={end} label={title(end)} value={l[end] ?? ''} options={['', ...g.places.map(p => p.page)]} name={p => (p ? titleOf(p) : 'No place')} onChange={p => onChange(setEnd(g, l.id, end, p || null))} />
+                <Choice key={end} label={title(end)} value={l[end] ?? ''} options={['', ...g.places.map(placeKey)]} name={p => (p ? nameOf(p) : 'No place')} onChange={p => onChange(setEnd(g, l.id, end, p || null))} />
               ))}
               {owner(l, page => onChange(setLine(g, l.id, { page })))}
             </>

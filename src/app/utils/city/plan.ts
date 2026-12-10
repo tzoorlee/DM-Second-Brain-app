@@ -50,8 +50,11 @@ export interface Gate extends Named {
   road: string | null;
 }
 
+// A place with no page (one drawn by the generator, say) has an id instead; players always
+// see it
 export interface CityPlace extends Note {
-  page: string;
+  page: string | null;
+  id?: string;
   x: number;
   y: number;
   landmark: Landmark;
@@ -87,7 +90,7 @@ export interface CityPlan {
 
 export const MAX_CITY = { squares: 4, districts: 40, gates: 8, places: 100, surroundings: 30, name: 60, reason: 300 };
 
-export function freeCityId(prefix: 's' | 'd' | 'g' | 'l', taken: { id: string }[]): string {
+export function freeCityId(prefix: 's' | 'd' | 'g' | 'l' | 'a', taken: { id?: string }[]): string {
   let n = 1;
   while (taken.some(t => t.id === `${prefix}${n}`)) n++;
   return `${prefix}${n}`;

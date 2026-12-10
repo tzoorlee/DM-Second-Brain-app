@@ -2,9 +2,9 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { drawRegion, HEIGHT, outlines, WIDTH } from '../../utils/region/draw';
-import { Geography, linePoints, Point } from '../../utils/region/geography';
+import { Geography, linePoints, placeKey, Point } from '../../utils/region/geography';
 import { fitWidth } from './geometry';
-import { insertPoint, moveArea, movePlace, movePoint, pointsOf, removePoint } from './region-edit';
+import { insertPoint, moveArea, movePlace, movePoint, noPage, pointsOf, removePoint } from './region-edit';
 
 interface RegionMapProps {
   geography: Geography;
@@ -123,29 +123,31 @@ export default function RegionMap({ geography, selected, titleOf, isHidden, read
           </svg>
         )}
         {g.places.map(p => {
+          const key = placeKey(p);
+          const hidden = p.page !== null && isHidden(p.page);
           const move = (dx: number, dy: number) => {
-            const from = geography.places.find(q => q.page === p.page)!;
-            return movePlace(geography, p.page, from.x + dx, from.y + dy);
+            const from = geography.places.find(q => placeKey(q) === key)!;
+            return movePlace(geography, key, from.x + dx, from.y + dy);
           };
           return (
             <button
-              key={p.page}
+              key={key}
               type="button"
-              className={`atlas-pin above${isHidden(p.page) ? ' hidden-pin' : ''}${p.page === selected ? ' selected' : ''}${p.x > 85 ? ' flip' : ''}`}
+              className={`atlas-pin above${hidden ? ' hidden-pin' : ''}${key === selected ? ' selected' : ''}${p.x > 85 ? ' flip' : ''}`}
               style={{ left: `${p.x}%`, top: `${p.y}%` }}
-              aria-pressed={p.page === selected}
-              title={isHidden(p.page) ? 'Hidden from players' : undefined}
+              aria-pressed={key === selected}
+              title={hidden ? 'Hidden from players' : undefined}
               onPointerDown={e => {
                 e.stopPropagation();
-                onSelect(p.page);
+                onSelect(key);
                 grab(e, move);
               }}
               {...handlers}
-              onClick={() => onSelect(p.page)}
+              onClick={() => onSelect(key)}
               onKeyDown={arrows(move)}
             >
               <i aria-hidden="true" />
-              <span>{titleOf(p.page)}{p.guess && !readOnly ? ' ?' : ''}</span>
+              <span>{p.page ? titleOf(p.page) : noPage(p.mark)}{p.guess && !readOnly ? ' ?' : ''}</span>
             </button>
           );
         })}

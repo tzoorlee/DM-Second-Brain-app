@@ -8,6 +8,8 @@ import { atlasApi } from '../components/atlas/api';
 import DrawPanel, { Drawn } from '../components/atlas/DrawPanel';
 import { knownToPlayers, mapOf, startDrawing } from '../components/atlas/drawing';
 import EditPanel from '../components/atlas/EditPanel';
+import GeneratePanel from '../components/atlas/GeneratePanel';
+import { cardMap, choiceOfWhat } from '../components/atlas/generate-choice';
 import MapForm from '../components/atlas/MapForm';
 import MapView, { PARTY, Point } from '../components/atlas/MapView';
 import PlaceCard from '../components/atlas/PlaceCard';
@@ -31,10 +33,12 @@ import VaultSetup from '../components/VaultSetup';
 import type { AtlasView, ImageVersion, PinView } from '../utils/atlas';
 import type { CampaignsInfo } from '../utils/campaigns';
 import type { CityPlan } from '../utils/city/plan';
+import { Choice, generate } from '../utils/generate/choice';
+import { defaultInterior } from '../utils/interior/check';
 import type { InteriorPlan } from '../utils/interior/plan';
 import { placesDirectlyIn, placesInside } from '../utils/places';
 import type { Geography } from '../utils/region/geography';
-import type { Drawing } from '../utils/watabou';
+import { newSeed, type Drawing } from '../utils/watabou';
 
 const LEAVE = 'Leave the Atlas? A map you are working on is not saved.';
 
@@ -73,7 +77,10 @@ function Atlas() {
   // The same for a building
   const interiors = useInterior();
   const [playersInterior, setPlayersInterior] = useState<InteriorPlan | null>(null);
-  const [fromWiki, setFromWiki] = useState(false);
+  const [start, setStart] = useState<'picture' | 'wiki' | 'generate'>('picture');
+  const fromWiki = start === 'wiki';
+  // What + Map generates
+  const [generating, setGenerating] = useState<Choice>(() => choiceOfWhat('city'));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const requests = useRef(latestRequest());
@@ -369,6 +376,27 @@ function Atlas() {
     return interiors.open(...args);
   };
 
+  // A generated map in its editor, not saved yet; or, empty, the editor with nothing in it
+  const openGenerated = (map: { id: string | null; name: string; place: string | null; replaces: boolean }, choice: Choice, empty = false) => {
+    if (empty) {
+      if (choice.what === 'region') openLand({ id: map.id, name: map.name, place: map.place });
+      else if (choice.what === 'building') openInterior(map, null, defaultInterior(choice.kind, newSeed()));
+      else openCity(map, null, choice.what === 'castle' ? 'castle' : 'medium');
+      return;
+    }
+    const made = generate(choice, newSeed());
+    if (made.map === 'region') openLand({ id: map.id, name: map.name, place: map.place }, undefined, made.geography);
+    else if (made.map === 'city') openCity(map, null, made.plan.size, made.plan);
+    else openInterior(map, null, made.plan);
+  };
+
+  // From a place's card: what it knows sets the choices; its own picture, if any, is replaced
+  // only when the DM saves
+  const generateHere = (choice: Choice, empty: boolean) => {
+    if (!entity) return;
+    openGenerated(cardMap(placeMap, entity.title, slugOf(entity.relativePath)), choice, empty);
+  };
+
   // From a building's card: its plan if it has one, else a new building or castle, from the
   // wiki or by hand. The AI may answer that the page is a castle: the city editor opens for it.
   const drawInside = async (byHand: boolean, as: Drawn = 'any') => {
@@ -425,14 +453,13 @@ function Atlas() {
     if (!map) return;
     const { id, name } = map;
     const place = map.place?.page ?? null;
-    if (then === 'edit' && place === null) return setError('Give this map its building first, under “This map”.');
     let plan: InteriorPlan | null = null;
     const done = await edit(async () => {
       plan = await atlasApi.readInterior(id);
       if (then === 'redraw') await saveInterior({ id, name, place }, plan);
       return readAsDm();
     });
-    if (done && plan && then === 'edit' && place) openInterior({ id, name, place, replaces: false }, plan);
+    if (done && plan && then === 'edit') openInterior({ id, name, place, replaces: false }, plan);
   };
 
   const viewInteriorAsPlayers = async (on: boolean) => {
@@ -492,15 +519,13 @@ function Atlas() {
     if (!map) return;
     const { id, name } = map;
     const place = map.place?.page ?? null;
-    // The AI and the list of places start from the city's page
-    if (then === 'edit' && place === null) return setError('Give this map its city first, under “This map”.');
     let plan: CityPlan | null = null;
     const done = await edit(async () => {
       plan = await atlasApi.readCity(id);
       if (then === 'redraw') await saveCity({ id, name, place }, plan);
       return readAsDm();
     });
-    if (done && plan && then === 'edit' && place) openCity({ id, name, place, replaces: false }, plan);
+    if (done && plan && then === 'edit') openCity({ id, name, place, replaces: false }, plan);
   };
 
   const viewCityAsPlayers = async (on: boolean) => {
@@ -624,7 +649,7 @@ function Atlas() {
               key={inside.key}
               inside={inside}
               tools={interiors}
-              places={placesInside(wiki.entities, inside.place)}
+              places={inside.place === null ? placesIn(wiki.entities) : placesInside(wiki.entities, inside.place)}
               busy={busy}
               playersView={playersInterior !== null}
               onPlayersView={viewInteriorAsPlayers}
@@ -636,7 +661,7 @@ function Atlas() {
               key={city.key}
               city={city}
               tools={cities}
-              places={city.history.now.size === 'castle' ? placesDirectlyIn(wiki.entities, city.place) : placesInside(wiki.entities, city.place)}
+              places={city.place === null ? placesIn(wiki.entities) : city.history.now.size === 'castle' ? placesDirectlyIn(wiki.entities, city.place) : placesInside(wiki.entities, city.place)}
               lands={placesIn(wiki.entities)}
               busy={busy}
               playersView={playersCity !== null}
@@ -660,12 +685,28 @@ function Atlas() {
             <>
               <h2>New map</h2>
               <div className="atlas-actions" role="group" aria-label="Start from">
-                <button type="button" className="secondary" aria-pressed={!fromWiki} onClick={() => setFromWiki(false)}>From a picture</button>
-                <button type="button" className="secondary" aria-pressed={fromWiki} onClick={() => setFromWiki(true)}>From the wiki</button>
+                <button type="button" className="secondary" aria-pressed={start === 'picture'} onClick={() => setStart('picture')}>From a picture</button>
+                <button type="button" className="secondary" aria-pressed={start === 'wiki'} onClick={() => setStart('wiki')}>From the wiki</button>
+                <button type="button" className="secondary" aria-pressed={start === 'generate'} onClick={() => setStart('generate')}>Generate</button>
               </div>
               {fromWiki && <p className="atlas-hint">The AI reads your places and proposes the land; you correct it on the map. For a region or the whole world.</p>}
+              {start === 'generate' && <p className="atlas-hint">The app draws a new map from a few choices, with no AI: each time another. Its places have no page until you give them one.</p>}
               <p className="atlas-hint">Only you see it until you show it to the players.</p>
-              {fromWiki ? (
+              {start === 'generate' ? (
+                <>
+                  <GeneratePanel value={generating} onChange={setGenerating} />
+                  <MapForm
+                    key="generate"
+                    entities={wiki.entities}
+                    withFile={false}
+                    busy={busy}
+                    submitLabel="Generate"
+                    onSubmit={(name, page) => openGenerated({ id: null, name, place: page, replaces: false }, generating)}
+                    other={{ label: 'Start empty', onSubmit: (name, page) => openGenerated({ id: null, name, place: page, replaces: false }, generating, true) }}
+                    onCancel={() => show('card')}
+                  />
+                </>
+              ) : fromWiki ? (
                 <MapForm
                   key="wiki"
                   entities={wiki.entities}
@@ -713,6 +754,7 @@ function Atlas() {
               onClose={() => show('card')}
               onDrawHere={entity.frontmatter.type?.toLowerCase() === 'city' ? drawHere : entity.frontmatter.type?.toLowerCase() === 'location' ? drawInside : undefined}
               drawsHere={entity.frontmatter.type?.toLowerCase() === 'city' ? 'city' : 'building'}
+              onGenerate={entity.frontmatter.type?.toLowerCase() === 'city' || entity.frontmatter.type?.toLowerCase() === 'location' ? generateHere : undefined}
             />
           ) : (
             <PlaceCard wiki={wiki} onOpenMap={ownMap ? () => openMap(ownMap.id) : undefined} onDraw={isPlace ? draw : undefined} />

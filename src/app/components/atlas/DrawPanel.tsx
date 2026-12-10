@@ -4,7 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import type { MapView } from '../../utils/atlas';
 import type { EntitySummary } from '../../utils/search';
 import { cleanChoices, Drawing, GENERATOR_IDS, GeneratorId, GENERATORS, HINTS, MAX_PEOPLE, MAX_SEED, newSeed, watabouUrl } from '../../utils/watabou';
+import type { Choice } from '../../utils/generate/choice';
 import { atlasApi, IMAGE_TYPES } from './api';
+import GeneratePanel from './GeneratePanel';
+import { choiceFromPage } from './generate-choice';
 import { wholeNumber } from './drawing';
 
 interface DrawPanelProps {
@@ -24,6 +27,8 @@ interface DrawPanelProps {
   onDrawHere?: (byHand: boolean, as: Drawn) => void;
   // What the app draws here
   drawsHere?: 'city' | 'building';
+  // A new map from a few choices, with no AI; or, empty, the editor with nothing in it
+  onGenerate?: (choice: Choice, empty: boolean) => void;
 }
 
 // What a building's page is drawn as: the AI decides, or the DM
@@ -57,13 +62,15 @@ function NumberField({ label, max, value, onNumber }: NumberFieldProps) {
 }
 
 // Opens a Watabou generator filled in for a place, and takes the picture exported there
-export default function DrawPanel({ page, map, drawing, onDrawing, busy, onPicture, onSaved, onClose, onDrawHere, drawsHere = 'city' }: DrawPanelProps) {
+export default function DrawPanel({ page, map, drawing, onDrawing, busy, onPicture, onSaved, onClose, onDrawHere, drawsHere = 'city', onGenerate }: DrawPanelProps) {
   const [asking, setAsking] = useState(false);
   // Where the app draws the place, Watabou is folded away
   const [withWatabou, setWithWatabou] = useState(false);
   const showWatabou = !onDrawHere || withWatabou;
   const drawnHere = drawsHere === 'city' ? !!map?.city : !!map?.interior || !!map?.city;
   const [as, setAs] = useState<Drawn>('any');
+  // The Generate panel, its choices from what the card knows
+  const [choice, setChoice] = useState<Choice | null>(null);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -144,8 +151,22 @@ export default function DrawPanel({ page, map, drawing, onDrawing, busy, onPictu
           )}
           <div className="atlas-actions">
             <button type="button" disabled={busy} onClick={() => onDrawHere(false, as)}>{drawnHere ? (drawsHere === 'city' ? 'Edit the city' : map?.city ? 'Edit the castle' : 'Edit the building') : 'Draw it here'}</button>
-            {!drawnHere && <button type="button" className="secondary" disabled={busy} onClick={() => onDrawHere(true, as)}>Start by hand</button>}
+            {!drawnHere && (onGenerate ? (
+              <button type="button" className="secondary" disabled={busy} aria-expanded={choice !== null} onClick={() => setChoice(c => (c ? null : choiceFromPage(page.frontmatter.type, as)))}>Generate</button>
+            ) : (
+              <button type="button" className="secondary" disabled={busy} onClick={() => onDrawHere(true, as)}>Start by hand</button>
+            ))}
           </div>
+          {!drawnHere && onGenerate && choice && (
+            <>
+              <p className="atlas-hint">The app draws it from a few choices, with no AI. Its places have no page: give them one in the editor, or ask the AI to make it match the wiki.</p>
+              <GeneratePanel value={choice} onChange={setChoice} whats={drawsHere === 'city' ? ['village', 'city'] : ['building', 'castle']} />
+              <div className="atlas-actions">
+                <button type="button" disabled={busy} onClick={() => onGenerate(choice, false)}>Generate</button>
+                <button type="button" className="secondary" disabled={busy} onClick={() => onGenerate(choice, true)}>Start empty</button>
+              </div>
+            </>
+          )}
           <button type="button" className="atlas-fold" aria-expanded={withWatabou} onClick={() => setWithWatabou(w => !w)}>
             {withWatabou ? '▾' : '▸'} Or with Watabou
           </button>

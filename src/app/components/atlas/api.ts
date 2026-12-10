@@ -35,11 +35,11 @@ export const atlasApi = {
   playersRegion: (geography: Geography) => post<{ geography: Geography; key: string }>('/api/atlas/region', { action: 'players', geography }),
   saveRegion: (region: { id: string | null; name: string; place: string | null; geography: Geography; image: string; playersImage: string; playersKey: string }) =>
     post<{ id: string }>('/api/atlas/region', { action: 'save', ...region }),
-  proposeRegion: (place: string | null, current: Geography | null, request: string | null) => post<Proposal>('/api/atlas/region/propose', { place, current, request }),
-  proposeCity: (place: string, current: CityPlan | null, request: string | null, castle = false) => post<CityProposal>('/api/atlas/city/propose', { place, current, request, castle }),
+  proposeRegion: (place: string | null, current: Geography | null, request: string | null, match = false) => post<Proposal>('/api/atlas/region/propose', { place, current, request, match }),
+  proposeCity: (place: string, current: CityPlan | null, request: string | null, castle = false, match = false) => post<CityProposal>('/api/atlas/city/propose', { place, current, request, castle, match }),
   readCity: (id: string) => answer<CityPlan>(fetch(`/api/atlas/city?${new URLSearchParams({ id, mode: 'dm' })}`)),
   playersCity: (plan: CityPlan) => post<{ plan: CityPlan; key: string }>('/api/atlas/city', { action: 'players', plan }),
-  proposeInterior: (place: string, current: InteriorPlan | null, request: string | null) => post<InteriorProposal>('/api/atlas/interior/propose', { place, current, request }),
+  proposeInterior: (place: string, current: InteriorPlan | null, request: string | null, match = false) => post<InteriorProposal>('/api/atlas/interior/propose', { place, current, request, match }),
   readInterior: (id: string) => answer<InteriorPlan>(fetch(`/api/atlas/interior?${new URLSearchParams({ id, mode: 'dm' })}`)),
   playersInterior: (plan: InteriorPlan) => post<{ plan: InteriorPlan; key: string }>('/api/atlas/interior', { action: 'players', plan }),
   saveInterior: (building: { id: string | null; name: string; place: string | null; plan: InteriorPlan; image: string; playersImage: string; playersKey: string; replace: boolean }) =>

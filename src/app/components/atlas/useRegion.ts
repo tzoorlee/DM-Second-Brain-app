@@ -34,8 +34,9 @@ export function useRegion() {
   const [land, setLand] = useState<Land | null>(null);
   const keys = useRef(0);
 
-  const open = (map: { id: string | null; name: string; place: string | null }, geography = empty()) => {
-    const next: Land = { ...map, key: ++keys.current, history: start(geography), saved: geography, asking: false, notes: [], error: '' };
+  // first: a generated land, not saved yet
+  const open = (map: { id: string | null; name: string; place: string | null }, geography = empty(), first?: Geography) => {
+    const next: Land = { ...map, key: ++keys.current, history: start(first ?? geography), saved: geography, asking: false, notes: [], error: '' };
     setLand(next);
     return next;
   };
@@ -43,11 +44,12 @@ export function useRegion() {
   const update = (key: number, to: (land: Land) => Partial<Land>) => setLand(l => (l?.key === key ? { ...l, ...to(l) } : l));
 
   // Without a request, an empty land is drawn from the wiki, and another gets what is new
-  const ask = async (from: Land, request: string | null) => {
+  // match: Make it match the wiki
+  const ask = async (from: Land, request: string | null, match = false) => {
     const { key, place, history: { now } } = from;
     update(key, () => ({ asking: true, notes: [], error: '' }));
     try {
-      const idea = await atlasApi.proposeRegion(place, isEmpty(now) ? null : now, request);
+      const idea = await atlasApi.proposeRegion(place, isEmpty(now) ? null : now, request, match);
       const notes = [...idea.skipped.map(s => `${s.page}: ${s.why}`), ...idea.dropped];
       const same = JSON.stringify(idea.geography) === JSON.stringify(now);
       update(key, l => ({ asking: false, notes: same ? ['Nothing changed.', ...notes] : notes, history: same ? l.history : change(l.history, idea.geography) }));

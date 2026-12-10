@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MAX_SEED, newSeed } from '../watabou';
+import { placeKey } from '../region/geography';
 import { CityPlace, CityPlan, District, DISTRICT_KINDS, freeCityId, Gate, LANDMARKS, MAX_CITY, SIZES, Square, Surrounding, SURROUNDINGS, WATER } from './plan';
 
 const slug = z.string().min(1).max(200).transform(s => s.normalize('NFC').toLowerCase());
@@ -18,7 +19,10 @@ export const CityPlanSchema = z.object({
   squares: z.array(z.object({ id: z.string().regex(/^s\d{1,3}$/), x: on, y: on, ...note })).min(1).max(MAX_CITY.squares).refine(unique),
   districts: z.array(z.object({ ...named, id: z.string().regex(/^d\d{1,3}$/), kind: z.enum(DISTRICT_KINDS), x: on, y: on, outside: z.boolean() })).max(MAX_CITY.districts).refine(unique),
   gates: z.array(z.object({ ...named, id: z.string().regex(/^g\d{1,3}$/), x: on, y: on, road: slug.nullable() })).max(MAX_CITY.gates).refine(unique),
-  places: z.array(z.object({ page: slug, x: on, y: on, landmark: z.enum(LANDMARKS), ...note })).max(MAX_CITY.places).refine(p => new Set(p.map(q => q.page)).size === p.length),
+  places: z
+    .array(z.object({ page: slug.nullable(), id: z.string().regex(/^a\d{1,3}$/).optional(), x: on, y: on, landmark: z.enum(LANDMARKS), ...note }).refine(p => (p.page === null) === (p.id !== undefined)))
+    .max(MAX_CITY.places)
+    .refine(p => new Set(p.map(placeKey)).size === p.length),
   // Plans saved before 0.20.0 have none
   surroundings: z
     .array(z.object({ id: z.string().regex(/^l\d{1,3}$/), kind: z.enum(SURROUNDINGS), x: on, y: on, size: z.enum(['small', 'large']), page: slug.nullable(), ...note }))
@@ -27,16 +31,18 @@ export const CityPlanSchema = z.object({
     .default([]),
   moat: z.literal(true).optional(),
 })
-  .refine(p => { const pages = [...p.places.map(q => q.page), ...p.surroundings.flatMap(l => (l.page ? [l.page] : []))]; return new Set(pages).size === pages.length; }) satisfies z.ZodType<CityPlan>;
+  .refine(p => { const pages = [...p.places.flatMap(q => (q.page ? [q.page] : [])), ...p.surroundings.flatMap(l => (l.page ? [l.page] : []))]; return new Set(pages).size === pages.length; }) satisfies z.ZodType<CityPlan>;
 
 // The AI's answer, before it is put right
 const limit = z.number().transform(n => Math.round(Math.min(100, Math.max(0, n)) * 10) / 10);
 const looseNote = { guess: z.boolean().catch(true), reason: z.string().catch('').transform(s => s.slice(0, MAX_CITY.reason)) };
-const looseNamed = { name: z.string().trim().min(1).max(MAX_CITY.name), known: z.boolean().catch(false), ...looseNote };
+// A generated district or gate has no name
+const looseNamed = { name: z.string().trim().catch('').transform(n => n.slice(0, MAX_CITY.name)), known: z.boolean().catch(false), ...looseNote };
 const LooseSquare = z.object({ x: limit, y: limit, ...looseNote });
 const LooseDistrict = z.object({ ...looseNamed, kind: z.enum(DISTRICT_KINDS), x: limit, y: limit, outside: z.boolean().catch(false) });
 const LooseGate = z.object({ ...looseNamed, x: limit, y: limit, road: slug.nullable().catch(null) });
-const LoosePlace = z.object({ page: slug, x: limit, y: limit, landmark: z.enum(LANDMARKS).catch('none'), ...looseNote });
+// The model writes an empty page for a place with none
+const LoosePlace = z.object({ page: z.preprocess(v => (v === '' ? null : v), slug.nullable()), id: z.string().regex(/^a\d{1,3}$/).optional().catch(undefined), x: limit, y: limit, landmark: z.enum(LANDMARKS).catch('none'), ...looseNote });
 const LooseSurrounding = z.object({ kind: z.enum(SURROUNDINGS), x: limit, y: limit, size: z.enum(['small', 'large']).catch('large'), page: slug.nullable().catch(null), ...looseNote });
 const Idea = z.object({
   seed: z.int().min(1).max(MAX_SEED).optional().catch(undefined),
@@ -57,7 +63,9 @@ const MIDDLE: Square = { id: 's1', x: 50, y: 50, guess: true, reason: '' };
 
 // Keeps what can be built from an AI answer, with only pages of the wiki. Throws when there
 // is no plan in it.
-export function cleanCityPlan(idea: unknown, pages: Set<string>): { plan: CityPlan; dropped: string[] } {
+// own: the ids of the places with no page already on the map. Players see a place with no page,
+// so the AI keeps those and adds none: a new one could stand where a hidden page is.
+export function cleanCityPlan(idea: unknown, pages: Set<string>, own: Set<string> = new Set()): { plan: CityPlan; dropped: string[] } {
   const { seed, size, walls, water, moat, ...items } = Idea.parse(idea);
   const dropped: string[] = [];
   const keep = <T, U>(list: unknown[], schema: z.ZodType<T>, max: number, what: string, add: (item: T, kept: U[]) => U | string): U[] => {
@@ -89,17 +97,27 @@ export function cleanCityPlan(idea: unknown, pages: Set<string>): { plan: CityPl
     page = null;
     return { id: freeCityId('l', kept), ...l, page };
   });
-  const places = keep<z.infer<typeof LoosePlace>, CityPlace>(items.places, LoosePlace, MAX_CITY.places, 'a place', (p, kept) =>
-    !pages.has(p.page) ? `${p.page}: not in the wiki` : kept.some(k => k.page === p.page) || surroundings.some(l => l.page === p.page) ? `${p.page}: a second time` : p,
-  );
+  // A place with no page keeps its id; one given a page loses it. A page not in the wiki leaves
+  // a place that had an id with none, as it was.
+  const places = keep<z.infer<typeof LoosePlace>, CityPlace>(items.places, LoosePlace, MAX_CITY.places, 'a place', (raw, kept) => {
+    const { id, ...p } = raw;
+    if (p.page !== null && pages.has(p.page)) {
+      if (kept.some(k => k.page === p.page) || surroundings.some(l => l.page === p.page)) return `${p.page}: a second time`;
+      return p;
+    }
+    if (id === undefined || !own.has(id)) return p.page !== null ? `${p.page}: not in the wiki` : 'a place without a page the map didn\'t have';
+    if (kept.some(k => k.id === id)) return `${id}: a second time`;
+    if (p.page !== null) dropped.push(`${p.page}: not in the wiki`);
+    return { ...p, page: null, id };
+  });
   return { plan: { version: 1, seed: seed ?? newSeed(), size, walls, water, squares: squares.length ? squares : [MIDDLE], districts, gates, places, surroundings, ...(moat ? { moat: true as const } : {}) }, dropped };
 }
 
 // The places of `idea` that aren't on the map. What is there may have been narrated: it
 // never moves.
 export function addNewPlaces(current: CityPlan, idea: CityPlan): CityPlan {
-  const pages = new Set([...current.places.map(p => p.page), ...current.surroundings.flatMap(l => (l.page ? [l.page] : []))]);
-  const fresh = idea.places.filter(p => !pages.has(p.page));
+  const pages = new Set([...current.places.flatMap(p => (p.page ? [p.page] : [])), ...current.surroundings.flatMap(l => (l.page ? [l.page] : []))]);
+  const fresh = idea.places.filter(p => p.page !== null && !pages.has(p.page));
   const land = idea.surroundings.filter(l => l.page !== null && !pages.has(l.page));
   const surroundings = [...current.surroundings];
   for (const l of land) surroundings.push({ ...l, id: freeCityId('l', surroundings) });
@@ -115,7 +133,7 @@ export function cityForPlayers(plan: CityPlan, isPublic: (page: string) => boole
     squares: plan.squares.map(s => ({ ...s, ...plain })),
     districts: plan.districts.map(d => ({ ...d, ...plain, name: d.known ? d.name : '' })),
     gates: plan.gates.map(g => ({ ...g, ...plain, name: g.known ? g.name : '', road: null })),
-    places: plan.places.filter(p => isPublic(p.page)).map(p => ({ ...p, ...plain })),
+    places: plan.places.filter(p => p.page === null || isPublic(p.page)).map(p => ({ ...p, ...plain })),
     surroundings: plan.surroundings.filter(l => l.page === null || isPublic(l.page)).map(l => ({ ...l, ...plain })),
   };
 }
