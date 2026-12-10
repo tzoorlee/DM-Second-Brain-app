@@ -40,6 +40,10 @@ export const atlasApi = {
   readCity: (id: string) => answer<CityPlan>(fetch(`/api/atlas/city?${new URLSearchParams({ id, mode: 'dm' })}`)),
   playersCity: (plan: CityPlan) => post<{ plan: CityPlan; key: string }>('/api/atlas/city', { action: 'players', plan }),
   proposeInterior: (place: string, current: InteriorPlan | null, request: string | null, match = false) => post<InteriorProposal>('/api/atlas/interior/propose', { place, current, request, match }),
+  // Make it match the draft: a Studio map fitted to its step's draft
+  matchRegionDraft: (step: number, name: string, current: Geography) => post<Proposal>('/api/atlas/region/propose', { place: null, draft: { step, name }, current, request: null, match: true }),
+  matchCityDraft: (step: number, name: string, current: CityPlan) => post<CityProposal>('/api/atlas/city/propose', { place: null, draft: { step, name }, current, request: null, match: true }),
+  matchInteriorDraft: (step: number, name: string, current: InteriorPlan) => post<InteriorProposal>('/api/atlas/interior/propose', { place: null, draft: { step, name }, current, request: null, match: true }),
   readInterior: (id: string) => answer<InteriorPlan>(fetch(`/api/atlas/interior?${new URLSearchParams({ id, mode: 'dm' })}`)),
   playersInterior: (plan: InteriorPlan) => post<{ plan: InteriorPlan; key: string }>('/api/atlas/interior', { action: 'players', plan }),
   saveInterior: (building: { id: string | null; studio?: number; world?: boolean; name: string; place: string | null; plan: InteriorPlan; image: string; playersImage: string; playersKey: string; replace: boolean }) =>
