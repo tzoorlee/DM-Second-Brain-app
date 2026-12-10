@@ -31,7 +31,7 @@ describe('castles laid out', () => {
           expect(y).toBeGreaterThan(0);
           expect(y).toBeLessThan(CITY_HEIGHT);
         }
-        for (const l of city.landmarks.filter(q => q.page === 'mastio' || q.page === 'stalle' || q.page === 'cappella')) expect(inside(l.at, castle.wall)).toBe(true);
+        for (const l of city.landmarks.filter(q => q.key === 'mastio' || q.key === 'stalle' || q.key === 'cappella')) expect(inside(l.at, castle.wall)).toBe(true);
         expect(city.houses.length).toBeGreaterThan(0);
       }
     }
@@ -148,9 +148,9 @@ describe('castles drawn', () => {
 
   it('shows players no keep where a hidden keep stands', () => {
     const players = cityForPlayers(CASTLE, page => page !== 'mastio');
-    const keep = buildCity(CASTLE).landmarks.find(l => l.page === 'mastio')!;
+    const keep = buildCity(CASTLE).landmarks.find(l => l.key === 'mastio')!;
     const theirs = buildCity(players);
-    expect(theirs.landmarks.some(l => l.page === 'mastio')).toBe(false);
+    expect(theirs.landmarks.some(l => l.key === 'mastio')).toBe(false);
     // Their keep is the builder's own, never where the hidden one stands
     expect(dist(theirs.castle!.keep!.at, keep.at)).toBeGreaterThan(5);
     expect(drawCity(players)).not.toContain('mastio');

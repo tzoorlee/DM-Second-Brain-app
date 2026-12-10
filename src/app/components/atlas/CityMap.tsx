@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CITY_HEIGHT, CITY_WIDTH, drawCity } from '../../utils/city/draw';
 import type { CityPlan } from '../../utils/city/plan';
 import { findItem, moveItem } from './city-edit';
+import { noPage } from './region-edit';
+import { placeKey } from '../../utils/region/geography';
 import { fitWidth } from './geometry';
 
 interface CityMapProps {
@@ -149,20 +151,24 @@ export default function CityMap({ plan, selected, titleOf, isHidden, readOnly, o
             {...handle(l.id)}
           />
         )))}
-        {p.places.map(q => (
-          <button
-            key={q.page}
-            type="button"
-            className={`atlas-pin above${isHidden(q.page) ? ' hidden-pin' : ''}${q.page === selected ? ' selected' : ''}${flip(q.x)}`}
-            style={{ left: `${q.x}%`, top: `${q.y}%` }}
-            aria-pressed={q.page === selected}
-            title={isHidden(q.page) ? 'Hidden from players' : undefined}
-            {...handle(q.page)}
-          >
-            <i aria-hidden="true" />
-            <span>{titleOf(q.page)}{q.guess && !readOnly ? ' ?' : ''}</span>
-          </button>
-        ))}
+        {p.places.map(q => {
+          const key = placeKey(q);
+          const hidden = q.page !== null && isHidden(q.page);
+          return (
+            <button
+              key={key}
+              type="button"
+              className={`atlas-pin above${hidden ? ' hidden-pin' : ''}${key === selected ? ' selected' : ''}${flip(q.x)}`}
+              style={{ left: `${q.x}%`, top: `${q.y}%` }}
+              aria-pressed={key === selected}
+              title={hidden ? 'Hidden from players' : undefined}
+              {...handle(key)}
+            >
+              <i aria-hidden="true" />
+              <span>{q.page ? titleOf(q.page) : noPage(q.landmark)}{q.guess && !readOnly ? ' ?' : ''}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

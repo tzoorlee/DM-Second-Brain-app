@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MAX_SEED, newSeed } from '../watabou';
-import { Area, AREA_KINDS, freeId, Geography, GROUNDS, Line, LINE_KINDS, MARKS, Place } from './geography';
+import { Area, AREA_KINDS, freeId, Geography, GROUNDS, Line, LINE_KINDS, MARKS, Place, placeKey } from './geography';
 
 const MAX = { places: 100, areas: 60, points: 40, lines: 100, via: 30, km: 5000, reason: 300 };
 
@@ -21,14 +21,17 @@ export const GeographySchema = z
     seed: z.int().min(1).max(MAX_SEED),
     km: z.number().min(1).max(MAX.km),
     ground: z.enum(GROUNDS),
-    places: z.array(z.object({ page: slug, x: on, y: on, mark: z.enum(MARKS), ...note })).max(MAX.places).refine(unique((p: Pick<Place, 'page'>) => p.page)),
+    places: z
+      .array(z.object({ page: slug.nullable(), id: z.string().regex(/^p\d{1,4}$/).optional(), x: on, y: on, mark: z.enum(MARKS), ...note }).refine(p => (p.page === null) === (p.id !== undefined)))
+      .max(MAX.places)
+      .refine(unique((p: Pick<Place, 'page' | 'id'>) => placeKey(p))),
     areas: z.array(z.object({ id, kind: z.enum(AREA_KINDS), page: slug.nullable(), points: z.array(point).min(3).max(MAX.points), ...note })).max(MAX.areas).refine(unique((a: { id: string }) => a.id)),
     lines: z
       .array(z.object({ id, kind: z.enum(LINE_KINDS), page: slug.nullable(), from: slug.nullable(), to: slug.nullable(), via: z.array(point).max(MAX.via), ...note }).refine(ends))
       .max(MAX.lines)
       .refine(unique((l: { id: string }) => l.id)),
   })
-  .refine(g => g.lines.every(l => [l.from, l.to].every(end => end === null || g.places.some(p => p.page === end))));
+  .refine(g => g.lines.every(l => [l.from, l.to].every(end => end === null || g.places.some(p => placeKey(p) === end))));
 
 // The AI's answer, before it is put right
 const limit = (min: number, max: number) => z.number().transform(n => Math.min(max, Math.max(min, n)));
@@ -108,11 +111,13 @@ export function addNew(current: Geography, idea: Geography): Geography {
 // through atlas.ts, which knows what is hidden.
 export function forPlayers(g: Geography, isPublic: (page: string) => boolean): Geography {
   const seen = (page: string | null) => page === null || isPublic(page);
+  // A line's end is a page, or a place with none, which everyone sees
+  const reached = (end: string | null) => end === null || g.places.some(p => p.page === null && p.id === end) || isPublic(end);
   const plain = <T extends { guess: boolean; reason: string }>(item: T): T => ({ ...item, guess: false, reason: '' });
   return {
     ...g,
     places: g.places.filter(p => seen(p.page)).map(plain),
     areas: g.areas.filter(a => seen(a.page)).map(plain),
-    lines: g.lines.filter(l => seen(l.page) && seen(l.from) && seen(l.to)).map(plain),
+    lines: g.lines.filter(l => seen(l.page) && reached(l.from) && reached(l.to)).map(plain),
   };
 }

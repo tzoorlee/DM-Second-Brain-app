@@ -1,3 +1,4 @@
+import { placeKey } from '../region/geography';
 import type { Point } from '../region/geography';
 import { area, clip, dist, hash, inside, lerp, middle, nearestOn, random, shrink, toLine, toSegment } from './geometry';
 import { CityPlan, DistrictKind, Landmark, Size } from './plan';
@@ -52,7 +53,7 @@ export interface City {
   things: Thing[];
   plazas: Point[][];
   lands: Land[];
-  landmarks: { page: string; at: Point; kind: Landmark; size: number; cell: number; poly: Point[] }[];
+  landmarks: { key: string; at: Point; kind: Landmark; size: number; cell: number; poly: Point[] }[];
   squares: Point[];
   // Parts of the wall on the sea are not built
   seaWall: boolean[];
@@ -343,13 +344,13 @@ export function buildCity(plan: CityPlan): City {
       const room = Math.min(...poly.map((a, k) => toSegment(at, a, poly[(k + 1) % poly.length])));
       const size = Math.max(6, Math.min(LANDMARK_SIZE[p.landmark], room * 0.75));
       // A castle's buildings stand where they are, drawn large, on no block
-      if (fortress) return { page: p.page, at: point, kind: p.landmark, size: LANDMARK_SIZE[p.landmark] * CASTLE_SCALE, cell, poly: [] as Point[] };
+      if (fortress) return { key: placeKey(p), at: point, kind: p.landmark, size: LANDMARK_SIZE[p.landmark] * CASTLE_SCALE, cell, poly: [] as Point[] };
       if (village) {
         const vs = LANDMARK_SIZE[p.landmark] * 0.8;
-        return { page: p.page, at: point, kind: p.landmark, size: vs, cell, poly: [[point[0] - vs * 1.2, point[1] - vs * 1.2], [point[0] + vs * 1.2, point[1] - vs * 1.2], [point[0] + vs * 1.2, point[1] + vs * 1.2], [point[0] - vs * 1.2, point[1] + vs * 1.2]] as Point[] };
+        return { key: placeKey(p), at: point, kind: p.landmark, size: vs, cell, poly: [[point[0] - vs * 1.2, point[1] - vs * 1.2], [point[0] + vs * 1.2, point[1] - vs * 1.2], [point[0] + vs * 1.2, point[1] + vs * 1.2], [point[0] - vs * 1.2, point[1] + vs * 1.2]] as Point[] };
       }
       const block = shrink(poly, () => (p.landmark === 'house' || p.landmark === 'inn' || p.landmark === 'tower' || p.landmark === 'wizard-tower' ? room * 0.35 : 6), at);
-      return { page: p.page, at, kind: p.landmark, size, cell, poly: block };
+      return { key: placeKey(p), at, kind: p.landmark, size, cell, poly: block };
     });
 
   const v = village

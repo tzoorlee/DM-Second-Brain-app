@@ -18,9 +18,11 @@ interface Note {
   reason: string;
 }
 
-// Pages are named by their file name, as in the atlas
+// Pages are named by their file name, as in the atlas. A place with no page (one drawn by
+// the generator, say) has an id instead, which lines name it by; players always see it.
 export interface Place extends Note {
-  page: string;
+  page: string | null;
+  id?: string;
   x: number;
   y: number;
   mark: Mark;
@@ -38,7 +40,7 @@ export interface Line extends Note {
   id: string;
   kind: (typeof LINE_KINDS)[number];
   page: string | null;
-  // Places at its ends, which it follows when they move
+  // Places at its ends (a page, or the id of a place with none), which it follows when they move
   from: string | null;
   to: string | null;
   via: Point[];
@@ -56,12 +58,15 @@ export interface Geography {
   lines: Line[];
 }
 
+// What lines and the editor name a place by
+export const placeKey = (p: { page: string | null; id?: string }): string => p.page ?? p.id ?? '';
+
 export function linePoints(g: Geography, line: Line): Point[] {
-  const at = (page: string | null): Point[] => g.places.filter(p => p.page === page).map(p => [p.x, p.y]);
+  const at = (end: string | null): Point[] => (end === null ? [] : g.places.filter(p => placeKey(p) === end).map(p => [p.x, p.y]));
   return [...at(line.from), ...line.via, ...at(line.to)];
 }
 
-export function freeId(prefix: 'a' | 'l', taken: { id: string }[]): string {
+export function freeId(prefix: 'a' | 'l' | 'p', taken: { id?: string }[]): string {
   let n = 1;
   while (taken.some(t => t.id === `${prefix}${n}`)) n++;
   return `${prefix}${n}`;

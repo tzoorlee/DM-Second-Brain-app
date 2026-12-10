@@ -1,4 +1,4 @@
-import { Area, AreaKind, Geography, Line, linePoints, Place, Point } from './geography';
+import { Area, AreaKind, Geography, Line, linePoints, Place, placeKey, Point } from './geography';
 import { MARK_DRAWINGS } from './marks';
 import { SymbolName, SYMBOLS } from './symbols';
 
@@ -324,8 +324,8 @@ export function outlines(g: Geography): Record<string, Point[]> {
   ]);
 }
 
-// The pages of the places that stand in a sea or a lake
+// The keys (page, or id when there is none) of the places that stand in a sea or a lake
 export function inWater(g: Geography, places: Place[] = g.places): string[] {
   const { top, isWater } = layOut(g);
-  return places.filter(p => isWater(top(toPixels([Math.min(p.x, 99.9), Math.min(p.y, 99.9)])))).map(p => p.page);
+  return places.filter(p => isWater(top(toPixels([Math.min(p.x, 99.9), Math.min(p.y, 99.9)])))).map(placeKey);
 }

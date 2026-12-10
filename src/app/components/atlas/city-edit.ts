@@ -1,7 +1,8 @@
-import { CityPlace, CityPlan, District, freeCityId, Gate, MAX_CITY, Square, Surrounding, SurroundingKind } from '../../utils/city/plan';
+import { CityPlace, CityPlan, District, freeCityId, Gate, Landmark, MAX_CITY, Square, Surrounding, SurroundingKind } from '../../utils/city/plan';
+import { placeKey } from '../../utils/region/geography';
 
 // The editor's changes to a city's plan. Each gives a new plan, or the same one when the change
-// can't be made. Squares, districts and gates go by id, places by page.
+// can't be made. Squares, districts and gates go by id, places by page (or id, when they have none).
 
 type Item = Square | District | Gate | CityPlace | Surrounding;
 
@@ -10,7 +11,7 @@ const round = (n: number) => Math.round(Math.min(100, Math.max(0, n)) * 10) / 10
 const sure = { guess: false };
 const added = { guess: false, reason: '' };
 
-const idOf = (item: Item) => ('landmark' in item ? item.page : item.id);
+const idOf = (item: Item) => ('landmark' in item ? placeKey(item) : item.id);
 
 export function findItem(plan: CityPlan, id: string): Item | undefined {
   return [...plan.squares, ...plan.districts, ...plan.gates, ...plan.places, ...plan.surroundings].find(item => idOf(item) === id);
@@ -29,8 +30,8 @@ export function setItem(plan: CityPlan, id: string, to: Change): CityPlan {
 }
 
 // Only the fields the item has
-// A place is known by its page, which never changes
-const pick = (item: Item, to: object) => Object.fromEntries(Object.entries(to).filter(([key]) => key in item && !(key === 'page' && 'landmark' in item)));
+// A place is known by its page, which never changes here (giveCityPage gives one)
+const pick = (item: Item, to: object) => Object.fromEntries(Object.entries(to).filter(([key]) => key in item && !((key === 'page' || key === 'id') && 'landmark' in item)));
 
 export const moveItem = (plan: CityPlan, id: string, x: number, y: number) => setItem(plan, id, { x: round(x), y: round(y) });
 
@@ -42,7 +43,7 @@ export function removeItem(plan: CityPlan, id: string): CityPlan {
     squares: plan.squares.filter(s => s.id !== id),
     districts: plan.districts.filter(d => d.id !== id),
     gates: plan.gates.filter(g => g.id !== id),
-    places: plan.places.filter(p => p.page !== id),
+    places: plan.places.filter(p => placeKey(p) !== id),
     surroundings: plan.surroundings.filter(l => l.id !== id),
   };
 }
@@ -63,6 +64,25 @@ export const addGate = (plan: CityPlan): CityPlan =>
 export function addCityPlace(plan: CityPlan, page: string, type?: string): CityPlan {
   if (plan.places.length >= MAX_CITY.places || plan.places.some(p => p.page === page)) return plan;
   return { ...plan, places: [...plan.places, { page, x: 50, y: 50, landmark: type === 'dungeon' ? 'tower' : 'house', ...added }] };
+}
+
+// A place with no wiki page yet: the temple, an inn
+export const addAnonymousCityPlace = (plan: CityPlan, landmark: Landmark): CityPlan =>
+  plan.places.length >= MAX_CITY.places ? plan : { ...plan, places: [...plan.places, { page: null, id: freeCityId('a', plan.places), x: 50, y: 50, landmark, ...added }] };
+
+// The page a place with none now has: its id goes
+export function giveCityPage(plan: CityPlan, id: string, page: string): CityPlan {
+  const place = plan.places.find(p => p.page === null && p.id === id);
+  if (!place || plan.places.some(p => p.page === page) || plan.surroundings.some(l => l.page === page)) return plan;
+  return {
+    ...plan,
+    places: plan.places.map(p => {
+      if (p !== place) return p;
+      const named = { ...p, page };
+      delete named.id;
+      return named;
+    }),
+  };
 }
 
 export const addSurrounding = (plan: CityPlan, kind: SurroundingKind): CityPlan =>

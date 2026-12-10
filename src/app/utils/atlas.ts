@@ -194,7 +194,7 @@ export const cityKey = (players: CityPlan) => {
 
 // The wiki pages a city's plan puts on the map, each with its pin
 const planPins = (plan: CityPlan) => [
-  ...plan.places.map(({ page, x, y }) => ({ page, x, y })),
+  ...plan.places.flatMap(({ page, x, y }) => (page ? [{ page, x, y }] : [])),
   ...plan.surroundings.flatMap(({ page, x, y }) => (page ? [{ page, x, y }] : [])),
 ];
 
@@ -587,7 +587,8 @@ export function saveRegion({ id, name, place, geography, image, playersImage, pl
     interior: null,
     region: { pages: [...new Set([...players.places, ...players.areas, ...players.lines].flatMap(item => item.page ?? []))], key },
     pins: [
-      ...geography.places.map(({ page, x, y }) => ({ page, x, y })),
+      // A place with no page has no pin
+      ...geography.places.flatMap(({ page, x, y }) => (page ? [{ page, x, y }] : [])),
       ...(old?.pins ?? []).filter(pin => !gone(pin.page) && !geography.places.some(p => p.page === pin.page)),
     ],
   };

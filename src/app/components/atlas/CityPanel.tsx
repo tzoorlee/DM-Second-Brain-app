@@ -5,9 +5,10 @@ import { cityWarnings } from '../../utils/city/draw';
 import { CityPlace, CityPlan, District, DISTRICT_KINDS, Gate, LANDMARKS, SIZES, Surrounding, SURROUNDINGS, WATER } from '../../utils/city/plan';
 import type { EntitySummary } from '../../utils/search';
 import { newSeed } from '../../utils/watabou';
-import { addCityPlace, addDistrict, addGate, addSquare, addSurrounding, removeItem, setCastle, setItem, setMoat } from './city-edit';
+import { addAnonymousCityPlace, addCityPlace, addDistrict, addGate, addSquare, addSurrounding, giveCityPage, removeItem, setCastle, setItem, setMoat } from './city-edit';
 import { slugOf } from './geometry';
-import { redo, undo } from './region-edit';
+import { noPage, redo, undo } from './region-edit';
+import { placeKey } from '../../utils/region/geography';
 import { CityTools, isCityChanged, OpenCity } from './useCity';
 
 interface CityPanelProps {
@@ -163,13 +164,27 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
 
         <h3>Places</h3>
         <ul className="atlas-pages land-list">
-          {p.places.map((q: CityPlace) => row(q.page, titleOf(q.page), q.landmark === 'none' ? 'pin only' : q.landmark, q, (
+          {p.places.map((q: CityPlace) => row(placeKey(q), q.page ? titleOf(q.page) : noPage(q.landmark), q.landmark === 'none' ? 'pin only' : q.landmark, q, (
             <>
-              <Choice label="Drawn as" value={q.landmark} options={LANDMARKS} name={m => (m === 'none' ? 'nothing, only its pin' : m.replace('-', ' '))} onChange={landmark => onChange(setItem(p, q.page, { landmark: landmark as CityPlace['landmark'] }))} />
-              {isHidden(q.page) && <p className="atlas-hint">{castle ? 'Hidden from players: their picture has no building here.' : 'Hidden from players: their picture has ordinary houses here.'}</p>}
+              <Choice label="Drawn as" value={q.landmark} options={LANDMARKS} name={m => (m === 'none' ? 'nothing, only its pin' : m.replace('-', ' '))} onChange={landmark => onChange(setItem(p, placeKey(q), { landmark: landmark as CityPlace['landmark'] }))} />
+              {q.page === null && q.id && missing.length > 0 && (
+                <label>
+                  Give it a page
+                  <select value="" onChange={e => {
+                    if (!e.target.value) return;
+                    onChange(giveCityPage(p, q.id!, e.target.value));
+                    onSelect(e.target.value);
+                  }}>
+                    <option value="">Choose a page of the wiki…</option>
+                    {missing.map(e => <option key={e.relativePath} value={slugOf(e.relativePath)}>{e.title}</option>)}
+                  </select>
+                </label>
+              )}
+              {q.page === null && <p className="atlas-hint">No page: players always see it.</p>}
+              {q.page !== null && isHidden(q.page) && <p className="atlas-hint">{castle ? 'Hidden from players: their picture has no building here.' : 'Hidden from players: their picture has ordinary houses here.'}</p>}
               {castle && (q.landmark === 'keep' || q.landmark === 'tower') && <p className="atlas-hint">To draw its inside, open its own page.</p>}
             </>
-          ), warnings.get(q.page)))}
+          ), warnings.get(placeKey(q))))}
         </ul>
         {castle && !p.places.some(q => q.landmark === 'keep') && <p className="atlas-hint">The keep has no page: add one located in this castle to draw its inside.</p>}
         <p className="atlas-hint">
@@ -187,6 +202,11 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
             </select>
           </label>
         )}
+
+        <button type="button" className="secondary" disabled={p.places.length >= 100} title="A temple, an inn or a house the wiki doesn't name: give it a page later" onClick={() => {
+          const next = addAnonymousCityPlace(p, castle ? 'hall' : 'house');
+          add(next, placeKey(next.places[next.places.length - 1]));
+        }}>+ Place without a page</button>
 
         <h3>Around</h3>
         <ul className="atlas-pages land-list">

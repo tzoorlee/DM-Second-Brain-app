@@ -58,6 +58,14 @@ describe('region maps in the atlas', () => {
     expect(fs.readdirSync(file('.'))).toEqual(['atlas.json']);
   });
 
+  it('gives a place with no page no pin, and shows it to players', () => {
+    const land: Geography = { ...LAND, places: [...LAND.places, { page: null, id: 'p1', x: 40, y: 40, mark: 'inn', ...note }] };
+    const id = save(land);
+    expect(only('dm').pins.map(p => p.page)).toEqual(['carda', 'lair']);
+    expect(readRegion(id)).toEqual(land);
+    expect(playersRegion(land).places.map(p => p.page ?? p.id)).toEqual(['carda', 'p1']);
+  });
+
   it('saves again: other pins stay, removed places go, the map is hidden', () => {
     const id = save();
     page('inn');

@@ -116,7 +116,7 @@ export async function proposeCity({ place, current, request, castle = false }: {
   const prompt = `<world-bible>\n${readBible()}\n</world-bible>\n\n<city>\n${pages.map(e => page(e, MAX_PAGE)).join('\n\n')}\n</city>\n\n<around>\n${near.map(e => page(e, MAX_AROUND)).join('\n\n')}\n</around>\n\n${task}`;
   const idea = await model.proposeCityPlan(SYSTEM, prompt);
 
-  const slugs = new Set([...inside, ...near.map(e => slugOf(e.relativePath)), ...(current?.places ?? []).map(p => p.page), ...(current?.surroundings ?? []).flatMap(l => (l.page ? [l.page] : []))]);
+  const slugs = new Set([...inside, ...near.map(e => slugOf(e.relativePath)), ...(current?.places ?? []).flatMap(p => (p.page ? [p.page] : [])), ...(current?.surroundings ?? []).flatMap(l => (l.page ? [l.page] : []))]);
   let clean: ReturnType<typeof cleanCityPlan>;
   try {
     clean = cleanCityPlan({ ...(idea as object), seed: current?.seed }, slugs);
@@ -124,7 +124,7 @@ export async function proposeCity({ place, current, request, castle = false }: {
     throw new CampaignError('The AI’s answer can’t be drawn: try again.', 502);
   }
   // A road or a neighbour is not a place in the city
-  const outside = clean.plan.places.filter(p => !inside.has(p.page) && !current?.places.some(c => c.page === p.page));
+  const outside = clean.plan.places.filter(p => p.page !== null && !inside.has(p.page) && !current?.places.some(c => c.page === p.page));
   // Only the DM says what players know: a name stays known only if it already was
   const keepKnown = (list: { name: string; known: boolean }[] | undefined) => <T extends { name: string }>(item: T) => ({ ...item, known: list?.some(c => c.known && c.name === item.name) ?? false });
   // A castle stays a castle, with no districts

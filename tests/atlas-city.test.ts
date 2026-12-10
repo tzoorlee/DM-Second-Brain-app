@@ -59,6 +59,15 @@ describe('city maps in the atlas', () => {
     expect(JSON.stringify(atlasView('player'))).not.toMatch(/lair|Upper|city":\{/);
   });
 
+  it('gives a place with no page no pin, and shows it to players', () => {
+    const plan: CityPlan = { ...PLAN, places: [...PLAN.places, { page: null, id: 'a1', x: 30, y: 30, landmark: 'inn', ...note }] };
+    const id = save(plan);
+    expect(only('dm').pins.map(p => p.page)).toEqual(['palazzo', 'lair']);
+    expect(JSON.parse(fs.readFileSync(file('atlas.json'), 'utf-8')).maps[0].city.pages).toEqual(['palazzo']);
+    expect(readCity(id)).toEqual(plan);
+    expect(playersCity(plan).places.map(p => p.page ?? p.id)).toEqual(['palazzo', 'a1']);
+  });
+
   it('shows players only the names they know', () => {
     const id = save();
     updateMap(id, { shown: true });

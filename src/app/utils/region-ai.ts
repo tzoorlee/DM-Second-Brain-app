@@ -88,7 +88,7 @@ export async function proposeRegion({ place, current, request }: { place: string
     idea.places = [...current.places, ...idea.places.filter(p => !current.places.some(c => c.page === p?.page))];
     idea.areas = [];
   }
-  const slugs = new Set([...pages.map(e => slugOf(e.relativePath)), ...(current?.places ?? []).map(p => p.page)]);
+  const slugs = new Set([...pages.map(e => slugOf(e.relativePath)), ...(current?.places ?? []).flatMap(p => (p.page ? [p.page] : []))]);
   let clean: ReturnType<typeof cleanGeography>;
   try {
     clean = cleanGeography({ ...idea, seed: current?.seed }, slugs);
