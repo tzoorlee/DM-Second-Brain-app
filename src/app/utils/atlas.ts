@@ -46,6 +46,34 @@ const DrawingSchema = z
   })
   .transform(d => ({ ...d, choices: cleanChoices(d.generator, d.choices) }));
 
+// What a drawn map was drawn from: the pages drawn in the players' picture, and the key of
+// the land or plan it was drawn from (null for a picture added by hand)
+const DrawnSchema = z.object({ pages: z.array(slug), key: z.string().nullable() }).nullable().default(null);
+const PinsSchema = z.array(z.object({ page: slug, x: percent, y: percent }));
+
+// A version's own copies: <id>@<n>.<ext> and <id>@<n>-players.<ext>
+const versionImage = z.string().regex(/^[a-z0-9]+@[1-9][0-9]*(-players)?\.(png|jpg|webp)$/);
+const PLAN_KINDS = ['land', 'city', 'interior'] as const;
+type PlanKind = (typeof PLAN_KINDS)[number];
+
+// A map as it was when the DM saved it, with the world date and what happened
+const VersionSchema = z.object({
+  n: z.int().min(1),
+  date: z.string().max(60),
+  what: z.string().min(1).max(300),
+  // ISO time of the save
+  saved: z.string(),
+  image: versionImage,
+  playersImage: versionImage.nullable(),
+  // Which plan file it has a copy of: <id>@<n>-land.json, -city.json or -interior.json
+  plan: z.enum(PLAN_KINDS).nullable(),
+  drawing: DrawingSchema.nullable().default(null).catch(null),
+  region: DrawnSchema,
+  city: DrawnSchema,
+  interior: DrawnSchema,
+  pins: PinsSchema,
+});
+
 const MapSchema = z.object({
   id: z.string().regex(/^[a-z0-9]+$/),
   name: z.string(),
@@ -57,16 +85,30 @@ const MapSchema = z.object({
   shown: z.boolean(),
   // How `image` was drawn, to draw it again
   drawing: DrawingSchema.nullable().default(null).catch(null),
-  // For a map drawn from its land, <id>-land.json. The pages drawn in the players' picture,
-  // and the key of the land it was drawn from: null for a picture added by hand.
-  region: z.object({ pages: z.array(slug), key: z.string().nullable() }).nullable().default(null),
+  // For a map drawn from its land, <id>-land.json
+  region: DrawnSchema,
   // The same, for a city map drawn from its plan, <id>-city.json
-  city: z.object({ pages: z.array(slug), key: z.string().nullable() }).nullable().default(null),
+  city: DrawnSchema,
   // The same, for a building's interior drawn from its plan, <id>-interior.json
-  interior: z.object({ pages: z.array(slug), key: z.string().nullable() }).nullable().default(null),
-  pins: z.array(z.object({ page: slug, x: percent, y: percent })),
+  interior: DrawnSchema,
+  pins: PinsSchema,
+  // Absent on a map never locked, so that it is written as before. A locked map's drawing
+  // changes only through a new version.
+  locked: z.literal(true).optional(),
+  // Oldest first. The newest is the map as it was last locked.
+  versions: z.array(VersionSchema).min(1).optional(),
+  // While unlocked: Show to players as it was at Unlock, for Cancel
+  shownAtUnlock: z.boolean().optional(),
   // Two maps with one file would change each other's picture
-}).refine(m => m.image.startsWith(`${m.id}.`) && (m.playersImage?.startsWith(`${m.id}-players.`) ?? true));
+}).refine(
+  m =>
+    m.image.startsWith(`${m.id}.`) &&
+    (m.playersImage?.startsWith(`${m.id}-players.`) ?? true) &&
+    (m.versions ?? []).every(
+      (v, i, all) =>
+        v.image.startsWith(`${m.id}@${v.n}.`) && (v.playersImage?.startsWith(`${m.id}@${v.n}-players.`) ?? true) && (i === 0 || all[i - 1].n < v.n),
+    ),
+);
 
 const AtlasSchema = z.object({
   version: z.literal(1),
@@ -76,6 +118,19 @@ const AtlasSchema = z.object({
 
 type Atlas = z.infer<typeof AtlasSchema>;
 type StoredMap = z.infer<typeof MapSchema>;
+type StoredVersion = z.infer<typeof VersionSchema>;
+
+export interface VersionNote {
+  date: string;
+  what: string;
+}
+
+export interface VersionView {
+  n: number;
+  date: string;
+  what: string;
+  saved: string;
+}
 
 export interface PinView {
   page: string;
@@ -111,6 +166,10 @@ export interface MapView {
   // Drawn from its plan. DM view only: unplanned are the pins of places not on the plan.
   city?: { outdated: boolean; unplanned: string[] };
   interior?: { outdated: boolean; unplanned: string[] };
+  // DM view only: present when locked
+  locked?: boolean;
+  // DM view only, oldest first: absent on a map never locked
+  history?: VersionView[];
   // Names of a city's districts and gates, or of a building's floors and rooms, over the
   // picture. Players get those they know.
   labels: LabelView[];
@@ -347,6 +406,8 @@ export function atlasView(mode: SearchMode): AtlasView {
       ...(mode === 'dm'
         ? {
             shown: map.shown, hasPlayersImage: map.playersImage !== null, drawing: map.drawing ?? undefined,
+            ...(map.locked ? { locked: true } : {}),
+            ...(map.versions ? { history: map.versions.map(({ n, date, what, saved }) => ({ n, date, what, saved })) } : {}),
             ...(map.region ? { region: { outdated: isOutdated(map, wiki.isPublic) } } : {}),
             ...(map.city ? { city: { outdated: isOutdated(map, wiki.isPublic), unplanned: city.unplanned } } : {}),
             ...(map.interior ? { interior: { outdated: isOutdated(map, wiki.isPublic), unplanned: inside.unplanned } } : {}),
@@ -498,6 +559,7 @@ export function deleteMap(id: string): void {
   if (map.region) removeLand(id);
   if (map.city) removePlan(id);
   if (map.interior) removeInterior(id);
+  for (const v of map.versions ?? []) for (const name of versionFiles(id, v)) fs.rmSync(resolveInCampaign(`${DIR}/${name}`), { force: true });
 }
 
 // Adds the page's pin, or moves the one it has
@@ -781,4 +843,55 @@ export function saveInterior({ id, name, place, plan, image, playersImage, playe
   if (old?.region) removeLand(mapId);
   if (old?.city) removePlan(mapId);
   return mapId;
+}
+
+// The plan file of a drawn map, by kind
+const PLAN_FILES: Record<PlanKind, (id: string) => string> = { land: landFile, city: planFile, interior: interiorFile };
+
+const planKind = (map: { region: unknown; city: unknown; interior: unknown }): PlanKind | null =>
+  map.region ? 'land' : map.city ? 'city' : map.interior ? 'interior' : null;
+
+const versionPlanFile = (id: string, n: number, kind: PlanKind) => `${id}@${n}-${kind}.json`;
+
+// Every file of a version, by name in output/maps
+const versionFiles = (id: string, v: StoredVersion) => [v.image, ...(v.playersImage ? [v.playersImage] : []), ...(v.plan ? [versionPlanFile(id, v.n, v.plan)] : [])];
+
+function cleanNote({ date, what }: VersionNote): VersionNote {
+  const clean = { date: date.trim(), what: what.trim() };
+  if (clean.date.length > 60) throw new CampaignError('Keep the date to 60 characters.', 400);
+  if (!clean.what) throw new CampaignError('Say what happened.', 400);
+  if (clean.what.length > 300) throw new CampaignError('Keep what happened to 300 characters.', 400);
+  return clean;
+}
+
+const copyInMaps = (from: string, to: string) => {
+  const target = resolveInCampaign(`${DIR}/${to}`);
+  writeFileAtomic(target, fs.readFileSync(resolveInCampaign(`${DIR}/${from}`)));
+};
+
+// A copy of the map as it is now, as version n
+function snapshot(map: StoredMap, n: number, note: VersionNote): StoredVersion {
+  const kind = planKind(map);
+  const v: StoredVersion = {
+    n, ...note, saved: new Date().toISOString(),
+    image: map.image.replace(`${map.id}.`, `${map.id}@${n}.`),
+    playersImage: map.playersImage?.replace(`${map.id}-players.`, `${map.id}@${n}-players.`) ?? null,
+    plan: kind && fs.existsSync(resolveInCampaign(PLAN_FILES[kind](map.id))) ? kind : null,
+    drawing: map.drawing, region: map.region, city: map.city, interior: map.interior,
+    pins: map.pins.map(p => ({ ...p })),
+  };
+  copyInMaps(map.image, v.image);
+  if (map.playersImage) copyInMaps(map.playersImage, v.playersImage!);
+  if (v.plan) copyInMaps(path.basename(PLAN_FILES[v.plan](map.id)), versionPlanFile(map.id, n, v.plan));
+  return v;
+}
+
+// The first lock makes version 1 from the map as it is
+export function lockMap(id: string, note: VersionNote): void {
+  const { atlas, map } = open(id);
+  if (map.locked) throw new CampaignError('That map is already locked.', 409);
+  if (map.versions) throw new CampaignError('Save a version, or cancel, to lock this map again.', 409);
+  map.versions = [snapshot(map, 1, cleanNote(note))];
+  map.locked = true;
+  saveAtlas(atlas);
 }
