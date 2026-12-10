@@ -196,6 +196,21 @@ describe('Studio AI', () => {
     expect(fs.readFileSync(path.join(root, 'raw', 'world-bible.md'), 'utf-8')).toContain('- Hard consonants.');
   });
 
+  it('approving step 7 locks its maps, approving step 4 locks nothing', async () => {
+    const { saveCity, cityKey, playersCity } = await import('../src/app/utils/atlas');
+    const { defaultCity } = await import('../src/app/utils/city/check');
+    const plan = { ...defaultCity(7), places: [] };
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
+    const input = (studio: number) => ({ id: null, name: 'Ashford', place: null, plan, image: png, playersImage: png, playersKey: cityKey(playersCity(plan)), replace: false, studio });
+    saveCity(input(7));
+    saveCity(input(4));
+    await approveStep(4, '## Naming Conventions\n- Hard consonants.\n', null, true);
+    const maps = () => JSON.parse(fs.readFileSync(path.join(root, 'output/maps/atlas.json'), 'utf-8')).maps;
+    expect(maps().some((m: { locked?: boolean }) => m.locked)).toBe(false);
+    await approveStep(7, '## Factions\n- The guild.\n', null, true);
+    expect(maps().map((m: { studio: number; locked?: boolean }) => [m.studio, m.locked ?? false])).toEqual([[7, true], [4, false]]);
+  });
+
   it('a warning does not stop the save, and stays open for the DM', async () => {
     const issue: IssueInput = { file: 'draft', quote: 'x', problem: 'p', proposed_fix: 'f', severity: 'warning' };
     const draft = '## Naming Conventions\n- Hard consonants.\n';

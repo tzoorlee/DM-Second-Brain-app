@@ -9,6 +9,7 @@ import { linkedPages, PLAN_TOOLS, runPlanTool } from './plan-tools';
 import { DISTRICT_KINDS, LANDMARKS, SIZES, SURROUNDINGS, WATER } from './city/plan';
 import { BUILDING_SIZES, BUILDINGS, CRAFTS, LEVELS, ROOM_KINDS, ROOM_SIZES } from './interior/plan';
 import { AREA_KINDS, GROUNDS, LINE_KINDS, MARKS } from './region/geography';
+import { lockStudioMaps } from './atlas';
 import { getEntity, searchEntities } from './search';
 import { readRecap, recapNumbers } from './session-plan';
 import { COHERENCE_SYSTEM, FRONTS_COHERENCE, FRONTS_RULE, ITEM_BRIEFS, KEPT_RULE, PLAN_COHERENCE, STEP_BRIEFS, STUDIO_ROLE, TRUTHS_COHERENCE } from './studio-prompts';
@@ -16,7 +17,7 @@ import { beforeFrontsSaved } from './fronts';
 import { keepFrontMarks, parseFronts } from './fronts-format';
 import { inheritedContext } from './studio-inherited';
 import { Inconsistency, listSteps, loadStep, Proposal, saveStep, StepState } from './studio-state';
-import { campaignHasSessions, FRONTS_FILE, getStep, keepsMarks, readStepContent, stepNumber, STUDIO_STEPS, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent } from './studio-steps';
+import { campaignHasSessions, FRONTS_FILE, getStep, keepsMarks, readStepContent, stepHasMaps, stepNumber, STUDIO_STEPS, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent } from './studio-steps';
 import { getCampaignRoot } from './vault';
 import { getField, getSections, replaceSections } from './worldbible';
 
@@ -466,6 +467,8 @@ export async function approveStep(
   const state = loadStep(n);
   if (step.kind === 'fronts') beforeFrontsSaved();
   const written = writeStepContent(n, draft, state.draftBase);
+  // The maps drawn next to this draft are decided with it
+  if (stepHasMaps(n)) lockStudioMaps(n);
   saveStep({
     ...state,
     status: 'approved',

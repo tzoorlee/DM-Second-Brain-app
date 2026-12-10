@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import {
-  atlasView, cancelUnlock, deleteMap, lockMap, removePin, removePlayersImage, restoreVersion, saveVersion, setParty, setPin, unlockMap, updateMap,
+  atlasView, cancelUnlock, deleteMap, finishCorrection, lockMap, removePin, removePlayersImage, restoreVersion, saveVersion, setParty, setPin, unlockMap, updateMap,
 } from '../../utils/atlas';
 import { CampaignError } from '../../utils/campaign-error';
 import { BadRequest, readJson, studioError } from '../studio/common';
@@ -29,6 +29,8 @@ const Action = z.discriminatedUnion('action', [
   z.object({ action: z.literal('unlock'), id }),
   z.object({ action: z.literal('save-version'), id, date: z.string(), what: z.string() }),
   z.object({ action: z.literal('cancel'), id }),
+  // A Studio map before play: version 1 becomes the map as it is now
+  z.object({ action: z.literal('finish-correction'), id }),
   z.object({ action: z.literal('restore'), id, n: z.int().min(1), date: z.string(), what: z.string() }),
 ]);
 export type AtlasAction = z.infer<typeof Action>;
@@ -50,6 +52,7 @@ export async function POST(request: Request) {
     else if (a.action === 'unlock') unlockMap(a.id);
     else if (a.action === 'save-version') saveVersion(a.id, a);
     else if (a.action === 'cancel') cancelUnlock(a.id);
+    else if (a.action === 'finish-correction') finishCorrection(a.id);
     else if (a.action === 'restore') restoreVersion(a.id, a.n, a);
     else deleteMap(a.id);
     return NextResponse.json(atlasView('dm'));

@@ -99,6 +99,19 @@ export function getStep(n: number): StudioStep {
   };
 }
 
+// The steps whose Map tab draws maps next to the draft: geography, worldbuilding, the
+// starting point, and every preparation
+export const MAP_STEPS: readonly number[] = [3, 7, 8];
+
+export function stepHasMaps(n: number): boolean {
+  if (MAP_STEPS.includes(n)) return true;
+  try {
+    return n > 100 && getStep(n).kind === 'prepare';
+  } catch {
+    return false;
+  }
+}
+
 // The agent's log names each source file it ingested (template 0.6.0)
 export function isIngested(file: string): boolean {
   const log = path.join(getCampaignRoot(), 'wiki', 'log.md');

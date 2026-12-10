@@ -1,7 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { atlasView, cityKey, playersCity, playersRegion, regionKey, saveCity, saveRegion } from '../src/app/utils/atlas';
+import {
+  atlasView, cityKey, deleteMap, finishCorrection, lockMap, lockStudioMaps, playersCity, playersRegion, readCity, regionKey, saveCity, saveRegion, saveVersion, unlockMap,
+} from '../src/app/utils/atlas';
 import { defaultCity } from '../src/app/utils/city/check';
 import type { CityPlan } from '../src/app/utils/city/plan';
 import type { Geography } from '../src/app/utils/region/geography';
@@ -18,6 +20,19 @@ const stored = (i = 0) => JSON.parse(fs.readFileSync(file(), 'utf-8')).maps[i];
 const only = (mode: 'dm' | 'player') => atlasView(mode).maps[0];
 const cityInput = (plan: CityPlan, id: string | null = null) =>
   ({ id, name: 'Ashford', place: null, plan, image: PNG, playersImage: JPG, playersKey: cityKey(playersCity(plan)), replace: false });
+const status = (fn: () => unknown) => {
+  try {
+    fn();
+  } catch (e) {
+    return (e as { status?: number }).status;
+  }
+};
+const session = (n: string) => {
+  fs.mkdirSync(path.join(root, 'raw/sessions'), { recursive: true });
+  fs.writeFileSync(path.join(root, `raw/sessions/session-${n}.md`), '# Session\n');
+};
+const MOVED: CityPlan = { ...PLAN, seed: PLAN.seed + 1 };
+const note = { date: 'day 3', what: 'the fire' };
 const regionInput = (geography: Geography, id: string | null = null) =>
   ({ id, name: 'The World', place: null, geography, image: PNG, playersImage: JPG, playersKey: regionKey(playersRegion(geography)) });
 
@@ -73,6 +88,123 @@ describe('maps made in the World Studio', () => {
   });
 });
 
+describe('Studio maps locked on approval', () => {
+  isolateEnv();
+  beforeEach(() => {
+    root = makeCampaign(makeTempDir(), 'test');
+    process.env.VAULT_PATH = root;
+  });
+
+  it('locks a Studio map with the Studio note', () => {
+    saveCity({ ...cityInput(PLAN), studio: 7 });
+    lockStudioMaps(7);
+    expect(stored().locked).toBe(true);
+    expect(stored().versions).toHaveLength(1);
+    expect(stored().versions[0]).toMatchObject({ n: 1, date: '', what: 'Approved in the World Studio', before: null });
+  });
+
+  it('leaves maps of other steps and non-Studio maps alone', () => {
+    saveCity({ ...cityInput(PLAN), studio: 8 });
+    saveCity(cityInput(PLAN));
+    lockStudioMaps(7);
+    expect(stored(0)).not.toHaveProperty('locked');
+    expect(stored(1)).not.toHaveProperty('locked');
+  });
+
+  it('does nothing to a map already locked', () => {
+    const id = saveCity({ ...cityInput(PLAN), studio: 7 });
+    lockStudioMaps(7);
+    const before = fs.readFileSync(file(), 'utf-8');
+    lockStudioMaps(7);
+    expect(fs.readFileSync(file(), 'utf-8')).toBe(before);
+    expect(atlasView('dm').maps.find(m => m.id === id)?.correctable).toBe(true);
+  });
+
+  it('rewrites version 1 when corrected before play', () => {
+    const id = saveCity({ ...cityInput(PLAN), studio: 7 });
+    lockStudioMaps(7);
+    unlockMap(id);
+    saveCity(cityInput(MOVED, id));
+    finishCorrection(id);
+    expect(stored().locked).toBe(true);
+    expect(stored().versions).toHaveLength(1);
+    expect(stored().versions[0]).toMatchObject({ n: 1, what: 'Approved in the World Studio', before: null });
+    const copy = JSON.parse(fs.readFileSync(path.join(root, `output/maps/${id}@1-city.json`), 'utf-8'));
+    expect(copy.seed).toBe(MOVED.seed);
+    expect(readCity(id).seed).toBe(MOVED.seed);
+  });
+
+  it('also finishes a correction on approval', () => {
+    const id = saveCity({ ...cityInput(PLAN), studio: 7 });
+    lockStudioMaps(7);
+    unlockMap(id);
+    saveCity(cityInput(MOVED, id));
+    lockStudioMaps(7);
+    expect(stored().locked).toBe(true);
+    expect(stored().versions).toHaveLength(1);
+    expect(JSON.parse(fs.readFileSync(path.join(root, `output/maps/${id}@1-city.json`), 'utf-8')).seed).toBe(MOVED.seed);
+  });
+
+  it('refuses Save version while correctable, and allows it after a session', () => {
+    const id = saveCity({ ...cityInput(PLAN), studio: 7 });
+    lockStudioMaps(7);
+    unlockMap(id);
+    expect(atlasView('dm').maps[0].correctable).toBe(true);
+    expect(status(() => saveVersion(id, note))).toBe(409);
+    session('01');
+    expect(atlasView('dm').maps[0].correctable).toBeUndefined();
+    expect(status(() => finishCorrection(id))).toBe(409);
+    saveVersion(id, note);
+    expect(stored().versions).toHaveLength(2);
+  });
+
+  it('leaves an unlocked map alone on approval once a session was played', () => {
+    const id = saveCity({ ...cityInput(PLAN), studio: 7 });
+    lockStudioMaps(7);
+    unlockMap(id);
+    session('01');
+    lockStudioMaps(7);
+    expect(stored()).not.toHaveProperty('locked');
+  });
+
+  it('sets before when the Atlas locks a Studio map', () => {
+    session('02');
+    const id = saveCity({ ...cityInput(PLAN), studio: 7 });
+    lockMap(id, note);
+    expect(stored().versions[0].before).toBe('session-02');
+    const other = saveCity(cityInput(PLAN));
+    lockMap(other, note);
+    expect(stored(1).versions[0]).not.toHaveProperty('before');
+  });
+
+  it('is not correctable with more than one version', () => {
+    const id = saveCity({ ...cityInput(PLAN), studio: 7 });
+    lockStudioMaps(7);
+    session('01');
+    unlockMap(id);
+    saveVersion(id, note);
+    fs.rmSync(path.join(root, 'raw/sessions'), { recursive: true });
+    expect(atlasView('dm').maps[0].correctable).toBeUndefined();
+  });
+
+  it('skips a map whose plan is missing and locks the rest', () => {
+    const a = saveCity({ ...cityInput(PLAN), studio: 7 });
+    saveCity({ ...cityInput(PLAN), studio: 7 });
+    lockStudioMaps(7);
+    unlockMap(a);
+    fs.rmSync(path.join(root, `output/maps/${a}-city.json`));
+    // A correction whose copy fails is skipped; the other map is untouched and stays locked
+    expect(() => lockStudioMaps(7)).not.toThrow();
+    expect(stored(1).locked).toBe(true);
+  });
+
+  it('survives a map deleted in the Atlas', () => {
+    const a = saveCity({ ...cityInput(PLAN), studio: 7 });
+    deleteMap(a);
+    expect(() => lockStudioMaps(7)).not.toThrow();
+  });
+});
+
 describe('the save routes', () => {
   isolateEnv();
   beforeEach(() => {
@@ -89,5 +221,17 @@ describe('the save routes', () => {
     const res = await POST(new Request('http://x/api/atlas/region', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
     expect(res.status).toBe(200);
     expect(stored()).toMatchObject({ studio: 3, world: true });
+  });
+
+  it('finish a correction through the atlas route', async () => {
+    const { POST } = await import('../src/app/api/atlas/route');
+    const id = saveCity({ ...cityInput(PLAN), studio: 7 });
+    lockStudioMaps(7);
+    unlockMap(id);
+    const act = (body: object) => POST(new Request('http://x/api/atlas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
+    const res = await act({ action: 'finish-correction', id });
+    expect(res.status).toBe(200);
+    expect((await res.json()).maps[0]).toMatchObject({ locked: true, correctable: true, history: [{ n: 1 }] });
+    expect((await act({ action: 'finish-correction', id })).status).toBe(409);
   });
 });

@@ -12,6 +12,7 @@ import { InteriorPlan, LEVEL_NAMES } from './interior/plan';
 import { forPlayers, GeographySchema } from './region/check';
 import type { Geography } from './region/geography';
 import { EntitySummary, searchEntities, SearchMode } from './search';
+import { latestSession } from './studio-items';
 import { resolveInCampaign, writeFileAtomic } from './studio-steps';
 import { getCampaignRoot } from './vault';
 import { cleanChoices, Drawing, GENERATOR_IDS, MAX_PEOPLE, MAX_SEED } from './watabou';
@@ -180,6 +181,9 @@ export interface MapView {
   // DM view only: made in this World Studio step, and whether it is the whole world
   studio?: number;
   world?: true;
+  // DM view only: a Studio map whose version 1 can still be corrected, as no session was
+  // played since it was locked
+  correctable?: true;
   // DM view only, oldest first: absent on a map never locked
   history?: VersionView[];
   // DM view only, while locked: the pages whose pin is where the plan or land puts it
@@ -423,6 +427,7 @@ export function atlasView(mode: SearchMode): AtlasView {
             ...(map.locked ? { locked: true } : {}),
             ...(map.studio !== undefined ? { studio: map.studio } : {}),
             ...(map.world ? { world: true as const } : {}),
+            ...(isCorrectable(map) ? { correctable: true as const } : {}),
             ...(map.versions ? { history: map.versions.map(({ n, date, what, saved }) => ({ n, date, what, saved })) } : {}),
             ...(map.locked && drawnFrom(map) ? { fixed: map.pins.map(p => p.page).filter(p => plannedPages(map).has(p)) } : {}),
             ...(map.region ? { region: { outdated: isOutdated(map, wiki.isPublic) } } : {}),
@@ -930,14 +935,67 @@ function snapshot(map: StoredMap, n: number, note: VersionNote): StoredVersion {
   return v;
 }
 
-// The first lock makes version 1 from the map as it is
+// The first lock makes version 1 from the map as it is. A Studio map's records the latest
+// session played, so that it can be corrected until the next one.
+function firstLock(map: StoredMap, note: VersionNote): void {
+  const v = snapshot(map, 1, cleanNote(note));
+  if (map.studio !== undefined) v.before = latestSession();
+  map.versions = [v];
+  map.locked = true;
+}
+
 export function lockMap(id: string, note: VersionNote): void {
   const { atlas, map } = open(id);
   if (map.locked) throw new CampaignError('That map is already locked.', 409);
   if (map.versions) throw new CampaignError('Save a version, or cancel, to lock this map again.', 409);
-  map.versions = [snapshot(map, 1, cleanNote(note))];
-  map.locked = true;
+  firstLock(map, note);
   saveAtlas(atlas);
+}
+
+// Before play, a change to a Studio map is a correction of version 1, not a new version
+function isCorrectable(map: StoredMap): boolean {
+  const v = map.versions;
+  return map.studio !== undefined && v?.length === 1 && v[0].before !== undefined && v[0].before === latestSession();
+}
+
+// Version 1 becomes the map as it is now, keeping its note
+function correct(map: StoredMap): void {
+  const old = map.versions![0];
+  const v = snapshot(map, 1, { date: old.date, what: old.what });
+  v.before = old.before;
+  const kept = new Set(versionFiles(map.id, v));
+  for (const name of versionFiles(map.id, old)) if (!kept.has(name)) removeImage(name);
+  map.versions = [v];
+  delete map.shownAtUnlock;
+  map.locked = true;
+}
+
+export function finishCorrection(id: string): void {
+  const { atlas, map } = open(id);
+  if (map.locked || !isCorrectable(map)) throw new CampaignError('This map can\'t be corrected any more: save a version instead.', 409);
+  correct(map);
+  saveAtlas(atlas);
+}
+
+export const STUDIO_NOTE: VersionNote = { date: '', what: 'Approved in the World Studio' };
+
+// A Studio step approved: its maps never locked are locked, and those being corrected get
+// their new version 1. A map that can't be read is left as it is.
+export function lockStudioMaps(n: number): void {
+  const atlas = readAtlas();
+  let changed = false;
+  for (const map of atlas.maps) {
+    if (map.studio !== n || map.locked) continue;
+    try {
+      if (!map.versions) firstLock(map, STUDIO_NOTE);
+      else if (isCorrectable(map)) correct(map);
+      else continue;
+      changed = true;
+    } catch {
+      // The others still lock
+    }
+  }
+  if (changed) saveAtlas(atlas);
 }
 
 // Every change to a locked map's drawing goes through here
@@ -1027,6 +1085,7 @@ function openUnlocked(id: string) {
 // The map as it is now becomes a new version, and is locked again
 export function saveVersion(id: string, note: VersionNote): void {
   const { atlas, map, versions } = openUnlocked(id);
+  if (isCorrectable(map)) throw new CampaignError('Finish the correction instead: no session was played since this map was approved.', 409);
   const clean = cleanNote(note);
   versions.push(snapshot(map, versions[versions.length - 1].n + 1, clean));
   delete map.shownAtUnlock;
