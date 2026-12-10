@@ -2,19 +2,35 @@ import fs from 'fs';
 import path from 'path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  atlasView, cityKey, createMap, deleteMap, lockMap, playersCity, saveCity, setImage, setPin, updateMap,
+  atlasView, cityKey, createMap, deleteMap, interiorKey, lockMap, playersCity, playersInterior, playersRegion, readCity, readInterior, readRegion,
+  regionKey, removePin, removePlayersImage, saveCity, saveInterior, saveRegion, setImage, setParty, setPin, updateMap,
 } from '../src/app/utils/atlas';
 import { defaultCity } from '../src/app/utils/city/check';
 import type { CityPlan } from '../src/app/utils/city/plan';
+import { defaultInterior } from '../src/app/utils/interior/check';
+import type { InteriorPlan } from '../src/app/utils/interior/plan';
+import type { Geography } from '../src/app/utils/region/geography';
 import { isolateEnv, makeCampaign, makeTempDir, writePage } from './helpers';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
+const PNG2 = Buffer.concat([PNG, Buffer.from('second')]);
 const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1]);
 const note = { guess: false, reason: 'why' };
 const base = defaultCity(7);
 const PLAN: CityPlan = {
   ...base,
   places: [{ page: 'palazzo', x: 50, y: 40, landmark: 'palace', ...note }, { page: 'lair', x: 60, y: 60, landmark: 'house', ...note }],
+};
+const LAND: Geography = {
+  version: 1, seed: 7, km: 60, ground: 'dry',
+  places: [{ page: 'carda', x: 80, y: 36, mark: 'city', ...note }, { page: 'lair', x: 20, y: 80, mark: 'cave', ...note }],
+  areas: [],
+  lines: [],
+};
+const inside = defaultInterior('tavern', 7);
+const HOUSE: InteriorPlan = {
+  ...inside,
+  floors: inside.floors.map(f => (f.level !== 'ground' ? f : { ...f, rooms: f.rooms.map(r => (r.kind === 'kitchen' ? { ...r, page: 'palazzo' } : r)) })),
 };
 
 let root: string;
@@ -25,6 +41,11 @@ const only = (mode: 'dm' | 'player') => atlasView(mode).maps[0];
 const page = (name: string, known = true) => writePage(root, `locations/places/${name}.md`, { type: 'location', pg_known: known }, `# ${name}`);
 const cityInput = (plan: CityPlan, id: string | null = null) =>
   ({ id, name: 'Carda', place: 'carda', plan, image: PNG, playersImage: JPG, playersKey: cityKey(playersCity(plan)), replace: false });
+const regionInput = (geography: Geography, id: string | null = null) =>
+  ({ id, name: 'Saline', place: null, geography, image: PNG, playersImage: JPG, playersKey: regionKey(playersRegion(geography)) });
+const houseInput = (plan: InteriorPlan, id: string | null = null) =>
+  ({ id, name: 'Inn', place: null, plan, image: PNG, playersImage: JPG, playersKey: interiorKey(playersInterior(plan)), replace: false });
+const stored = () => JSON.parse(fs.readFileSync(file(), 'utf-8')).maps[0];
 const status = (fn: () => unknown) => {
   try {
     fn();
@@ -98,5 +119,88 @@ describe('map history', () => {
       fs.writeFileSync(file(), JSON.stringify(atlas));
       expect(status(() => atlasView('dm'))).toBe(500);
     }
+  });
+
+  it('refuses every change to a locked drawing', () => {
+    const id = createMap('World', null, PNG);
+    setImage(id, 'players', JPG);
+    lockMap(id, { date: 'd', what: 'Decided' });
+    const before = [fs.readFileSync(file(), 'utf-8'), files()];
+    expect(status(() => setImage(id, 'dm', PNG2))).toBe(409);
+    expect(status(() => setImage(id, 'players', PNG2))).toBe(409);
+    expect(status(() => removePlayersImage(id))).toBe(409);
+    expect([fs.readFileSync(file(), 'utf-8'), files()]).toEqual(before);
+  });
+
+  it('refuses a changed plan on a locked city, and redraws the same one with no new version', () => {
+    const id = saveCity(cityInput(PLAN));
+    lockMap(id, { date: 'd', what: 'Decided' });
+    const moved = { ...PLAN, places: PLAN.places.map((p, i) => (i ? p : { ...p, x: 20 })) };
+    expect(status(() => saveCity(cityInput(moved, id)))).toBe(409);
+    saveCity({ ...cityInput(readCity(id), id), image: PNG2 });
+    expect(only('dm')).toMatchObject({ locked: true, history: [{ n: 1 }] });
+    expect(fs.readFileSync(path.join(dir(), `${id}@1.png`))).toEqual(PNG2);
+    expect(fs.readFileSync(path.join(dir(), `${id}.png`))).toEqual(PNG2);
+  });
+
+  it('refuses a changed land on a locked region, and redraws the same one', () => {
+    const id = saveRegion(regionInput(LAND));
+    lockMap(id, { date: 'd', what: 'Decided' });
+    expect(status(() => saveRegion(regionInput({ ...LAND, seed: 8 }, id)))).toBe(409);
+    saveRegion({ ...regionInput(readRegion(id), id), image: PNG2 });
+    expect(only('dm')).toMatchObject({ locked: true, history: [{ n: 1 }] });
+    expect(fs.readFileSync(path.join(dir(), `${id}@1.png`))).toEqual(PNG2);
+  });
+
+  it('refuses a changed plan on a locked building, and redraws the same one', () => {
+    const id = saveInterior(houseInput(HOUSE));
+    lockMap(id, { date: 'd', what: 'Decided' });
+    expect(status(() => saveInterior(houseInput({ ...HOUSE, seed: HOUSE.seed + 1 }, id)))).toBe(409);
+    saveInterior({ ...houseInput(readInterior(id), id), image: PNG2 });
+    expect(only('dm')).toMatchObject({ locked: true, history: [{ n: 1 }] });
+    expect(fs.readFileSync(path.join(dir(), `${id}@1.png`))).toEqual(PNG2);
+  });
+
+  it('updates the newest version when a redraw changes what players are drawn', () => {
+    const id = saveCity(cityInput(PLAN));
+    lockMap(id, { date: 'd', what: 'Decided' });
+    page('lair', true);
+    saveCity({ ...cityInput(readCity(id), id), playersImage: PNG2 });
+    expect(stored().versions[0].city).toEqual(stored().city);
+    expect(stored().versions[0].city.pages).toContain('lair');
+    expect(stored().versions[0].playersImage).toBe(`${id}@1-players.png`);
+    expect(files()).not.toContain(`${id}@1-players.jpg`);
+    expect(fs.readFileSync(path.join(dir(), `${id}@1-players.png`))).toEqual(PNG2);
+  });
+
+  it('locks the pins the plan puts on a drawn map, and only those', () => {
+    page('elsewhere');
+    const id = saveCity(cityInput(PLAN));
+    setPin(id, 'elsewhere', 5, 5);
+    expect(only('dm').fixed).toBeUndefined();
+    lockMap(id, { date: 'd', what: 'Decided' });
+    expect(only('dm').fixed).toEqual(['palazzo', 'lair']);
+    expect(status(() => setPin(id, 'palazzo', 1, 1))).toBe(409);
+    expect(status(() => removePin(id, 'lair'))).toBe(409);
+    setPin(id, 'elsewhere', 6, 6);
+    setPin(id, 'carda', 7, 7);
+    removePin(id, 'carda');
+    expect(stored().versions[0].pins).toEqual(stored().pins);
+  });
+
+  it('keeps pins free on a locked picture map, and keeps them in the newest version', () => {
+    const id = createMap('World', null, PNG);
+    lockMap(id, { date: 'd', what: 'Decided' });
+    setPin(id, 'carda', 10, 20);
+    expect(only('dm').fixed).toBeUndefined();
+    expect(stored().versions[0].pins).toEqual([{ page: 'carda', x: 10, y: 20 }]);
+  });
+
+  it('keeps free while locked: party, Show to players, name, page', () => {
+    const id = createMap('World', null, PNG);
+    lockMap(id, { date: 'd', what: 'Decided' });
+    updateMap(id, { name: 'Mondo', place: 'carda', shown: true });
+    setParty({ map: id, x: 1, y: 1 });
+    expect(only('dm')).toMatchObject({ name: 'Mondo', shown: true, locked: true });
   });
 });
