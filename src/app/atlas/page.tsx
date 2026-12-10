@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import type { AtlasAction } from '../api/atlas/route';
 import { atlasApi } from '../components/atlas/api';
+import { noPageYet } from '../components/studio/studio-map';
 import DrawPanel, { Drawn, LOCKED } from '../components/atlas/DrawPanel';
 import { knownToPlayers, mapOf, startDrawing } from '../components/atlas/drawing';
 import EditPanel from '../components/atlas/EditPanel';
@@ -56,7 +57,7 @@ export default function AtlasPage() {
 function Atlas() {
   const params = useSearchParams();
   // How the page was opened. Kept here because the address is cleaned below.
-  const [asked] = useState({ map: params.get('map'), page: params.get('page'), table: params.get('from') === 'table' });
+  const [asked] = useState({ map: params.get('map'), page: params.get('page'), table: params.get('from') === 'table', step: Number(params.get('step')) || null });
   const [vault, setVault] = useState<VaultInfo | null>(null);
   const [campaigns, setCampaigns] = useState<CampaignsInfo | null>(null);
   const [answer, setAnswer] = useState<{ mode: SecretsMode; atlas: AtlasView } | null>(null);
@@ -555,6 +556,8 @@ function Atlas() {
   };
 
   const places = placesIn(wiki.entities);
+  // A Studio map whose place has no page yet: its editors offer no wiki places
+  const unpaged = (id: string | null) => id !== null && noPageYet(atlas?.maps.find(m => m.id === id));
   const pagesOf = (slug: string) => wiki.entities.filter(e => slugOf(e.relativePath) === slug);
   const landProps = {
     titleOf: (slug: string) => pagesOf(slug)[0]?.title ?? `${slug} (missing)`,
@@ -596,10 +599,11 @@ function Atlas() {
         <Link href={asked.table ? '/table' : '/'} className="studio-back" onClick={e => {
           if (unsaved && !window.confirm(LEAVE)) e.preventDefault();
         }}>← {asked.table ? 'Table' : 'Dashboard'}</Link>
+        {asked.step !== null && <Link href={`/studio?step=${asked.step}`} className="studio-back">← Back to step {asked.step}</Link>}
         <h1>Atlas</h1>
         {map && atlas && !workbench && (
           <select value={map.id} onChange={e => openMap(e.target.value)} aria-label="Map">
-            {atlas.maps.map(m => <option key={m.id} value={m.id}>{m.name}{m.locked ? ' 🔒' : ''}{m.shown === false ? ' · DM only' : ''}</option>)}
+            {atlas.maps.map(m => <option key={m.id} value={m.id}>{m.name}{noPageYet(m) ? ' · no page yet' : ''}{m.locked ? ' 🔒' : ''}{m.shown === false ? ' · DM only' : ''}</option>)}
           </select>
         )}
         {map?.up && !workbench && <button type="button" className="secondary" onClick={() => openMap(map.up!)}>↑ Up</button>}
@@ -616,6 +620,13 @@ function Atlas() {
       <main className="panel glass atlas-main" aria-label="Map">
         {!dmMode && <div className="mode-banner">Player Safe · DM secrets are hidden</div>}
         {error && <p className="studio-error atlas-error" role="alert">{error}</p>}
+        {dmMode && map?.tie && !workbench && (
+          <p className="studio-map-tie atlas-tie" role="status">
+            This map is called {map.name}: tie it to the page {map.tie.title}?{' '}
+            <button type="button" disabled={busy} onClick={() => change({ action: 'update', id: map.id, place: map.tie!.page })}>Tie</button>{' '}
+            <button type="button" className="secondary" disabled={busy} onClick={() => change({ action: 'not-this-one', id: map.id, page: map.tie!.page })}>Not this one</button>
+          </p>
+        )}
         {shownVersion && !workbench && (
           <div className="atlas-chosen atlas-version-bar" role="status">
             <span>Version of {shownVersion.date || `v${shownVersion.n}`}</span>
@@ -672,7 +683,7 @@ function Atlas() {
               key={inside.key}
               inside={inside}
               tools={interiors}
-              places={inside.place === null ? placesIn(wiki.entities) : placesInside(wiki.entities, inside.place)}
+              places={unpaged(inside.id) ? [] : inside.place === null ? placesIn(wiki.entities) : placesInside(wiki.entities, inside.place)}
               busy={busy}
               playersView={playersInterior !== null}
               onPlayersView={viewInteriorAsPlayers}
@@ -684,8 +695,8 @@ function Atlas() {
               key={city.key}
               city={city}
               tools={cities}
-              places={city.place === null ? placesIn(wiki.entities) : city.history.now.size === 'castle' ? placesDirectlyIn(wiki.entities, city.place) : placesInside(wiki.entities, city.place)}
-              lands={placesIn(wiki.entities)}
+              places={unpaged(city.id) ? [] : city.place === null ? placesIn(wiki.entities) : city.history.now.size === 'castle' ? placesDirectlyIn(wiki.entities, city.place) : placesInside(wiki.entities, city.place)}
+              lands={unpaged(city.id) ? [] : placesIn(wiki.entities)}
               busy={busy}
               playersView={playersCity !== null}
               onPlayersView={viewCityAsPlayers}
@@ -697,7 +708,7 @@ function Atlas() {
               key={land.key}
               land={land}
               region={region}
-              places={places}
+              places={unpaged(land.id) ? [] : places}
               busy={busy}
               playersView={playersLand !== null}
               onPlayersView={viewAsPlayers}

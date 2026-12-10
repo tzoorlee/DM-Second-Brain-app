@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hasMaps, MAP_STEPS } from '../src/app/utils/map-steps';
-import { mapKind, mapState, stepMaps } from '../src/app/components/studio/studio-map';
+import { mapKind, mapState, noPageYet, stepMaps } from '../src/app/components/studio/studio-map';
 import type { AtlasView, MapView } from '../src/app/utils/atlas';
 
 const map = (over: Partial<MapView>): MapView => ({ id: 'a', name: 'A', place: null, v: 1, up: null, pins: [], above: true, labels: [], ...over });
@@ -38,5 +38,13 @@ describe('the Studio Map tab', () => {
     expect(mapKind(map({ city: { outdated: false, unplanned: [] } }))).toBe('city');
     expect(mapKind(map({ interior: { outdated: false, unplanned: [] } }))).toBe('building');
     expect(mapKind(map({}))).toBeNull();
+  });
+
+  it('knows a Studio map with no page yet', () => {
+    expect(noPageYet(map({ studio: 7 }))).toBe(true);
+    expect(noPageYet(map({ studio: 3, world: true }))).toBe(false);
+    expect(noPageYet(map({ studio: 7, place: { page: 'ashford', title: 'Ashford', relativePath: 'x.md' } }))).toBe(false);
+    expect(noPageYet(map({}))).toBe(false);
+    expect(noPageYet(undefined)).toBe(false);
   });
 });

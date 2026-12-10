@@ -2633,3 +2633,7 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   font-weight: 600;
   cursor: pointer;
 }
+
+.atlas-tie {
+  margin: 8px 12px 0;
+}
