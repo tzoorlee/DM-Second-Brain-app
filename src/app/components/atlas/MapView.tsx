@@ -29,6 +29,8 @@ interface MapViewProps {
   onPlace: (point: Point) => void;
   // Settles when the new position is saved or refused
   onMove: (key: string, point: Point) => Promise<void>;
+  // An older version: its picture only, nothing over it, nothing to click
+  version?: number | null;
 }
 
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-0.5, 0], ArrowRight: [0.5, 0], ArrowUp: [0, -0.5], ArrowDown: [0, 0.5] };
@@ -112,7 +114,7 @@ function Spot({ at, editing, selected, className, title, children, onMoving, onD
 }
 
 // The picture with its pins: drag to move around, pinch or use the buttons to zoom
-export default function MapView({ map, mode, party, selected, editing, point, onSelect, onSelectParty, onPlace, onMove }: MapViewProps) {
+export default function MapView({ map, mode, party, selected, editing, point, onSelect, onSelectParty, onPlace, onMove, version = null }: MapViewProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -182,7 +184,7 @@ export default function MapView({ map, mode, party, selected, editing, point, on
   };
 
   const clickMap = (e: React.MouseEvent) => {
-    if (!editing || panned.current) return;
+    if (!editing || version !== null || panned.current) return;
     const r = sheetRef.current!.getBoundingClientRect();
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
     onPlace(pointIn(sheetRef.current!, e));
@@ -197,7 +199,8 @@ export default function MapView({ map, mode, party, selected, editing, point, on
   // What a pin and the flag have in common
   const spot = (key: string, saved: Point) => ({
     at: moving?.key === key ? moving.at : saved,
-    editing,
+    // A pin of the locked drawing stays where the plan puts it
+    editing: editing && !map.fixed?.includes(key),
     selected: selected === key,
     onMoving: (to: Point | null) => setMoving(to && { key, at: to }),
     onDrop: (to: Point) => save(key, to),
@@ -223,7 +226,7 @@ export default function MapView({ map, mode, party, selected, editing, point, on
           {/* A local picture, different for DM and players: not for the image optimizer, which keeps copies */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={imageUrl(map, mode)}
+            src={imageUrl(map, mode, version ?? undefined)}
             alt={`Map: ${map.name}`}
             draggable={false}
             onLoad={e => {
@@ -233,7 +236,7 @@ export default function MapView({ map, mode, party, selected, editing, point, on
             onError={() => setFailed(true)}
           />
           {/* Names of districts and gates, under the pins: only those players know, in Player Safe */}
-          {image.w > 0 && map.labels.map(label => (
+          {image.w > 0 && version === null && map.labels.map(label => (
             <span
               key={label.id}
               className={`city-label${label.kind === 'gate' || label.kind === 'floor' ? ` ${label.kind}` : ''}${label.known === false ? ' unknown' : ' known'}`}
@@ -243,7 +246,7 @@ export default function MapView({ map, mode, party, selected, editing, point, on
               {label.name}
             </span>
           ))}
-          {image.w > 0 && map.pins.map(pin => (
+          {image.w > 0 && version === null && map.pins.map(pin => (
             <Spot
               key={pin.page}
               {...spot(pin.page, pin)}
@@ -255,7 +258,7 @@ export default function MapView({ map, mode, party, selected, editing, point, on
               <span>{pin.relativePath === null ? `${pin.title} (missing)` : pin.title}</span>
             </Spot>
           ))}
-          {image.w > 0 && party?.map === map.id && (
+          {image.w > 0 && version === null && party?.map === map.id && (
             <Spot {...spot(PARTY, party)} className="atlas-party" onSelect={onSelectParty}>⚑ Party</Spot>
           )}
           {editing && point && <span className="atlas-point" style={{ left: `${point.x}%`, top: `${point.y}%` }} aria-hidden="true" />}

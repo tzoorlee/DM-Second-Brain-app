@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import type { AtlasAction } from '../api/atlas/route';
 import { atlasApi } from '../components/atlas/api';
-import DrawPanel, { Drawn } from '../components/atlas/DrawPanel';
+import DrawPanel, { Drawn, LOCKED } from '../components/atlas/DrawPanel';
 import { knownToPlayers, mapOf, startDrawing } from '../components/atlas/drawing';
 import EditPanel from '../components/atlas/EditPanel';
 import GeneratePanel from '../components/atlas/GeneratePanel';
@@ -83,6 +83,8 @@ function Atlas() {
   const [generating, setGenerating] = useState<Choice>(() => choiceOfWhat('city'));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // An older version of the open map, shown instead of it while editing
+  const [viewing, setViewing] = useState<number | null>(null);
   const requests = useRef(latestRequest());
   const edits = useRef<{ last: Promise<unknown>; waiting: number }>({ last: Promise.resolve(), waiting: 0 });
 
@@ -206,8 +208,12 @@ function Atlas() {
   const isPlace = dmMode && entity !== null && placesIn([entity]).length > 0;
   const placeMap = entity && atlas ? mapOf(entity, atlas.maps) : null;
   const draft = entity && drafts[entity.relativePath];
+  // Only while editing, and only an older version of the open map
+  const history = map?.history ?? [];
+  const shownVersion = editing && viewing !== null && viewing !== history[history.length - 1]?.n ? history.find(v => v.n === viewing) ?? null : null;
 
   const resetEditing = () => {
+    setViewing(null);
     setPlacing(null);
     setPoint(null);
     setSelected(null);
@@ -234,7 +240,17 @@ function Atlas() {
     wiki.setMode(next);
   };
 
-  const change = (action: AtlasAction) => edit(() => atlasApi.change(action));
+  const change = async (action: AtlasAction) => {
+    const done = await edit(() => atlasApi.change(action));
+    if (done) setViewing(null);
+    return done;
+  };
+
+  // A locked map's drawing changes only through a new version: no editor opens for it
+  const isLocked = (m: { locked?: boolean } | null) => {
+    if (m?.locked) setError(LOCKED);
+    return m?.locked === true;
+  };
 
   // Uploads can take a while: nothing of the DM's is asked for if Player Safe is on by then
   const readAsDm = async () => (readMode() === 'dm' ? atlasApi.read('dm') : null);
@@ -281,7 +297,7 @@ function Atlas() {
 
   // The picture a generator drew for the place on the card. Answers its map.
   const savePicture = async (file: File) => {
-    if (!entity || !draft) return null;
+    if (!entity || !draft || isLocked(placeMap)) return null;
     const page = entity.relativePath;
     let id = placeMap?.id ?? '';
     const done = await edit(async () => {
@@ -336,7 +352,7 @@ function Atlas() {
 
   // The land of the open map, to edit it or only to draw its pictures again
   const withLand = async (then: 'edit' | 'redraw') => {
-    if (!map) return;
+    if (!map || (then === 'edit' && isLocked(map))) return;
     const { id, name } = map;
     const place = map.place?.page ?? null;
     let geography: Geography | null = null;
@@ -393,14 +409,14 @@ function Atlas() {
   // From a place's card: what it knows sets the choices; its own picture, if any, is replaced
   // only when the DM saves
   const generateHere = (choice: Choice, empty: boolean) => {
-    if (!entity) return;
+    if (!entity || isLocked(placeMap)) return;
     openGenerated(cardMap(placeMap, entity.title, slugOf(entity.relativePath)), choice, empty);
   };
 
   // From a building's card: its plan if it has one, else a new building or castle, from the
   // wiki or by hand. The AI may answer that the page is a castle: the city editor opens for it.
   const drawInside = async (byHand: boolean, as: Drawn = 'any') => {
-    if (!entity) return;
+    if (!entity || isLocked(placeMap)) return;
     const place = slugOf(entity.relativePath);
     if (placeMap?.city) return drawHere(byHand);
     const castle = () => {
@@ -450,7 +466,7 @@ function Atlas() {
 
   // The plan of the open building map, to edit it or only to draw its pictures again
   const withInterior = async (then: 'edit' | 'redraw') => {
-    if (!map) return;
+    if (!map || (then === 'edit' && isLocked(map))) return;
     const { id, name } = map;
     const place = map.place?.page ?? null;
     let plan: InteriorPlan | null = null;
@@ -474,7 +490,7 @@ function Atlas() {
 
   // From a city's card: its plan if it has one, else a new city, from the wiki or by hand
   const drawHere = async (byHand: boolean) => {
-    if (!entity) return;
+    if (!entity || isLocked(placeMap)) return;
     const place = slugOf(entity.relativePath);
     if (placeMap?.city) {
       let plan: CityPlan | null = null;
@@ -516,7 +532,7 @@ function Atlas() {
 
   // The plan of the open city map, to edit it or only to draw its pictures again
   const withCity = async (then: 'edit' | 'redraw') => {
-    if (!map) return;
+    if (!map || (then === 'edit' && isLocked(map))) return;
     const { id, name } = map;
     const place = map.place?.page ?? null;
     let plan: CityPlan | null = null;
@@ -583,7 +599,7 @@ function Atlas() {
         <h1>Atlas</h1>
         {map && atlas && !workbench && (
           <select value={map.id} onChange={e => openMap(e.target.value)} aria-label="Map">
-            {atlas.maps.map(m => <option key={m.id} value={m.id}>{m.name}{m.shown === false ? ' · DM only' : ''}</option>)}
+            {atlas.maps.map(m => <option key={m.id} value={m.id}>{m.name}{m.locked ? ' 🔒' : ''}{m.shown === false ? ' · DM only' : ''}</option>)}
           </select>
         )}
         {map?.up && !workbench && <button type="button" className="secondary" onClick={() => openMap(map.up!)}>↑ Up</button>}
@@ -600,6 +616,12 @@ function Atlas() {
       <main className="panel glass atlas-main" aria-label="Map">
         {!dmMode && <div className="mode-banner">Player Safe · DM secrets are hidden</div>}
         {error && <p className="studio-error atlas-error" role="alert">{error}</p>}
+        {shownVersion && !workbench && (
+          <div className="atlas-chosen atlas-version-bar" role="status">
+            <span>Version of {shownVersion.date || `v${shownVersion.n}`}</span>
+            <button type="button" className="secondary" onClick={() => setViewing(null)}>Back to now</button>
+          </div>
+        )}
         {inside ? (
           <div className="land-tools land-frame" inert={inside.asking || busy}>
             <InteriorMap
@@ -632,6 +654,7 @@ function Atlas() {
             onSelectParty={() => editing && setSelected(PARTY)}
             onPlace={at => (placing ? place(placing, at) : setPoint(at))}
             onMove={(key, at) => place(key, at)}
+            version={shownVersion?.n ?? null}
           />
         ) : atlas && (
           <div className="atlas-empty">
@@ -737,6 +760,8 @@ function Atlas() {
               onLand={withLand}
               onCity={withCity}
               onInterior={withInterior}
+              viewing={shownVersion?.n ?? null}
+              onView={setViewing}
             />
           ) : panel === 'draw' && isPlace && draft && atlas ? (
             <DrawPanel

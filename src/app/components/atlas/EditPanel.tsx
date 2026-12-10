@@ -6,6 +6,7 @@ import type { AtlasView, ImageVersion, MapView } from '../../utils/atlas';
 import type { EntitySummary } from '../../utils/search';
 import { getTypeColor } from '../../utils/types';
 import { IMAGE_TYPES } from './api';
+import HistoryPanel from './HistoryPanel';
 import { missingPlaces, pagesToPin, slugOf } from './geometry';
 import MapForm from './MapForm';
 import { PARTY, Point } from './MapView';
@@ -21,16 +22,19 @@ interface EditPanelProps {
   placing: string | null;
   point: Point | null;
   onPick: (key: string) => void;
-  onChange: (action: AtlasAction) => void;
+  onChange: (action: AtlasAction) => Promise<boolean>;
   onImage: (version: ImageVersion, file: File) => void;
   // For a map drawn from its land
   onLand: (then: 'edit' | 'redraw') => void;
   onCity: (then: 'edit' | 'redraw') => void;
   onInterior: (then: 'edit' | 'redraw') => void;
+  // The older version shown on the map, or null for now
+  viewing: number | null;
+  onView: (n: number | null) => void;
 }
 
 // Pins and settings of the open map, in DM view only
-export default function EditPanel({ map, party, entities, busy, selected, placing, point, onPick, onChange, onImage, onLand, onCity, onInterior }: EditPanelProps) {
+export default function EditPanel({ map, party, entities, busy, selected, placing, point, onPick, onChange, onImage, onLand, onCity, onInterior, viewing, onView }: EditPanelProps) {
   const [query, setQuery] = useState('');
   const [deleting, setDeleting] = useState(false);
 
@@ -40,6 +44,8 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
   const placingName = placing === PARTY ? 'the Party flag' : entities.find(e => slugOf(e.relativePath) === placing)?.title;
   const place = map.place && entities.find(e => e.relativePath === map.place!.relativePath);
   const placeHidden = map.place !== null && (!place || place.frontmatter.pg_known === false);
+  // A locked map's drawing changes only through a new version
+  const locked = map.locked === true;
 
   const picture = (label: string, version: ImageVersion) => (
     <label>
@@ -59,10 +65,11 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
 
   return (
     <div className="atlas-edit">
+      <HistoryPanel map={map} busy={busy} viewing={viewing} onView={onView} onChange={onChange} />
       {map.region && (
         <>
-          <button type="button" disabled={busy} onClick={() => onLand('edit')}>Edit the land</button>
-          <p className="atlas-hint">Move coasts and roads, or add what is new in the wiki.</p>
+          {!locked && <button type="button" disabled={busy} onClick={() => onLand('edit')}>Edit the land</button>}
+          {!locked && <p className="atlas-hint">Move coasts and roads, or add what is new in the wiki.</p>}
           {map.region.outdated && (
             <div className="atlas-chosen">
               <span>The players&apos; picture is out of date: what they know has changed. Once redrawn, show it to them again.</span>
@@ -73,8 +80,8 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
       )}
       {map.city && (
         <>
-          <button type="button" disabled={busy} onClick={() => onCity('edit')}>Edit the city</button>
-          <p className="atlas-hint">Move the square, districts, gates and places; name what players know.</p>
+          {!locked && <button type="button" disabled={busy} onClick={() => onCity('edit')}>Edit the city</button>}
+          {!locked && <p className="atlas-hint">Move the square, districts, gates and places; name what players know.</p>}
           {map.city.outdated && (
             <div className="atlas-chosen">
               <span>The players&apos; picture is out of date: what they know has changed. Once redrawn, show it to them again.</span>
@@ -90,8 +97,8 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
       )}
       {map.interior && (
         <>
-          <button type="button" disabled={busy} onClick={() => onInterior('edit')}>Edit the building</button>
-          <p className="atlas-hint">Move rooms, add floors; name the rooms players know.</p>
+          {!locked && <button type="button" disabled={busy} onClick={() => onInterior('edit')}>Edit the building</button>}
+          {!locked && <p className="atlas-hint">Move rooms, add floors; name the rooms players know.</p>}
           {map.interior.outdated && (
             <div className="atlas-chosen">
               <span>The players&apos; picture is out of date: what they know has changed. Once redrawn, show it to them again.</span>
@@ -108,7 +115,11 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
       {pin && (
         <div className="atlas-chosen">
           <strong>{pin.title}</strong>
-          <button type="button" className="secondary" disabled={busy} onClick={() => onChange({ action: 'unpin', id: map.id, page: pin.page })}>Remove pin</button>
+          {map.fixed?.includes(pin.page) ? (
+            <span className="atlas-hint">Part of the locked drawing</span>
+          ) : (
+            <button type="button" className="secondary" disabled={busy} onClick={() => onChange({ action: 'unpin', id: map.id, page: pin.page })}>Remove pin</button>
+          )}
         </div>
       )}
       {selected === PARTY && party?.map === map.id && (
@@ -150,8 +161,8 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
         {map.region || map.city || map.interior ? 'Their picture is drawn without hidden places.' : 'The app can’t hide what is drawn in the picture.'} {map.hasPlayersImage ? 'Players see their own version.' : 'If it shows secrets, add a version for players.'}
       </p>
       {map.shown && placeHidden && <p className="studio-error">Players don&apos;t see this map yet: they don&apos;t know the place it belongs to.</p>}
-      {picture(map.hasPlayersImage ? 'Replace the players’ version' : 'Add a version for players', 'players')}
-      {map.hasPlayersImage && !map.region && !map.city && !map.interior && (
+      {!locked && picture(map.hasPlayersImage ? 'Replace the players’ version' : 'Add a version for players', 'players')}
+      {!locked && map.hasPlayersImage && !map.region && !map.city && !map.interior && (
         <button type="button" className="secondary" disabled={busy} onClick={() => onChange({ action: 'remove-players-image', id: map.id })}>Remove the players’ version</button>
       )}
 
@@ -165,13 +176,13 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
         submitLabel="Save"
         onSubmit={(name, page) => onChange({ action: 'update', id: map.id, name, place: page })}
       />
-      {picture(
+      {!locked && picture(
         map.region ? 'Use another picture (pins stay, the land and the players’ picture are lost)' : map.city ? 'Use another picture (pins stay, the city’s plan and the players’ picture are lost)' : map.interior ? 'Use another picture (pins stay, the building’s plan and the players’ picture are lost)' : 'Replace the picture (pins stay)',
         'dm',
       )}
       {deleting ? (
         <div className="atlas-chosen">
-          <span>Delete this map, its pictures and its pins? This can&apos;t be undone. Wiki pages stay.</span>
+          <span>Delete this map, its pictures{map.history ? ', its history' : ''} and its pins? This can&apos;t be undone. Wiki pages stay.</span>
           <button type="button" disabled={busy} onClick={() => onChange({ action: 'delete', id: map.id })}>Delete</button>
           <button type="button" className="secondary" onClick={() => setDeleting(false)}>Cancel</button>
         </div>
