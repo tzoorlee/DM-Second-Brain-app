@@ -6,6 +6,7 @@ import { CityPlace, CityPlan, District, DISTRICT_KINDS, Gate, LANDMARKS, SIZES, 
 import type { EntitySummary } from '../../utils/search';
 import { newSeed } from '../../utils/watabou';
 import { addAnonymousCityPlace, addCityPlace, addDistrict, addGate, addSquare, addSurrounding, giveCityPage, removeItem, setCastle, setItem, setMoat } from './city-edit';
+import { GenerateAgain } from './GeneratePanel';
 import { slugOf } from './geometry';
 import { noPage, redo, undo } from './region-edit';
 import { placeKey } from '../../utils/region/geography';
@@ -145,16 +146,23 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
           <button type="button" className="secondary" disabled={!city.history.future.length} onClick={() => step(redo)}>Redo</button>
           <button type="button" className="secondary" title="Same city, other streets and houses" onClick={() => onChange({ ...p, seed: newSeed() })}>Other details</button>
         </div>
+        <GenerateAgain current={{ map: 'city', plan: p }} changed={isCityChanged(city) && city.history.past.length > 0} whats={['village', 'city', 'castle']} onGenerated={m => m.map === 'city' && onChange(m.plan)} />
 
-        <h3>Ask the AI</h3>
-        <textarea value={wish} maxLength={2000} rows={2} onChange={e => setWish(e.target.value)} placeholder="Tell it what to change: a harbour to the east…" aria-label="What the AI should change" />
-        <div className="atlas-actions">
-          <button type="button" className="secondary" disabled={!wish.trim()} onClick={async () => {
-            if (await tools.ask(city, wish)) setWish('');
-          }}>Change it</button>
-          <button type="button" className="secondary" disabled={!missing.length} title="Only places not on the map yet. The others stay where they are." onClick={() => tools.ask(city, null)}>Add what is new</button>
-          <button type="button" className="secondary" title="A new city from the wiki, in place of this one" onClick={() => tools.ask(city, null, true)}>Start again from the wiki</button>
-        </div>
+        {city.place !== null ? (
+          <>
+          <h3>Ask the AI</h3>
+          <textarea value={wish} maxLength={2000} rows={2} onChange={e => setWish(e.target.value)} placeholder="Tell it what to change: a harbour to the east…" aria-label="What the AI should change" />
+          <div className="atlas-actions">
+            <button type="button" className="secondary" disabled={!wish.trim()} onClick={async () => {
+              if (await tools.ask(city, wish)) setWish('');
+            }}>Change it</button>
+            <button type="button" className="secondary" disabled={!missing.length} title="Only places not on the map yet. The others stay where they are." onClick={() => tools.ask(city, null)}>Add what is new</button>
+            <button type="button" className="secondary" title="A new city from the wiki, in place of this one" onClick={() => tools.ask(city, null, true)}>Start again from the wiki</button>
+          </div>
+          </>
+        ) : (
+          <p className="atlas-hint">This map has no page: give it one under “This map” to ask the AI.</p>
+        )}
         {city.notes.length > 0 && (
           <details>
             <summary>Left out by the AI or the app ({city.notes.length})</summary>

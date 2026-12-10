@@ -34,8 +34,9 @@ export function useRegion() {
   const [land, setLand] = useState<Land | null>(null);
   const keys = useRef(0);
 
-  const open = (map: { id: string | null; name: string; place: string | null }, geography = empty()) => {
-    const next: Land = { ...map, key: ++keys.current, history: start(geography), saved: geography, asking: false, notes: [], error: '' };
+  // first: a generated land, not saved yet
+  const open = (map: { id: string | null; name: string; place: string | null }, geography = empty(), first?: Geography) => {
+    const next: Land = { ...map, key: ++keys.current, history: start(first ?? geography), saved: geography, asking: false, notes: [], error: '' };
     setLand(next);
     return next;
   };

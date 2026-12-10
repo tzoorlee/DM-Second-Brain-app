@@ -32,3 +32,13 @@ export function generate(choice: Choice, seed: number): Generated {
       return { map: 'building', plan: generateBuilding(choice, seed) };
   }
 }
+
+// The choices a map was generated with, read from its plan: for Generate again. Never 'any':
+// what the seed drew is in the plan.
+export function choiceOf(m: Generated): Choice {
+  if (m.map === 'region') return { what: 'region', ground: m.geography.ground, coast: m.geography.areas.some(a => a.kind === 'sea') ? 'yes' : 'no' };
+  if (m.map === 'building') return { what: 'building', kind: m.plan.kind, craft: m.plan.craft, size: m.plan.size };
+  const { plan } = m;
+  if (plan.size === 'castle') return { what: 'castle', moat: plan.moat ? 'yes' : 'no' };
+  return { what: 'city', size: plan.size, water: plan.water.kind, walls: plan.walls ? 'yes' : 'no' };
+}

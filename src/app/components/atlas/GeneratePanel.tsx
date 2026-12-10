@@ -1,0 +1,120 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import { Choice, choiceOf, generate, Generated } from '../../utils/generate/choice';
+import { newSeed } from '../../utils/watabou';
+import { BUILDING_SIZES, BUILDINGS, CRAFTS } from '../../utils/interior/plan';
+import { GROUNDS } from '../../utils/region/geography';
+import { WATER } from '../../utils/city/plan';
+import { choiceOfWhat, What, WHAT_NAMES, whatOf, WHATS } from './generate-choice';
+
+interface GeneratePanelProps {
+  value: Choice;
+  onChange: (choice: Choice) => void;
+  // What may be generated here: a city's card offers a village or a city, a building's a
+  // building or a castle
+  whats?: readonly What[];
+}
+
+const word = (s: string) => (s === 'any' ? 'Any' : s[0].toUpperCase() + s.slice(1).replace(/-/g, ' '));
+
+function Pick<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly T[]; onChange: (value: T) => void }) {
+  return (
+    <label>
+      {label}
+      <select value={value} onChange={e => onChange(e.target.value as T)}>
+        {options.map(o => <option key={o} value={o}>{word(o)}</option>)}
+      </select>
+    </label>
+  );
+}
+
+// The few choices a map is generated from; "Any" leaves it to the seed
+export default function GeneratePanel({ value, onChange, whats = WHATS }: GeneratePanelProps) {
+  const what = whatOf(value);
+  const either = ['any', 'yes', 'no'] as const;
+  return (
+    <div className="atlas-form">
+      {whats.length > 1 && (
+        <label>
+          What
+          <select value={what} onChange={e => onChange(choiceOfWhat(e.target.value as What))}>
+            {whats.map(w => <option key={w} value={w}>{WHAT_NAMES[w]}</option>)}
+          </select>
+        </label>
+      )}
+      {value.what === 'region' && (
+        <>
+          <Pick label="Ground" value={value.ground} options={['any', ...GROUNDS]} onChange={ground => onChange({ ...value, ground })} />
+          <Pick label="Coast" value={value.coast} options={either} onChange={coast => onChange({ ...value, coast })} />
+        </>
+      )}
+      {value.what === 'city' && (
+        <>
+          {what === 'city' && <Pick label="Size" value={value.size} options={['town', 'small', 'medium', 'large'] as const} onChange={size => onChange({ ...value, size })} />}
+          <Pick label="Water" value={value.water} options={['any', ...WATER]} onChange={water => onChange({ ...value, water })} />
+          {what === 'city' && <Pick label="Walls" value={value.walls} options={either} onChange={walls => onChange({ ...value, walls })} />}
+        </>
+      )}
+      {value.what === 'castle' && <Pick label="Moat" value={value.moat} options={either} onChange={moat => onChange({ ...value, moat })} />}
+      {value.what === 'building' && (
+        <>
+          <Pick label="Kind" value={value.kind} options={BUILDINGS} onChange={kind => onChange({ ...value, kind, craft: kind === 'workshop' ? (value.craft ?? 'smith') : null })} />
+          {value.kind === 'workshop' && <Pick label="Craft" value={value.craft ?? 'smith'} options={CRAFTS} onChange={craft => onChange({ ...value, craft })} />}
+          <Pick label="Size" value={value.size} options={BUILDING_SIZES} onChange={size => onChange({ ...value, size })} />
+        </>
+      )}
+    </div>
+  );
+}
+
+interface GenerateAgainProps {
+  // The map on screen
+  current: Generated;
+  // Edited and not saved: replacing it asks first. A map just generated here never asks.
+  changed: boolean;
+  whats: readonly What[];
+  onGenerated: (made: Generated) => void;
+}
+
+// In an editor: a new map in place of this one, from choices read from the plan itself. Undo
+// brings the old one back.
+export function GenerateAgain({ current, changed, whats, onGenerated }: GenerateAgainProps) {
+  const [open, setOpen] = useState(false);
+  const [choice, setChoice] = useState<Choice>(() => choiceOf(current));
+  const [asking, setAsking] = useState(false);
+  const made = useRef<object | null>(null);
+  const plan = current.map === 'region' ? current.geography : current.plan;
+  const make = () => {
+    setAsking(false);
+    const next = generate(choice, newSeed());
+    made.current = next.map === 'region' ? next.geography : next.plan;
+    onGenerated(next);
+  };
+  return (
+    <>
+      <button type="button" className="atlas-fold" aria-expanded={open} onClick={() => {
+        if (!open) setChoice(choiceOf(current));
+        setOpen(o => !o);
+      }}>{open ? '▾' : '▸'} Generate again</button>
+      {open && (
+        <>
+          <GeneratePanel value={choice} onChange={setChoice} whats={whats} />
+          {asking ? (
+            <>
+              <p className="atlas-hint">This map has changes not saved: a new one takes its place. Undo brings this one back.</p>
+              <div className="atlas-actions">
+                <button type="button" onClick={make}>Replace it</button>
+                <button type="button" className="secondary" onClick={() => setAsking(false)}>Cancel</button>
+              </div>
+            </>
+          ) : (
+            <div className="atlas-actions">
+              <button type="button" className="secondary" onClick={() => (changed && plan !== made.current ? setAsking(true) : make())}>Generate</button>
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+}

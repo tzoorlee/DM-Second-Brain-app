@@ -5,6 +5,7 @@ import { inWater } from '../../utils/region/draw';
 import { Area, AREA_KINDS, Geography, GROUNDS, Line, LINE_KINDS, MARKS, Place, placeKey } from '../../utils/region/geography';
 import type { EntitySummary } from '../../utils/search';
 import { newSeed } from '../../utils/watabou';
+import { GenerateAgain } from './GeneratePanel';
 import { slugOf } from './geometry';
 import { addAnonymousPlace, addArea, addLine, addPlace, givePage, noPage, redo, remove, setArea, setEnd, setLine, setPlace, toFront, undo } from './region-edit';
 import { isChanged, isEmpty, Land, RegionTools } from './useRegion';
@@ -115,6 +116,7 @@ export default function RegionPanel({ land, region, places, titleOf, isHidden, s
           <button type="button" className="secondary" disabled={!land.history.future.length} onClick={() => step(redo)}>Redo</button>
           <button type="button" className="secondary" title="Same land, other trees and coastlines" onClick={() => onChange({ ...g, seed: newSeed() })}>Other details</button>
         </div>
+        <GenerateAgain current={{ map: 'region', geography: g }} changed={isChanged(land) && land.history.past.length > 0} whats={['region']} onGenerated={m => m.map === 'region' && onChange(m.geography)} />
 
         <h3>Ask the AI</h3>
         {isEmpty(g) ? (
