@@ -144,7 +144,7 @@ export function generateCity(choice: CityChoice, seed: number): CityPlan {
 }
 
 // Places the builder finds in the water or beyond the wall move toward the main square, or go
-function settle(plan: CityPlan): CityPlan {
+export function settle(plan: CityPlan): CityPlan {
   let p = plan;
   for (let round = 0; round < 6; round++) {
     const wrong = cityWarnings(p);
