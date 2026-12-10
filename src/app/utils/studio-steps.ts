@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { CampaignError } from './campaign-error';
 import { EMPTY_FRONTS, keepFrontMarks } from './fronts-format';
+import { hasMaps } from './map-steps';
 import { emptyPlan, keepMarks, PLAN_HEADINGS } from './plan-format';
 import { readRecap } from './recaps';
 import { inheritedFrom } from './studio-inherited';
@@ -99,14 +100,11 @@ export function getStep(n: number): StudioStep {
   };
 }
 
-// The steps whose Map tab draws maps next to the draft: geography, worldbuilding, the
-// starting point, and every preparation
-export const MAP_STEPS: readonly number[] = [3, 7, 8];
-
+// The steps whose Map tab draws maps next to the draft (map-steps.ts)
 export function stepHasMaps(n: number): boolean {
-  if (MAP_STEPS.includes(n)) return true;
   try {
-    return n > 100 && getStep(n).kind === 'prepare';
+    const kind = n > 100 ? getStep(n).kind : undefined;
+    return hasMaps(n, kind === 'prepare' || kind === 'interlude' || kind === 'session' ? kind : undefined);
   } catch {
     return false;
   }
