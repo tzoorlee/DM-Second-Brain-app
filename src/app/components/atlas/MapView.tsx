@@ -261,7 +261,7 @@ export default function MapView({ map, mode, party, selected, editing, point, on
           {image.w > 0 && version === null && party?.map === map.id && (
             <Spot {...spot(PARTY, party)} className="atlas-party" onSelect={onSelectParty}>⚑ Party</Spot>
           )}
-          {editing && point && <span className="atlas-point" style={{ left: `${point.x}%`, top: `${point.y}%` }} aria-hidden="true" />}
+          {editing && version === null && point && <span className="atlas-point" style={{ left: `${point.x}%`, top: `${point.y}%` }} aria-hidden="true" />}
         </div>
       </div>
       {failed && <p className="atlas-empty" role="alert">The picture of this map can&apos;t be opened.</p>}

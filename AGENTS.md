@@ -38,6 +38,8 @@ picture, and room names live only in the plan.
 the plan: players see one only when the DM marked it known. `src/app/utils/region/` draws it, with no text and no
 `Math.random`: the same land must give the same picture, and a hidden place no trace in it. Links to Watabou's generators carry no wiki text
 but the name in the field. Never copy or translate code from TownGeneratorOS (GPL-3; this app is MIT).
+A map's versions (`<id>@<n>…` in `output/maps/`) are DM only: players get the current map only. A locked map's
+drawing changes only through a new version.
 `src/app/utils/atlas.ts` alone decides what players see of them: keep every check there.
 
 Before a pull request, run `pnpm test`, `pnpm lint` and `pnpm build`. The tests use a fake
