@@ -467,8 +467,6 @@ export async function approveStep(
   const state = loadStep(n);
   if (step.kind === 'fronts') beforeFrontsSaved();
   const written = writeStepContent(n, draft, state.draftBase);
-  // The maps drawn next to this draft are decided with it
-  if (stepHasMaps(n)) lockStudioMaps(n);
   saveStep({
     ...state,
     status: 'approved',
@@ -478,6 +476,16 @@ export async function approveStep(
     // Open before a check that no longer finds them: fixed. Without a check, the DM keeps them.
     inconsistencies: [...state.inconsistencies.map(i => (i.status === 'open' ? { ...i, status: checking ? ('fixed' as const) : ('kept' as const) } : i)), ...warnings],
   });
+  // The maps drawn next to this draft are decided with it. The draft is approved even if the
+  // atlas can't be read: the DM is told the maps are not locked.
+  if (stepHasMaps(n)) {
+    try {
+      lockStudioMaps(n);
+    } catch (error) {
+      const unlocked = `The maps of this step were not locked: ${(error as Error).message}`;
+      notice = { notice: notice.notice ? `${notice.notice} ${unlocked}` : unlocked };
+    }
+  }
   return { written, ...(warnings.length ? { issues: warnings } : {}), ...notice };
 }
 

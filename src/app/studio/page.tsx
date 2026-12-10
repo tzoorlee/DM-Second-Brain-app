@@ -30,6 +30,8 @@ export default function StudioPage() {
   const [step, setStep] = useState<StepWithDraft | null>(null);
   const [tab, setTab] = useState<Tab>('chat');
   const [error, setError] = useState('');
+  // Counts the reads of the steps: an approval, a write or a chat turn reads the maps again
+  const [refreshes, setRefreshes] = useState(0);
   // The chat column shows the chat or, in steps with maps, the map of the step
   const [column, setColumn] = useState<'chat' | 'map'>('chat');
   // The map on screen: undefined until the step's maps are read, null for + Map
@@ -46,6 +48,7 @@ export default function StudioPage() {
     try {
       const next = await studioApi.overview();
       setOverview(next);
+      setRefreshes(r => r + 1);
       const target = n ?? currentRef.current ?? next.steps.find(s => s.status !== 'approved')?.n ?? 1;
       currentRef.current = target;
       setCurrent(target);
@@ -182,7 +185,7 @@ export default function StudioPage() {
           </div>
         )}
         {withMaps && column === 'map' ? (
-          <StudioMap step={current} aiAvailable={overview.aiAvailable} selected={mapId} onSelect={setMapId} onMaps={onMaps} />
+          <StudioMap step={current} aiAvailable={overview.aiAvailable} stamp={refreshes} selected={mapId} onSelect={setMapId} onMaps={onMaps} />
         ) : readOnly ? (
           <p className="studio-nochat">{item?.status === 'played' ? 'This session has been played, so its plan is read-only.' : 'The agent already ingested this file, so it is read-only here. To add more, start a new preparation or interlude.'}</p>
         ) : step && info.kind !== 'srd' ? (

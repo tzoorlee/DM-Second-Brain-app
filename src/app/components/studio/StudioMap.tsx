@@ -11,12 +11,15 @@ import { atlasApi, imageUrl } from '../atlas/api';
 import { choiceOfWhat } from '../atlas/generate-choice';
 import GeneratePanel from '../atlas/GeneratePanel';
 import { saveCity, saveInterior, saveRegion } from '../atlas/region-picture';
-import { mapKind, mapState, stepMaps } from './studio-map';
+import { canChange, mapKind, mapState, stepMaps } from './studio-map';
 
 interface StudioMapProps {
   // The step or item the maps belong to
   step: number;
   aiAvailable: boolean;
+  // Changes when the page reads the steps again, after an approval among others: the maps
+  // are read again
+  stamp: number;
   // The map on screen: undefined until the step's maps are read, null for + Map
   selected: string | null | undefined;
   onSelect: (id: string | null) => void;
@@ -58,7 +61,7 @@ const STATE_LINE = {
 } as const;
 
 // The Map tab of a Studio step: maps drawn next to the draft, kept in the Atlas
-export default function StudioMap({ step, aiAvailable, selected, onSelect, onMaps }: StudioMapProps) {
+export default function StudioMap({ step, aiAvailable, stamp, selected, onSelect, onMaps }: StudioMapProps) {
   const [view, setView] = useState<AtlasView | null>(null);
   const [proposed, setProposal] = useState<Proposal | null>(null);
   const [busy, setBusy] = useState('');
@@ -80,13 +83,17 @@ export default function StudioMap({ step, aiAvailable, selected, onSelect, onMap
 
   // A map changed in the Atlas, in another tab, is read again on coming back
   useEffect(() => {
-    const init = async () => {
-      await reload();
-    };
-    init();
     window.addEventListener('focus', reload);
     return () => window.removeEventListener('focus', reload);
   }, [reload]);
+
+  // Read on opening, and again when approving the step locks its maps
+  useEffect(() => {
+    const again = async () => {
+      await reload();
+    };
+    again();
+  }, [stamp, reload]);
 
   const maps = useMemo(() => (view ? stepMaps(view, step) : []), [view, step]);
   const map = maps.find(m => m.id === selected) ?? null;
@@ -183,9 +190,10 @@ export default function StudioMap({ step, aiAvailable, selected, onSelect, onMap
     );
   }
 
-  const proposal = proposed?.id === map.id ? proposed : null;
   const state = mapState(map);
-  const free = state === 'open' || state === 'correcting';
+  const free = canChange(state);
+  // A proposal for another map, or for one locked meanwhile, is not shown
+  const proposal = proposed?.id === map.id && free ? proposed : null;
   const drawn = mapKind(map) !== null;
   return (
     <div className="studio-map">

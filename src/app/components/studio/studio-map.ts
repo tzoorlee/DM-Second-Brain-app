@@ -22,3 +22,7 @@ export const mapKind = (map: MapView): 'region' | 'city' | 'building' | null =>
 // A map made in the World Studio for a place whose page the ingest hasn't written yet. Not the
 // whole world: an Atlas map with no page is the world map, and its editors offer every place.
 export const noPageYet = (map: MapView | undefined) => map !== undefined && map.studio !== undefined && map.place === null && !map.world;
+
+// Another, Make it match the draft and Keep work only on a map free to change
+export const canChange = (state: MapState) => state === 'open' || state === 'correcting';
+

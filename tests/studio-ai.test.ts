@@ -211,6 +211,14 @@ describe('Studio AI', () => {
     expect(maps().map((m: { studio: number; locked?: boolean }) => [m.studio, m.locked ?? false])).toEqual([[7, true], [4, false]]);
   });
 
+  it('an unreadable atlas does not stop approval, and says the maps are not locked', async () => {
+    fs.mkdirSync(path.join(root, 'output/maps'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'output/maps/atlas.json'), '{ broken');
+    const res = await approveStep(7, '## Factions\n- The guild.\n', null, true);
+    expect(res).toMatchObject({ written: ['raw/worldbuilding/factions.md'], notice: expect.stringContaining('maps') });
+    expect(loadStep(7).status).toBe('approved');
+  });
+
   it('a warning does not stop the save, and stays open for the DM', async () => {
     const issue: IssueInput = { file: 'draft', quote: 'x', problem: 'p', proposed_fix: 'f', severity: 'warning' };
     const draft = '## Naming Conventions\n- Hard consonants.\n';

@@ -396,8 +396,8 @@ function pinsSeen(map: StoredMap, mode: SearchMode, wiki: ReturnType<typeof wiki
   return map.pins.filter(p => wiki.seesPage(p.page) && !secret.has(p.page));
 }
 
-// Names compared for the tie hint: case, Unicode form, spaces and hyphens folded
-const fold = (s: string) => s.normalize('NFC').toLocaleLowerCase().replace(/[\s_-]+/g, ' ').trim();
+// Names compared for the tie hint: case, accents, spaces and hyphens folded
+const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase().replace(/[\s_-]+/g, ' ').trim();
 
 // A Studio map with no page yet, and one place page with its name: the DM may tie them
 function tieFor(map: StoredMap, places: EntitySummary[]): { page: string; title: string } | undefined {
@@ -445,7 +445,7 @@ export function atlasView(mode: SearchMode): AtlasView {
             ...(map.studio !== undefined ? { studio: map.studio } : {}),
             ...(map.world ? { world: true as const } : {}),
             ...(isCorrectable(map) ? { correctable: true as const } : {}),
-            ...(tieFor(map, places) ? { tie: tieFor(map, places) } : {}),
+            ...((tie => (tie ? { tie } : {}))(tieFor(map, places))),
             ...(map.versions ? { history: map.versions.map(({ n, date, what, saved }) => ({ n, date, what, saved })) } : {}),
             ...(map.locked && drawnFrom(map) ? { fixed: map.pins.map(p => p.page).filter(p => plannedPages(map).has(p)) } : {}),
             ...(map.region ? { region: { outdated: isOutdated(map, wiki.isPublic) } } : {}),
@@ -984,8 +984,12 @@ function isCorrectable(map: StoredMap): boolean {
   return map.studio !== undefined && v?.length === 1 && v[0].before !== undefined && v[0].before === latestSession();
 }
 
-// Version 1 becomes the map as it is now, keeping its note
+// Version 1 becomes the map as it is now, keeping its note. A plan that can't be read would
+// replace version 1's good copy: nothing is written then.
 function correct(map: StoredMap): void {
+  if (map.region) readLand(map.id);
+  else if (map.city) readPlan(map.id);
+  else if (map.interior) readInteriorPlan(map.id);
   const old = map.versions![0];
   const v = snapshot(map, 1, { date: old.date, what: old.what });
   v.before = old.before;

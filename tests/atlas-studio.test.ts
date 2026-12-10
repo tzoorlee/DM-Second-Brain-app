@@ -193,9 +193,23 @@ describe('Studio maps locked on approval', () => {
     lockStudioMaps(7);
     unlockMap(a);
     fs.rmSync(path.join(root, `output/maps/${a}-city.json`));
-    // A correction whose copy fails is skipped; the other map is untouched and stays locked
+    // The correction can't be made: the map stays unlocked and version 1 keeps its plan copy
     expect(() => lockStudioMaps(7)).not.toThrow();
+    expect(stored(0)).not.toHaveProperty('locked');
+    expect(stored(0).versions[0].plan).toBe('city');
+    expect(fs.existsSync(path.join(root, `output/maps/${a}@1-city.json`))).toBe(true);
     expect(stored(1).locked).toBe(true);
+  });
+
+  it('refuses to finish a correction from a plan that cannot be read', () => {
+    const id = saveCity({ ...cityInput(PLAN), studio: 7 });
+    lockStudioMaps(7);
+    unlockMap(id);
+    const good = fs.readFileSync(path.join(root, `output/maps/${id}@1-city.json`), 'utf-8');
+    fs.writeFileSync(path.join(root, `output/maps/${id}-city.json`), '{ broken');
+    expect(status(() => finishCorrection(id))).toBe(500);
+    expect(fs.readFileSync(path.join(root, `output/maps/${id}@1-city.json`), 'utf-8')).toBe(good);
+    expect(stored()).not.toHaveProperty('locked');
   });
 
   it('survives a map deleted in the Atlas', () => {
@@ -217,6 +231,12 @@ describe('tying a Studio map to its page', () => {
   it('offers to tie a Studio map to the page with its name', () => {
     city('città-alta'.normalize('NFD'), 'Città Alta');
     named('città alta');
+    expect(only('dm').tie).toEqual({ page: 'città-alta', title: 'Città Alta' });
+  });
+
+  it('folds accents too', () => {
+    city('città-alta', 'Città Alta');
+    named('Citta Alta');
     expect(only('dm').tie).toEqual({ page: 'città-alta', title: 'Città Alta' });
   });
 

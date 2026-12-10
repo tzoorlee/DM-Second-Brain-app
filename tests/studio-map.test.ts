@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hasMaps, MAP_STEPS } from '../src/app/utils/map-steps';
-import { mapKind, mapState, noPageYet, stepMaps } from '../src/app/components/studio/studio-map';
+import { canChange, mapKind, mapState, noPageYet, stepMaps } from '../src/app/components/studio/studio-map';
 import type { AtlasView, MapView } from '../src/app/utils/atlas';
 
 const map = (over: Partial<MapView>): MapView => ({ id: 'a', name: 'A', place: null, v: 1, up: null, pins: [], above: true, labels: [], ...over });
@@ -47,4 +47,9 @@ describe('the Studio Map tab', () => {
     expect(noPageYet(map({}))).toBe(false);
     expect(noPageYet(undefined)).toBe(false);
   });
+
+  it('lets a map change only while it is open or being corrected', () => {
+    expect(['open', 'correcting', 'locked-correctable', 'locked', 'history'].filter(s => canChange(s as never))).toEqual(['open', 'correcting']);
+  });
+
 });
