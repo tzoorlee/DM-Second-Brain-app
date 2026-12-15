@@ -2,9 +2,9 @@ import type { Choice } from '../../utils/generate/choice';
 import type { Drawn } from './DrawPanel';
 
 // What the Generate panel offers first: a village is a city of its own size, apart
-export const WHATS = ['region', 'village', 'city', 'castle', 'building'] as const;
+export const WHATS = ['region', 'village', 'city', 'castle', 'building', 'dungeon'] as const;
 export type What = (typeof WHATS)[number];
-export const WHAT_NAMES: Record<What, string> = { region: 'A region', village: 'A village', city: 'A town or city', castle: 'A castle', building: 'A building' };
+export const WHAT_NAMES: Record<What, string> = { region: 'A region', village: 'A village', city: 'A town or city', castle: 'A castle', building: 'A building', dungeon: 'A dungeon' };
 
 export const whatOf = (c: Choice): What => (c.what === 'city' && c.size === 'village' ? 'village' : c.what);
 
@@ -20,12 +20,15 @@ export function choiceOfWhat(what: What): Choice {
       return { what: 'castle', moat: 'any' };
     case 'building':
       return { what: 'building', kind: 'tavern', craft: null, size: 'medium' };
+    case 'dungeon':
+      return { what: 'dungeon', theme: 'any', size: 'medium', levels: 'any' };
   }
 }
 
 // From what a place's card knows: its type, and what the DM said it is. Never the AI.
 export function choiceFromPage(type: string | undefined, as: Drawn): Choice {
   if (type?.toLowerCase() === 'city') return choiceOfWhat('city');
+  if (type?.toLowerCase() === 'dungeon') return choiceOfWhat('dungeon');
   return choiceOfWhat(as === 'castle' ? 'castle' : 'building');
 }
 

@@ -10,7 +10,8 @@ import { newSeed } from '../../utils/watabou';
 import { atlasApi, imageUrl } from '../atlas/api';
 import { choiceOfWhat } from '../atlas/generate-choice';
 import GeneratePanel from '../atlas/GeneratePanel';
-import { saveCity, saveInterior, saveRegion } from '../atlas/region-picture';
+import { saveCity, saveDungeon, saveInterior, saveRegion } from '../atlas/region-picture';
+import { drawDungeon } from '../../utils/dungeon/draw';
 import { canChange, mapKind, mapState, stepMaps } from './studio-map';
 
 interface StudioMapProps {
@@ -34,7 +35,7 @@ interface Proposal {
   notes: string[];
 }
 
-const svgOf = (m: Generated) => (m.map === 'region' ? drawRegion(m.geography) : m.map === 'city' ? drawCity(m.plan) : drawInterior(m.plan));
+const svgOf = (m: Generated) => (m.map === 'region' ? drawRegion(m.geography) : m.map === 'city' ? drawCity(m.plan) : m.map === 'dungeon' ? drawDungeon(m.plan) : drawInterior(m.plan));
 const svgUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
 async function readPlan(map: MapView): Promise<Generated | null> {
@@ -49,6 +50,7 @@ async function save(map: { id: string | null; name: string; studio?: number; wor
   const target = { ...map, place: null };
   if (made.map === 'region') return saveRegion(target, made.geography);
   if (made.map === 'city') return saveCity(target, made.plan);
+  if (made.map === 'dungeon') return saveDungeon(target, made.plan);
   return saveInterior(target, made.plan);
 }
 
@@ -142,7 +144,7 @@ export default function StudioMap({ step, aiAvailable, stamp, selected, onSelect
       } else if (now.map === 'city') {
         const idea = await atlasApi.matchCityDraft(step, m.name, now.plan);
         setProposal({ id: m.id, made: { map: 'city', plan: idea.plan }, notes: idea.dropped });
-      } else {
+      } else if (now.map === 'building') {
         const idea = await atlasApi.matchInteriorDraft(step, m.name, now.plan);
         if (!idea.plan) throw new Error(idea.notBuilding ?? idea.castle ?? 'The AI could not draw this building.');
         setProposal({ id: m.id, made: { map: 'building', plan: idea.plan }, notes: idea.dropped });

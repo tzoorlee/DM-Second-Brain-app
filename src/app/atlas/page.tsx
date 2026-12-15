@@ -398,13 +398,15 @@ function Atlas() {
     if (empty) {
       if (choice.what === 'region') openLand({ id: map.id, name: map.name, place: map.place });
       else if (choice.what === 'building') openInterior(map, null, defaultInterior(choice.kind, newSeed()));
+      // Dungeons open in their own editor (next commit)
+      else if (choice.what === 'dungeon') return;
       else openCity(map, null, choice.what === 'castle' ? 'castle' : 'medium');
       return;
     }
     const made = generate(choice, newSeed());
     if (made.map === 'region') openLand({ id: map.id, name: map.name, place: map.place }, undefined, made.geography);
     else if (made.map === 'city') openCity(map, null, made.plan.size, made.plan);
-    else openInterior(map, null, made.plan);
+    else if (made.map === 'building') openInterior(map, null, made.plan);
   };
 
   // From a place's card: what it knows sets the choices; its own picture, if any, is replaced

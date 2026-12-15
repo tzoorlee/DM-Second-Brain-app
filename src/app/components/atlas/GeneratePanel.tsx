@@ -6,6 +6,7 @@ import { newSeed } from '../../utils/watabou';
 import { BUILDING_SIZES, BUILDINGS, CRAFTS } from '../../utils/interior/plan';
 import { GROUNDS } from '../../utils/region/geography';
 import { WATER } from '../../utils/city/plan';
+import { DUNGEON_SIZES, LEVELS_BY_SIZE, THEMES } from '../../utils/dungeon/plan';
 import { choiceOfWhat, What, WHAT_NAMES, whatOf, WHATS } from './generate-choice';
 
 interface GeneratePanelProps {
@@ -62,6 +63,20 @@ export default function GeneratePanel({ value, onChange, whats = WHATS }: Genera
           <Pick label="Kind" value={value.kind} options={BUILDINGS} onChange={kind => onChange({ ...value, kind, craft: kind === 'workshop' ? (value.craft ?? 'smith') : null })} />
           {value.kind === 'workshop' && <Pick label="Craft" value={value.craft ?? 'smith'} options={CRAFTS} onChange={craft => onChange({ ...value, craft })} />}
           <Pick label="Size" value={value.size} options={BUILDING_SIZES} onChange={size => onChange({ ...value, size })} />
+        </>
+      )}
+      {value.what === 'dungeon' && (
+        <>
+          <Pick label="Theme" value={value.theme} options={['any', ...THEMES]} onChange={theme => onChange({ ...value, theme })} />
+          <Pick label="Size" value={value.size} options={DUNGEON_SIZES} onChange={size => onChange({ ...value, size, levels: 'any' })} />
+          {LEVELS_BY_SIZE[value.size][0] !== LEVELS_BY_SIZE[value.size][1] && (
+            <Pick
+              label="Levels"
+              value={String(value.levels)}
+              options={['any', ...Array.from({ length: LEVELS_BY_SIZE[value.size][1] - LEVELS_BY_SIZE[value.size][0] + 1 }, (_, i) => String(LEVELS_BY_SIZE[value.size][0] + i))]}
+              onChange={levels => onChange({ ...value, levels: levels === 'any' ? 'any' : (Number(levels) as 1 | 2 | 3 | 4) })}
+            />
+          )}
         </>
       )}
     </div>
