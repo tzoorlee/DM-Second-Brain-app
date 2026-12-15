@@ -42,14 +42,23 @@ function blocks(body: string): PageLine[] {
   return out;
 }
 
+// A room's name without the article it starts with: the page writes "della Sala dei Registri"
+// of the room "La Sala dei Registri"
+const ARTICLE = /^(?:the|an?|il|lo|la|i|gli|le|un|una|uno|el|los|las|les|der|die|das|den|dem|des)\s+|^(?:l|un|d|dell|all|nell|sull)['’]\s*/;
+const bare = (name: string) => {
+  const plain = plainName(name);
+  const short = plain.replace(ARTICLE, '');
+  return short || plain;
+};
+
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const names = (text: string, name: string) => new RegExp(`(?:^|[^\\p{L}\\p{N}])${escape(name)}(?:$|[^\\p{L}\\p{N}])`, 'u').test(text);
 
 export function roomLines(body: string, rooms: { id: string; name: string }[], roomId: string): PageLine[] {
   const own = rooms.find(r => r.id === roomId);
-  const mine = own ? plainName(own.name) : '';
+  const mine = own ? bare(own.name) : '';
   if (!mine) return [];
-  const all = [...new Set(rooms.map(r => plainName(r.name)).filter(Boolean))];
+  const all = [...new Set(rooms.map(r => bare(r.name)).filter(Boolean))];
   return blocks(body).filter(block => {
     const text = plainName(block.text);
     if (!names(text, mine)) return false;

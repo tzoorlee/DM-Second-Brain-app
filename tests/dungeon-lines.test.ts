@@ -59,6 +59,14 @@ describe('page lines of a room', () => {
     expect(roomLines(page, rooms, 'r6').map(l => l.heading)).toEqual(['']);
   });
 
+  it('finds a room named with its article where the page uses another', () => {
+    const body = '## Secrets (DM only)\n- Dietro gli scaffali della Sala dei Registri c\'è una porta.\n- L\'Ossario è allagato.';
+    const named = [{ id: 'r1', name: 'La Sala dei Registri' }, { id: 'r2', name: "L'Ossario" }, { id: 'r3', name: 'The Well' }];
+    expect(roomLines(body, named, 'r1')).toHaveLength(1);
+    expect(roomLines(body, named, 'r2')).toHaveLength(1);
+    expect(roomLines('- A well, dry.', named, 'r3')).toHaveLength(1);
+  });
+
   it('finds nothing for a room with no name, or one not in the list', () => {
     expect(roomLines(page, rooms, 'r7')).toEqual([]);
     expect(roomLines(page, rooms, 'r99')).toEqual([]);

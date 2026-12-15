@@ -10,6 +10,7 @@ import type { Seen } from '../../utils/dungeon/check';
 import type { PageLine } from '../../utils/dungeon/lines';
 import type { DungeonPlan, DungeonPlay } from '../../utils/dungeon/plan';
 import type { PlayChange } from '../../utils/dungeon/play';
+import type { DungeonProposal } from '../../utils/dungeon-ai';
 import type { Geography } from '../../utils/region/geography';
 import type { Drawing } from '../../utils/watabou';
 import type { SecretsMode } from '../secrets-mode';
@@ -54,6 +55,8 @@ export const atlasApi = {
     post<{ id: string }>('/api/atlas/interior', { action: 'save', ...building }),
   saveCity: (city: { id: string | null; studio?: number; world?: boolean; name: string; place: string | null; plan: CityPlan; image: string; playersImage: string; playersKey: string; replace: boolean }) =>
     post<{ id: string }>('/api/atlas/city', { action: 'save', ...city }),
+  proposeDungeon: (place: string, current: DungeonPlan | null, request: string | null, match = false) => post<DungeonProposal>('/api/atlas/dungeon/propose', { place, current, request, match }),
+  matchDungeonDraft: (step: number, name: string, current: DungeonPlan) => post<DungeonProposal>('/api/atlas/dungeon/propose', { place: null, draft: { step, name }, current, request: null, match: true }),
   readDungeon: (id: string) => answer<{ plan: DungeonPlan; play: DungeonPlay }>(fetch(`/api/atlas/dungeon?${new URLSearchParams({ id, mode: 'dm' })}`)),
   playersDungeon: (plan: DungeonPlan, id: string | null) => post<{ seen: Seen; key: string }>('/api/atlas/dungeon', { action: 'players', plan, id }),
   saveDungeon: (dungeon: { id: string | null; studio?: number; world?: boolean; name: string; place: string | null; plan: DungeonPlan; image: string; playersImage: string; playersKey: string; replace: boolean }) =>
