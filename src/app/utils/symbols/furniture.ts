@@ -8,7 +8,7 @@ export const FURNITURE_IDS = [
   'altar', 'pew', 'statue', 'pillar', 'rug', 'desk', 'bookcase', 'weapon-rack', 'stall', 'hay',
   'stairs', 'trapdoor', 'well', 'cart', 'door', 'secret-door', 'window',
   // Dungeons
-  'sarcophagus', 'bones', 'rubble', 'brazier', 'cage', 'chains', 'pool', 'bedroll', 'campfire', 'shaft', 'ladder', 'portcullis',
+  'sarcophagus', 'bones', 'rubble', 'brazier', 'cage', 'chains', 'pool', 'bedroll', 'campfire', 'shaft', 'ladder', 'portcullis', 'throne',
 ] as const;
 export type Furniture = (typeof FURNITURE_IDS)[number];
 
@@ -111,6 +111,7 @@ export const FURNITURE: Record<Exclude<Furniture, 'well'>, { size: number; body:
   },
   shaft: { size: 22, body: `<circle r="9" fill="${STONE}" ${line}/><circle r="7" fill="#2a2520" ${thin}/><circle r="4" fill="#15120f"/><path d="M-7 0A7 7 0 0 1 0 -7" fill="none" stroke="#5d5348" stroke-width=".6"/>` },
   ladder: { size: 26, body: `<path d="M-3.5 -9.5V9.5M3.5 -9.5V9.5" stroke="${DARK}" stroke-width="1.3"/><path d="${[-7, -3.5, 0, 3.5, 7].map(y => `M-3.5 ${y}H3.5`).join('')}" stroke="${WOOD}" stroke-width="1"/>` },
+  throne: { size: 18, body: `${rect(-8, -9, 16, 6, '#8f4a3f')}${rect(-7, -3, 14, 11, '#b5654a')}${rect(-5, -2, 10, 8, '#d9b85c', thin)}${rect(-9, -4, 2.5, 11, DARK, thin)}${rect(6.5, -4, 2.5, 11, DARK, thin)}` },
   // An opening: across a wall, like a door
   portcullis: { size: 22, body: `<path d="M-9 -2.5H9V2.5H-9Z" fill="#e9e0c9"/><path d="M-9 0H9" stroke="${IRON}" stroke-width="1.2"/><path d="${[-7, -3.5, 0, 3.5, 7].map(x => `M${x} -2V2`).join('')}" stroke="${IRON}" stroke-width=".9"/>` },
 };
