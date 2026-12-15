@@ -317,15 +317,28 @@ function readDungeonPlan(id: string): DungeonPlan {
   }
 }
 
-// What the party found, of rooms still in the plan. None before the first click.
-function readPlayOf(id: string, plan: DungeonPlan): DungeonPlay {
+// What the party found, as saved: rooms removed from the plan stay in it, for a version that
+// brings them back. None before the first click.
+function readRawPlay(id: string): DungeonPlay {
   const abs = path.join(getCampaignRoot(), playFile(id));
   if (!fs.existsSync(abs)) return emptyPlay();
   try {
-    return cleanPlay(DungeonPlaySchema.parse(JSON.parse(fs.readFileSync(abs, 'utf-8'))), plan);
+    return DungeonPlaySchema.parse(JSON.parse(fs.readFileSync(abs, 'utf-8')));
   } catch {
     throw new CampaignError(`${playFile(id)} can't be read: fix it, or move it away to start the exploration again.`, 500);
   }
+}
+
+// What the party found, of rooms and ways in the plan
+const readPlayOf = (id: string, plan: DungeonPlan): DungeonPlay => cleanPlay(readRawPlay(id), plan);
+
+// The play once `plan` replaces `before`: a room or way new to the plan was never explored or
+// found, even when it takes the id of one removed
+function withoutNew(play: DungeonPlay, before: DungeonPlan, plan: DungeonPlan): DungeonPlay {
+  const was = new Set([...roomsOf(before).map(r => r.id), ...before.ways.map(w => w.id)]);
+  const fresh = new Set([...roomsOf(plan).map(r => r.id), ...plan.ways.map(w => w.id)].filter(x => !was.has(x)));
+  const keep = (ids: string[]) => ids.filter(x => !fresh.has(x));
+  return { version: 1, explored: keep(play.explored), known: keep(play.known), found: keep(play.found) };
 }
 
 // Of what the players' picture of a dungeon is drawn from: the plan without names, and what
@@ -431,7 +444,8 @@ function interiorParts(map: StoredMap, mode: SearchMode, isPublic: (page: string
 // The names over a dungeon, its pins, and where players see them: their picture has only
 // the levels they reached, so the levels move
 function dungeonParts(map: StoredMap, mode: SearchMode) {
-  const none = { labels: [] as LabelView[], unplanned: [] as string[], at: (pin: { page: string; x: number; y: number }) => ({ x: pin.x, y: pin.y }), unseen: new Set<string>(), explored: 0, rooms: 0 };
+  // When the dungeon can't be read, players get none of its pins
+  const none = { labels: [] as LabelView[], unplanned: [] as string[], at: (pin: { page: string; x: number; y: number }) => ({ x: pin.x, y: pin.y }), unseen: new Set(map.pins.map(p => p.page)), explored: 0, rooms: 0 };
   if (!map.dungeon) return none;
   let plan: DungeonPlan;
   let play: DungeonPlay;
@@ -447,9 +461,10 @@ function dungeonParts(map: StoredMap, mode: SearchMode) {
   const frames = plan.levels.map((l, i) => ({ id: l.id, i })).filter(l => !levels || levels.includes(l.id));
   const rooms = roomsOf(plan).filter(r => mode === 'dm' || (seen.rooms.includes(r.id) && known.has(r.id)));
   const labels: LabelView[] = [
-    ...frames.map(({ id, i }) => {
+    // Players count only the levels they reached: a secret one between leaves no gap
+    ...frames.map(({ id, i }, k) => {
       const [x, y] = dungeonPoint(plan, id, [50, 0], levels);
-      return { id, name: levelName(i), kind: 'floor' as const, x: Math.round(x * 10) / 10, y: Math.max(1, Math.round((y - 4) * 10) / 10) };
+      return { id, name: levelName(levels ? k : i), kind: 'floor' as const, x: Math.round(x * 10) / 10, y: Math.max(1, Math.round((y - 4) * 10) / 10) };
     }),
     ...rooms.flatMap(r => {
       if (!r.name) return [];
@@ -461,8 +476,8 @@ function dungeonParts(map: StoredMap, mode: SearchMode) {
   return {
     labels,
     unplanned: map.pins.filter(pin => !pins.some(p => p.page === pin.page)).map(pin => pin.page),
-    // Pages of rooms players haven't seen: no pin for them
-    unseen: new Set(pins.filter(p => !seen.rooms.includes(p.room)).map(p => p.page)),
+    // Pages of rooms players haven't seen, and pins in no room: no pin for them
+    unseen: new Set([...pins.filter(p => !seen.rooms.includes(p.room)).map(p => p.page), ...map.pins.filter(pin => !pins.some(p => p.page === pin.page)).map(pin => pin.page)]),
     explored: play.explored.length,
     rooms: roomsOf(plan).length,
     at: (pin: { page: string; x: number; y: number }) => {
@@ -1064,7 +1079,8 @@ export function readPlay(id: string | null): DungeonPlay {
 
 // What players may be shown of a plan, with what the party found in the saved map
 export function playersDungeon(plan: DungeonPlan, id: string | null): { seen: Seen; key: string } {
-  const play = id === null ? emptyPlay() : cleanPlay(readPlay(id), plan);
+  const saved = id === null ? null : readAtlas().maps.find(m => m.id === id);
+  const play = saved?.dungeon ? cleanPlay(withoutNew(readRawPlay(id!), readDungeonPlan(id!), plan), plan) : emptyPlay();
   const seen = seenByPlayers(plan, play);
   return { seen, key: dungeonKey(plan, seen) };
 }
@@ -1073,13 +1089,14 @@ export function playersDungeon(plan: DungeonPlan, id: string | null): { seen: Se
 export function setPlayOf(id: string, change: PlayChange): { play: DungeonPlay; seen: Seen; key: string; outdated: boolean } {
   const { map } = openDungeon(id);
   const plan = readDungeonPlan(id);
-  let play: DungeonPlay;
+  let raw: DungeonPlay;
   try {
-    play = setPlay(readPlayOf(id, plan), plan, change);
+    raw = setPlay(readRawPlay(id), plan, change);
   } catch (e) {
     throw new CampaignError((e as Error).message, 400);
   }
-  writeFileAtomic(resolveInCampaign(playFile(id)), JSON.stringify(play, null, 2) + '\n');
+  writeFileAtomic(resolveInCampaign(playFile(id)), JSON.stringify(raw, null, 2) + '\n');
+  const play = cleanPlay(raw, plan);
   const seen = seenByPlayers(plan, play);
   const key = dungeonKey(plan, seen);
   return { play, seen, key, outdated: !map.playersImage || map.dungeon!.key !== key };
@@ -1169,6 +1186,9 @@ export function saveDungeon({ id, name, place, plan, image, playersImage, player
     saveAtlas(atlas);
   }
   writeFileAtomic(resolveInCampaign(dungeonFile(mapId)), JSON.stringify(plan, null, 2) + '\n');
+  // New rooms start unexplored; a new dungeon on the map starts with nothing found
+  if (old?.dungeon && before) writeFileAtomic(resolveInCampaign(playFile(mapId)), JSON.stringify(withoutNew(readRawPlay(mapId), before, plan), null, 2) + '\n');
+  else if (!old?.dungeon) fs.rmSync(resolveInCampaign(playFile(mapId)), { force: true });
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.image}`), image);
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.playersImage}`), playersImage);
   if (old) keepHistory(old, map);
