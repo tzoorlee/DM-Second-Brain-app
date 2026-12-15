@@ -152,11 +152,16 @@ class Grid {
 
 type Side = 'n' | 's' | 'e' | 'w';
 
-// Where a way leaves a room, towards the other: the door on the wall, and the first free cell
-function doorOf(c: Cells, toward: [number, number]): { side: Side; cell: [number, number]; at: Point } {
+// Where a way leaves a room, towards the other: the door on the wall, and the first free cell.
+// A side that already has doors gives way to another facing the other room nearly as well.
+function doorOf(c: Cells, toward: [number, number], doors: Record<Side, number>): { side: Side; cell: [number, number]; at: Point } {
   const [cx, cy] = [(c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2];
   const [dx, dy] = [toward[0] - cx, toward[1] - cy];
-  const side: Side = Math.abs(dx) / (c.x1 - c.x0) >= Math.abs(dy) / (c.y1 - c.y0) ? (dx >= 0 ? 'e' : 'w') : dy >= 0 ? 's' : 'n';
+  const length = Math.hypot(dx, dy) || 1;
+  const facing: Record<Side, number> = { e: dx / length, w: -dx / length, s: dy / length, n: -dy / length };
+  const score = (s: Side) => facing[s] - 0.7 * doors[s];
+  const side = (['e', 'w', 's', 'n'] as Side[]).reduce((best, s) => (score(s) > score(best) ? s : best), 'e' as Side);
+  doors[side]++;
   const along = (lo: number, hi: number, want: number) => Math.max(lo + 1, Math.min(hi - 2, Math.floor(want)));
   if (side === 'e' || side === 'w') {
     const y = along(c.y0, c.y1, toward[1]);
@@ -352,6 +357,8 @@ export function buildDungeon(plan: DungeonPlan): BuiltLevel[] {
       const c = cells.get(id)!;
       return [(c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2];
     };
+    const sides = new Map<string, Record<Side, number>>();
+    const sidesOf = (id: string) => sides.get(id) ?? sides.set(id, { n: 0, s: 0, e: 0, w: 0 }).get(id)!;
     const dig = (w: (typeof plan.ways)[number]) => {
       if (DOWN_WAYS.includes(w.kind)) {
         const ends = [w.from, w.to].filter(id => here.has(id)).map(id => {
@@ -366,8 +373,8 @@ export function buildDungeon(plan: DungeonPlan): BuiltLevel[] {
       }
       if (!here.has(w.from) || !here.has(w.to)) return;
       const [a, b] = [cells.get(w.from)!, cells.get(w.to)!];
-      const da = doorOf(a, centre(w.to));
-      const db = doorOf(b, centre(w.from));
+      const da = doorOf(a, centre(w.to), sidesOf(w.from));
+      const db = doorOf(b, centre(w.from), sidesOf(w.to));
       const found = route(grid, da.cell, db.cell, w.secret);
       if (!found) cramped.push(w.id);
       const path = found ? line(found, da.at, db.at) : [da.at, [da.at[0], db.at[1]] as Point, db.at];
