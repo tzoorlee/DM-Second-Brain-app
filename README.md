@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.24.0-blue)
+![version](https://img.shields.io/badge/version-0.26.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -366,10 +366,32 @@ The app never writes wiki pages: a keep without a page is drawn, but can't be op
 - The map shows no people: it is a picture everybody shares while you tell the story, not a
   board for tokens.
 
+**Dungeons**: on the card of a page of type dungeon, **Draw its map → Draw it here** draws it. The
+AI reads the page and proposes the levels, the sections (the parts of a level as the page reads
+them) and the rooms, named as the page names them, with the ways between them: doors, corridors,
+and stairs, shafts or ladders between levels. What is under *Secrets (DM only)* becomes secret
+rooms and ways. The app draws corridors around the rooms, doors, stairs and furniture, with every
+level side by side; drag a room's name, add ways and levels in the side list, or **Start by hand**.
+A crypt, a ruin, a temple, a lair or a sewer: the theme sets the usual rooms. Catacombs under a
+temple or a city's sewers are a dungeon page of their own, located in the temple or the city.
+
+- **At the table**, the dungeon's map shows every room of every level, sections tinted. Click a
+  room: beside the map, the lines of the dungeon's page that name it, under their headings, the
+  DM-only ones in red. A line goes to the most specific name in it ("Cripta inferiore" before
+  "Cripta"); case, accents and a leading article don't count.
+- **Explore and show** marks the room explored and shows players the new picture, in one click.
+  **Explored**, **Name known** and **Found** (for a secret room or way) change what the party found
+  without showing it; the map then offers to draw it again.
+- Players see only the rooms explored, and the start of each way out of them, the same length for
+  every way: nothing tells where it goes. A secret room or way leaves no trace until it is found.
+  Levels not reached are not drawn.
+- What the party found is apart from the drawing, in `<id>-play.json`: it changes on a locked map,
+  never makes a version, and stays when a version comes back.
+
 **Generate**: a map in a few seconds, with no AI, for the place you are improvising at the table
 or the world you are still writing. **+ Map → Generate**, or **Draw its map → Generate** on a
-card: choose a region, a village, a town or city, a castle or a building, and a few choices (size,
-water, walls, ground, coast, kind of building); each click gives another map. In an editor,
+card: choose a region, a village, a town or city, a castle, a building or a dungeon, and a few choices
+(size, water, walls, ground, coast, kind of building, theme, levels); each click gives another map. In an editor,
 **Generate again** draws a new one from the same choices, and asks first when you changed the map.
 A generated map is saved like any other: DM only, until you tick it for players.
 
@@ -402,9 +424,10 @@ the name starts empty. The generators are Watabou's work and free to use: the ma
 adventures, commercial ones too, but the author asks not to sell the maps themselves. Thank you, Watabou!
 
 Maps are stored in the campaign, in `output/maps/` (`atlas.json`, the pictures
-and, for a region, a city or a building, what it is drawn from: `<id>-land.json`, `<id>-city.json`,
-`<id>-interior.json`). The ingest doesn't read them; the AI gets a region's land, a city's plan or
-a building's plan only when you ask for a change or for what is new, and a Studio map's plan with
+and, for a region, a city, a building or a dungeon, what it is drawn from: `<id>-land.json`,
+`<id>-city.json`, `<id>-interior.json`, `<id>-dungeon.json`, and what the party found in a dungeon,
+`<id>-play.json`). The ingest doesn't read them; the AI gets a region's land, a city's plan, a
+building's or a dungeon's plan only when you ask for a change or for what is new, and a Studio map's plan with
 its step's draft when you ask it to match the draft. Also, a new campaign made from this world doesn't get them.
 
 ## API
@@ -432,6 +455,11 @@ Campaigns are named by their folder name (the *id*), never by a path.
 - `/api/atlas/city` and `/api/atlas/city/propose` do the same for a city's plan (`place` is the
   city's page), `/api/atlas/interior` and `/api/atlas/interior/propose` for a building's plan.
   A building's proposal has `notBuilding`, a sentence, and no plan when the page is not one.
+  `/api/atlas/dungeon` (`GET` with `id` and `mode=dm` gives the plan and what the party found;
+  `POST` answers what players may see, saves, or saves the players' `picture`) and
+  `/api/atlas/dungeon/propose` do the same for a dungeon, with `notDungeon`.
+  `POST /api/atlas/dungeon/play` marks a room `explored` or `known`, or a secret `found`;
+  `GET /api/atlas/dungeon/lines` (`id`, `room`, `mode=dm`) gives the page lines of a room.
   With `match: true` and the map in `current`, a proposal fits the map to the wiki (Make it match the wiki).
 - `GET /api/atlas` returns the maps and pins for a `mode`; `POST /api/atlas` changes them.
   `/api/atlas/image` reads a map's picture (`GET` with `id`, `mode` and `for`), adds a map
