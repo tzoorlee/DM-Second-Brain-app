@@ -6,6 +6,10 @@ import type { Proposal } from '../../utils/region-ai';
 import type { CityPlan } from '../../utils/city/plan';
 import type { InteriorProposal } from '../../utils/interior-ai';
 import type { InteriorPlan } from '../../utils/interior/plan';
+import type { Seen } from '../../utils/dungeon/check';
+import type { PageLine } from '../../utils/dungeon/lines';
+import type { DungeonPlan, DungeonPlay } from '../../utils/dungeon/plan';
+import type { PlayChange } from '../../utils/dungeon/play';
 import type { Geography } from '../../utils/region/geography';
 import type { Drawing } from '../../utils/watabou';
 import type { SecretsMode } from '../secrets-mode';
@@ -50,6 +54,13 @@ export const atlasApi = {
     post<{ id: string }>('/api/atlas/interior', { action: 'save', ...building }),
   saveCity: (city: { id: string | null; studio?: number; world?: boolean; name: string; place: string | null; plan: CityPlan; image: string; playersImage: string; playersKey: string; replace: boolean }) =>
     post<{ id: string }>('/api/atlas/city', { action: 'save', ...city }),
+  readDungeon: (id: string) => answer<{ plan: DungeonPlan; play: DungeonPlay }>(fetch(`/api/atlas/dungeon?${new URLSearchParams({ id, mode: 'dm' })}`)),
+  playersDungeon: (plan: DungeonPlan, id: string | null) => post<{ seen: Seen; key: string }>('/api/atlas/dungeon', { action: 'players', plan, id }),
+  saveDungeon: (dungeon: { id: string | null; studio?: number; world?: boolean; name: string; place: string | null; plan: DungeonPlan; image: string; playersImage: string; playersKey: string; replace: boolean }) =>
+    post<{ id: string }>('/api/atlas/dungeon', { action: 'save', ...dungeon }),
+  dungeonPicture: (id: string, playersImage: string, playersKey: string, show: boolean) => post<{ ok: true }>('/api/atlas/dungeon', { action: 'picture', id, playersImage, playersKey, show }),
+  setPlay: (id: string, change: PlayChange) => post<{ play: DungeonPlay; seen: Seen; key: string; outdated: boolean }>('/api/atlas/dungeon/play', { id, change }),
+  roomLines: (id: string, room: string) => answer<{ lines: PageLine[]; page: string | null }>(fetch(`/api/atlas/dungeon/lines?${new URLSearchParams({ id, room, mode: 'dm' })}`)),
   suggest: (page: string) => post<Suggestion>('/api/atlas/suggest', { page }),
 };
 
