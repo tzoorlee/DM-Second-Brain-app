@@ -37,6 +37,7 @@ describe('the Studio Map tab', () => {
     expect(mapKind(map({ region: { outdated: false } }))).toBe('region');
     expect(mapKind(map({ city: { outdated: false, unplanned: [] } }))).toBe('city');
     expect(mapKind(map({ interior: { outdated: false, unplanned: [] } }))).toBe('building');
+    expect(mapKind(map({ dungeon: { outdated: false, explored: 0, rooms: 5, unplanned: [] } }))).toBe('dungeon');
     expect(mapKind(map({}))).toBeNull();
   });
 

@@ -7,6 +7,9 @@ import {
 import { defaultCity } from '../src/app/utils/city/check';
 import type { CityPlan } from '../src/app/utils/city/plan';
 import type { Geography } from '../src/app/utils/region/geography';
+import { dungeonKey, readDungeon, readPlay, saveDungeon, setPlayOf } from '../src/app/utils/atlas';
+import { defaultDungeon, seenByPlayers } from '../src/app/utils/dungeon/check';
+import { DungeonPlan, emptyPlay } from '../src/app/utils/dungeon/plan';
 import { isolateEnv, makeCampaign, makeTempDir, writePage } from './helpers';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
@@ -132,6 +135,23 @@ describe('Studio maps locked on approval', () => {
     const copy = JSON.parse(fs.readFileSync(path.join(root, `output/maps/${id}@1-city.json`), 'utf-8'));
     expect(copy.seed).toBe(MOVED.seed);
     expect(readCity(id).seed).toBe(MOVED.seed);
+  });
+
+  it('locks a Studio dungeon on approval and corrects it before play, leaving the play alone', () => {
+    const D: DungeonPlan = defaultDungeon('crypt', 5);
+    const dungeonInput = (plan: DungeonPlan, id: string | null = null) =>
+      ({ id, name: 'La Cripta', place: null, plan, image: PNG, playersImage: JPG, playersKey: dungeonKey(plan, seenByPlayers(plan, id ? readPlay(id) : emptyPlay())), replace: false });
+    const id = saveDungeon({ ...dungeonInput(D), studio: 7 });
+    lockStudioMaps(7);
+    expect(stored().locked).toBe(true);
+    setPlayOf(id, { what: 'explored', id: 'r1', on: true });
+    unlockMap(id);
+    saveDungeon(dungeonInput({ ...D, seed: D.seed + 1 }, id));
+    finishCorrection(id);
+    expect(stored().versions).toHaveLength(1);
+    expect(readDungeon(id).seed).toBe(D.seed + 1);
+    expect(JSON.parse(fs.readFileSync(path.join(root, `output/maps/${id}@1-dungeon.json`), 'utf-8')).seed).toBe(D.seed + 1);
+    expect(readPlay(id).explored).toEqual(['r1']);
   });
 
   it('also finishes a correction on approval', () => {

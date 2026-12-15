@@ -43,6 +43,7 @@ async function readPlan(map: MapView): Promise<Generated | null> {
   if (kind === 'region') return { map: 'region', geography: await atlasApi.readRegion(map.id) };
   if (kind === 'city') return { map: 'city', plan: await atlasApi.readCity(map.id) };
   if (kind === 'building') return { map: 'building', plan: await atlasApi.readInterior(map.id) };
+  if (kind === 'dungeon') return { map: 'dungeon', plan: (await atlasApi.readDungeon(map.id)).plan };
   return null;
 }
 
@@ -148,6 +149,10 @@ export default function StudioMap({ step, aiAvailable, stamp, selected, onSelect
         const idea = await atlasApi.matchInteriorDraft(step, m.name, now.plan);
         if (!idea.plan) throw new Error(idea.notBuilding ?? idea.castle ?? 'The AI could not draw this building.');
         setProposal({ id: m.id, made: { map: 'building', plan: idea.plan }, notes: idea.dropped });
+      } else {
+        const idea = await atlasApi.matchDungeonDraft(step, m.name, now.plan);
+        if (!idea.plan) throw new Error(idea.notDungeon ?? 'The AI could not draw this dungeon.');
+        setProposal({ id: m.id, made: { map: 'dungeon', plan: idea.plan }, notes: idea.dropped });
       }
     });
 

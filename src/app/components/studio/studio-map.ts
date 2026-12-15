@@ -16,8 +16,8 @@ export function mapState(map: MapView): MapState {
 }
 
 // What a drawn map was drawn from
-export const mapKind = (map: MapView): 'region' | 'city' | 'building' | null =>
-  map.region ? 'region' : map.city ? 'city' : map.interior ? 'building' : null;
+export const mapKind = (map: MapView): 'region' | 'city' | 'building' | 'dungeon' | null =>
+  map.region ? 'region' : map.city ? 'city' : map.interior ? 'building' : map.dungeon ? 'dungeon' : null;
 
 // A map made in the World Studio for a place whose page the ingest hasn't written yet. Not the
 // whole world: an Atlas map with no page is the world map, and its editors offer every place.
