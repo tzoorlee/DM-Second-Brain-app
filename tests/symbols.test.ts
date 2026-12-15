@@ -19,6 +19,7 @@ const balanced = (svg: string) => {
   return stack.length === 0;
 };
 const ids = Object.keys(TOP_SYMBOLS) as TopSymbol[];
+const DUNGEON = ['sarcophagus', 'bones', 'rubble', 'brazier', 'cage', 'chains', 'pool', 'bedroll', 'campfire', 'shaft', 'ladder', 'portcullis', 'throne'];
 
 describe('symbol library', () => {
   it('has the village things and every landmark', () => {
@@ -39,11 +40,22 @@ describe('symbol library', () => {
 
   it('has the furniture of interiors, shown in the catalogue', () => {
     const want = ['table', 'chair', 'bench', 'bed', 'chest', 'wardrobe', 'barrel', 'crate', 'sack', 'shelves', 'hearth', 'oven', 'counter', 'bar', 'anvil', 'forge', 'workbench', 'potters-wheel', 'kiln', 'loom', 'altar', 'pew', 'statue', 'pillar', 'rug', 'desk', 'bookcase', 'weapon-rack', 'stall', 'hay', 'stairs', 'trapdoor', 'well', 'cart', 'door', 'secret-door', 'window'];
-    expect([...FURNITURE_IDS].sort()).toEqual([...want].sort());
+    expect([...FURNITURE_IDS].sort()).toEqual([...want, ...DUNGEON].sort());
     const page = renderToStaticMarkup(Symbols());
     for (const id of FURNITURE_IDS) {
       expect(ids).toContain(id);
       expect(page).toContain(`href="#top-${id}"`);
+    }
+  });
+
+  it('has the furniture of dungeons, clean and in the catalogue', () => {
+    const page = renderToStaticMarkup(Symbols());
+    for (const id of DUNGEON) {
+      expect(ids).toContain(id);
+      expect(page).toContain(`href="#top-${id}"`);
+      const svg = symbolDefs([id as TopSymbol]);
+      expect(balanced(svg)).toBe(true);
+      expect(svg).not.toMatch(/<text|NaN|undefined/);
     }
   });
 

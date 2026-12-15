@@ -7,6 +7,8 @@ export const FURNITURE_IDS = [
   'hearth', 'oven', 'counter', 'bar', 'anvil', 'forge', 'workbench', 'potters-wheel', 'kiln', 'loom',
   'altar', 'pew', 'statue', 'pillar', 'rug', 'desk', 'bookcase', 'weapon-rack', 'stall', 'hay',
   'stairs', 'trapdoor', 'well', 'cart', 'door', 'secret-door', 'window',
+  // Dungeons
+  'sarcophagus', 'bones', 'rubble', 'brazier', 'cage', 'chains', 'pool', 'bedroll', 'campfire', 'shaft', 'ladder', 'portcullis', 'throne',
 ] as const;
 export type Furniture = (typeof FURNITURE_IDS)[number];
 
@@ -18,6 +20,9 @@ const DARK = '#7a5a38';
 const LIGHT = '#c9a878';
 const STONE = '#9c958a';
 const CLOTH = '#8f4a3f';
+const BONE = '#e6dcc4';
+const IRON = '#6f6a66';
+const WATER = '#7d9aa6';
 
 const rect = (x: number, y: number, w: number, h: number, fill: string, style = line) => `<path d="M${x} ${y}h${w}v${h}h${-w}Z" fill="${fill}" ${style}/>`;
 const planks = (x: number, y: number, w: number, h: number, n: number) =>
@@ -79,4 +84,34 @@ export const FURNITURE: Record<Exclude<Furniture, 'well'>, { size: number; body:
   door: { size: 22, body: `<path d="M-9 -2.5H9V2.5H-9Z" fill="#e9e0c9"/><path d="M-9 0A18 18 0 0 1 9 -8" fill="none" ${thin} stroke-dasharray="1 .8"/><path d="M-9 0L7 -8" stroke="${DARK}" stroke-width="1.4"/>` },
   'secret-door': { size: 22, body: `<path d="M-9 -2.5H9V2.5H-9Z" fill="#5d5348"/><path d="M-9 0H9" stroke="#e9e0c9" stroke-width=".9" stroke-dasharray="1.2 1.2"/><path d="M-1 -6h2v2h-2Z" fill="#c0504d"/>` },
   window: { size: 22, body: `<path d="M-9 -2.5H9V2.5H-9Z" fill="#e9e0c9"/><path d="M-9 0H9" stroke="#8fb4cc" stroke-width="1.4"/><path d="M-9 -2.5H9M-9 2.5H9" ${thin}/>` },
+  // Dungeons
+  sarcophagus: {
+    size: 26,
+    body: `<path d="M-5 -9.5H5L7 -6V9.5H-7V-6Z" fill="#bdb5a8" ${line}/><path d="M-4 -7.5H4L5.5 -5V7.5H-5.5V-5Z" fill="#d8d2c8" ${thin}/><path d="M0 -5V5M-2.5 -2h5" ${thin}/>`,
+  },
+  bones: {
+    size: 14,
+    body: `<path d="M-7 -4L5 3M-5 5L6 -5" stroke="${INK}" stroke-width="2.8" stroke-linecap="round"/><path d="M-7 -4L5 3M-5 5L6 -5" stroke="${BONE}" stroke-width="1.8" stroke-linecap="round"/><circle cx="-6" cy="5" r="2.8" fill="${BONE}" ${line}/><circle cx="-6.9" cy="4.6" r=".6" fill="${INK}"/><circle cx="-5.1" cy="4.6" r=".6" fill="${INK}"/>`,
+  },
+  rubble: {
+    size: 26,
+    body: `<path d="M-9 2L-6 -3L-2 -1L-3 4Z" fill="${STONE}" ${line}/><path d="M0 -7L5 -6L4 -1L-1 -2Z" fill="#bdb5a8" ${line}/><path d="M2 2L8 1L9 6L3 8Z" fill="${STONE}" ${line}/><path d="M-6 6L-3 5L-2 8L-5 9Z" fill="#bdb5a8" ${thin}/><circle cx="-1" cy="5" r="1" fill="${STONE}" ${thin}/><circle cx="6" cy="-2.5" r=".8" fill="${STONE}" ${thin}/>`,
+  },
+  brazier: { size: 14, body: `<circle r="8" fill="${IRON}" ${line}/><circle r="5.5" fill="#3f3832" ${thin}/><circle r="3.5" fill="#e08a3a"/><circle r="1.6" fill="#f2d36a"/>` },
+  cage: { size: 24, body: `${rect(-8, -8, 16, 16, '#3f383255')}<path d="M-4 -8V8M0 -8V8M4 -8V8M-8 -4H8M-8 0H8M-8 4H8" stroke="${IRON}" stroke-width=".8"/>${rect(-8, -8, 16, 16, 'none')}` },
+  chains: {
+    size: 14,
+    body: `${[-6, -2, 2, 6].map((y, i) => `<ellipse cx="${i % 2 ? 1 : -1}" cy="${y}" rx="2.4" ry="1.6" fill="none" stroke="${IRON}" stroke-width="1"/>`).join('')}<circle cy="-9" r="1.4" fill="${IRON}"/>`,
+  },
+  pool: { size: 40, body: `<path d="M-9 -2C-9 -8 -2 -9.5 3 -8C9 -6 9.5 0 8 4C6 9 -2 9.5 -6 7C-9 5 -9 2 -9 -2Z" fill="${WATER}" ${line}/><path d="M-5 -1C-3 -2 -1 0 1 -1M0 4C2 3 4 5 6 4" fill="none" stroke="#c9dbe2" stroke-width=".6"/>` },
+  bedroll: { size: 26, body: `${rect(-4, -9, 8, 18, '#7f8f4f')}${rect(-4, -9, 8, 4, '#a8b57a', thin)}<path d="M-4 -1h8M-4 3h8" ${thin}/>` },
+  campfire: {
+    size: 16,
+    body: `${[0, 60, 120, 180, 240, 300].map(a => `<circle cx="${(7 * Math.cos((a * Math.PI) / 180)).toFixed(2)}" cy="${(7 * Math.sin((a * Math.PI) / 180)).toFixed(2)}" r="2" fill="${STONE}" ${thin}/>`).join('')}<path d="M-4 -2L4 2M-4 2L4 -2" stroke="${DARK}" stroke-width="1.4"/><path d="M-3 1C-2 -3 -1 -1 0 -4C1 -1 2 -3 3 1C2 3 -2 3 -3 1Z" fill="#e08a3a" ${thin}/>`,
+  },
+  shaft: { size: 22, body: `<circle r="9" fill="${STONE}" ${line}/><circle r="7" fill="#2a2520" ${thin}/><circle r="4" fill="#15120f"/><path d="M-7 0A7 7 0 0 1 0 -7" fill="none" stroke="#5d5348" stroke-width=".6"/>` },
+  ladder: { size: 26, body: `<path d="M-3.5 -9.5V9.5M3.5 -9.5V9.5" stroke="${DARK}" stroke-width="1.3"/><path d="${[-7, -3.5, 0, 3.5, 7].map(y => `M-3.5 ${y}H3.5`).join('')}" stroke="${WOOD}" stroke-width="1"/>` },
+  throne: { size: 18, body: `${rect(-8, -9, 16, 6, '#8f4a3f')}${rect(-7, -3, 14, 11, '#b5654a')}${rect(-5, -2, 10, 8, '#d9b85c', thin)}${rect(-9, -4, 2.5, 11, DARK, thin)}${rect(6.5, -4, 2.5, 11, DARK, thin)}` },
+  // An opening: across a wall, like a door
+  portcullis: { size: 22, body: `<path d="M-9 -2.5H9V2.5H-9Z" fill="#e9e0c9"/><path d="M-9 0H9" stroke="${IRON}" stroke-width="1.2"/><path d="${[-7, -3.5, 0, 3.5, 7].map(x => `M${x} -2V2`).join('')}" stroke="${IRON}" stroke-width=".9"/>` },
 };

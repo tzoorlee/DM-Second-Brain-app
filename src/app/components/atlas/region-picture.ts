@@ -2,6 +2,9 @@ import { CITY_HEIGHT, CITY_SCALE, CITY_WIDTH, drawCity } from '../../utils/city/
 import type { CityPlan } from '../../utils/city/plan';
 import { drawInterior, INTERIOR_HEIGHT, INTERIOR_WIDTH } from '../../utils/interior/draw';
 import type { InteriorPlan } from '../../utils/interior/plan';
+import type { Seen } from '../../utils/dungeon/check';
+import { drawDungeon, DUNGEON_HEIGHT, DUNGEON_WIDTH } from '../../utils/dungeon/draw';
+import type { DungeonPlan } from '../../utils/dungeon/plan';
 import { drawRegion, HEIGHT, WIDTH } from '../../utils/region/draw';
 import type { Geography } from '../../utils/region/geography';
 import { atlasApi } from './api';
@@ -70,4 +73,24 @@ export async function saveInterior(map: { id: string | null; name: string; place
     return atlasApi.saveInterior({ id: map.id, name: map.name, place: map.place, studio: map.studio, world: map.world, plan, image, playersImage: await interiorPicture(players.plan), playersKey: players.key, replace });
   });
   return id;
+}
+
+const dungeonPicture = (plan: DungeonPlan, seen?: Seen) => toPicture(drawDungeon(plan, { seen }), DUNGEON_WIDTH, DUNGEON_HEIGHT);
+
+// The same for a dungeon: the players' picture shows what the party found in the saved map
+export async function saveDungeon(map: { id: string | null; name: string; place: string | null; studio?: number; world?: boolean }, plan: DungeonPlan, replace = false): Promise<string> {
+  const image = await dungeonPicture(plan);
+  const { id } = await twice(async () => {
+    const players = await atlasApi.playersDungeon(plan, replace ? null : map.id);
+    return atlasApi.saveDungeon({ id: map.id, name: map.name, place: map.place, studio: map.studio, world: map.world, plan, image, playersImage: await dungeonPicture(plan, players.seen), playersKey: players.key, replace });
+  });
+  return id;
+}
+
+// After a click at the table: the players' picture of what the party found, drawn and shown
+export async function showExplored(id: string, plan: DungeonPlan, show = true): Promise<void> {
+  await twice(async () => {
+    const players = await atlasApi.playersDungeon(plan, id);
+    await atlasApi.dungeonPicture(id, await dungeonPicture(plan, players.seen), players.key, show);
+  });
 }

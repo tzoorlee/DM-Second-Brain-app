@@ -7,6 +7,15 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.26.0] - 2026-12-15
+
+### Added
+
+- **Dungeons drawn by the app**: on a dungeon's card, **Draw its map → Draw it here**. The AI proposes levels, sections, rooms named as the page names them, and the ways between them (doors, corridors, stairs, shafts, ladders); secrets from the DM-only part become secret rooms and ways. The app draws every level side by side, with corridors, doors, stairs and furniture. Five themes: crypt, ruin, temple, lair, sewer. **Generate** makes one with no AI; **Make it match the wiki** and the World Studio's **Make it match the draft** work as for the other maps.
+- **At the table**, a dungeon's map shows its rooms to click: beside the map, the lines of the dungeon's page that name the room, DM-only ones included. **Explore and show** marks a room explored and shows the players' picture in one click; **Name known** and **Found** for secrets.
+- Players see only the rooms explored and the start of the ways out of them; a secret leaves no trace until found. What the party found is kept apart (`<id>-play.json`): it changes on a locked map and never makes a version.
+- Dungeon furniture in the symbol library: sarcophagus, bones, rubble, brazier, cage, chains, pool, bedroll, campfire, shaft, ladder, portcullis, throne.
+
 ## [0.25.0] - 2026-12-10
 
 ### Added

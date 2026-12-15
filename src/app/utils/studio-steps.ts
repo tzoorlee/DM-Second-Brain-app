@@ -124,7 +124,7 @@ const ALLOWED = [
   /^raw\/interludes\/[a-z0-9-]+\.md$/,
   /^output\/fronts\.md$/,
   /^output\/session-\d+-plan\.md$/,
-  /^output\/maps\/(atlas\.json|[a-z0-9]+(@[1-9][0-9]*)?-(land|city|interior)\.json|[a-z0-9]+(@[1-9][0-9]*)?(-players)?\.(png|jpg|webp))$/,
+  /^output\/maps\/(atlas\.json|[a-z0-9]+(@[1-9][0-9]*)?-(land|city|interior|dungeon)\.json|[a-z0-9]+-play\.json|[a-z0-9]+(@[1-9][0-9]*)?(-players)?\.(png|jpg|webp))$/,
   /^raw\/srd(\/[^/\\]+)+$/,
   /^\.dm-second-brain\/studio\/[a-z0-9-]+\.json$/,
   /^CLAUDE\.md$/,

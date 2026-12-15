@@ -28,13 +28,14 @@ interface EditPanelProps {
   onLand: (then: 'edit' | 'redraw') => void;
   onCity: (then: 'edit' | 'redraw') => void;
   onInterior: (then: 'edit' | 'redraw') => void;
+  onDungeon: (then: 'edit' | 'redraw') => void;
   // The older version shown on the map, or null for now
   viewing: number | null;
   onView: (n: number | null) => void;
 }
 
 // Pins and settings of the open map, in DM view only
-export default function EditPanel({ map, party, entities, busy, selected, placing, point, onPick, onChange, onImage, onLand, onCity, onInterior, viewing, onView }: EditPanelProps) {
+export default function EditPanel({ map, party, entities, busy, selected, placing, point, onPick, onChange, onImage, onLand, onCity, onInterior, onDungeon, viewing, onView }: EditPanelProps) {
   const [query, setQuery] = useState('');
   const [deleting, setDeleting] = useState(false);
 
@@ -108,6 +109,24 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
           {map.interior.unplanned.length > 0 && (
             <p className="atlas-hint">
               Not in a room of the building, so where the old picture had them: {map.interior.unplanned.map(page => map.pins.find(p => p.page === page)?.title ?? page).join(', ')}. Move them, or give them a room.
+            </p>
+          )}
+        </>
+      )}
+      {map.dungeon && (
+        <>
+          {!locked && <button type="button" disabled={busy} onClick={() => onDungeon('edit')}>Edit the dungeon</button>}
+          {!locked && <p className="atlas-hint">Move rooms, add ways and levels. At the table, click Done and then a room: what the party found is marked there, also on a locked map.</p>}
+          <p className="atlas-hint">Explored: {map.dungeon.explored} of {map.dungeon.rooms} rooms.</p>
+          {map.dungeon.outdated && (
+            <div className="atlas-chosen">
+              <span>The players&apos; picture is out of date. Once redrawn, show it to them again.</span>
+              <button type="button" disabled={busy} onClick={() => onDungeon('redraw')}>{busy ? 'Working…' : 'Redraw it'}</button>
+            </div>
+          )}
+          {map.dungeon.unplanned.length > 0 && (
+            <p className="atlas-hint">
+              Not in a room of the dungeon, so where the old picture had them: {map.dungeon.unplanned.map(page => map.pins.find(p => p.page === page)?.title ?? page).join(', ')}. Move them, or give them a room.
             </p>
           )}
         </>

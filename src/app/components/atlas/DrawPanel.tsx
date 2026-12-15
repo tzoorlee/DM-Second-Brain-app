@@ -26,7 +26,7 @@ interface DrawPanelProps {
   // may be drawn as a castle
   onDrawHere?: (byHand: boolean, as: Drawn) => void;
   // What the app draws here
-  drawsHere?: 'city' | 'building';
+  drawsHere?: 'city' | 'building' | 'dungeon';
   // A new map from a few choices, with no AI; or, empty, the editor with nothing in it
   onGenerate?: (choice: Choice, empty: boolean) => void;
 }
@@ -69,7 +69,7 @@ export default function DrawPanel({ page, map, drawing, onDrawing, busy, onPictu
   // Where the app draws the place, Watabou is folded away
   const [withWatabou, setWithWatabou] = useState(false);
   const showWatabou = !onDrawHere || withWatabou;
-  const drawnHere = drawsHere === 'city' ? !!map?.city : !!map?.interior || !!map?.city;
+  const drawnHere = drawsHere === 'city' ? !!map?.city : drawsHere === 'dungeon' ? !!map?.dungeon : !!map?.interior || !!map?.city;
   const [as, setAs] = useState<Drawn>('any');
   // The Generate panel, its choices from what the card knows
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -138,7 +138,11 @@ export default function DrawPanel({ page, map, drawing, onDrawing, busy, onPictu
         <>
           <h3>Here, from the wiki</h3>
           <p className="atlas-hint">
-            {drawnHere
+            {drawsHere === 'dungeon'
+              ? drawnHere
+                ? 'This dungeon is drawn here: open it to move rooms, ways and levels.'
+                : 'The AI reads the page and proposes the levels, rooms and ways, named as the page names them; the app draws corridors, doors, stairs and furniture, and you move what is wrong. At the table, click a room to see what the page says about it.'
+              : drawnHere
               ? drawsHere === 'city'
                 ? 'This map is drawn here: open it to move districts, gates and places.'
                 : map?.city
@@ -162,7 +166,7 @@ export default function DrawPanel({ page, map, drawing, onDrawing, busy, onPictu
             </label>
           )}
           <div className="atlas-actions">
-            <button type="button" disabled={busy} onClick={() => onDrawHere(false, as)}>{drawnHere ? (drawsHere === 'city' ? 'Edit the city' : map?.city ? 'Edit the castle' : 'Edit the building') : 'Draw it here'}</button>
+            <button type="button" disabled={busy} onClick={() => onDrawHere(false, as)}>{drawnHere ? (drawsHere === 'city' ? 'Edit the city' : drawsHere === 'dungeon' ? 'Edit the dungeon' : map?.city ? 'Edit the castle' : 'Edit the building') : 'Draw it here'}</button>
             {!drawnHere && (onGenerate ? (
               <button type="button" className="secondary" disabled={busy} aria-expanded={choice !== null} onClick={() => setChoice(c => (c ? null : choiceFromPage(page.frontmatter.type, as)))}>Generate</button>
             ) : (
@@ -172,7 +176,7 @@ export default function DrawPanel({ page, map, drawing, onDrawing, busy, onPictu
           {!drawnHere && onGenerate && choice && (
             <>
               <p className="atlas-hint">The app draws it from a few choices, with no AI. Its places have no page: give them one in the editor, or ask the AI to make it match the wiki.</p>
-              <GeneratePanel value={choice} onChange={setChoice} whats={drawsHere === 'city' ? ['village', 'city'] : ['building', 'castle']} />
+              <GeneratePanel value={choice} onChange={setChoice} whats={drawsHere === 'city' ? ['village', 'city'] : drawsHere === 'dungeon' ? ['dungeon'] : ['building', 'castle']} />
               <div className="atlas-actions">
                 <button type="button" disabled={busy} onClick={() => onGenerate(choice, false)}>Generate</button>
                 <button type="button" className="secondary" disabled={busy} onClick={() => onGenerate(choice, true)}>Start empty</button>

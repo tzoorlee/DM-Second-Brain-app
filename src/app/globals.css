@@ -2637,3 +2637,61 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
 .atlas-tie {
   margin: 8px 12px 0;
 }
+
+/* Dungeons: every level side by side, sections tinted for the DM, explored rooms marked */
+.dungeon-box {
+  flex: 1;
+  min-height: 0;
+}
+
+.dungeon-sections {
+  pointer-events: none;
+}
+
+.dungeon-level,
+.dungeon-section-name {
+  position: absolute;
+  z-index: 1;
+  font-family: Georgia, 'Times New Roman', serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.dungeon-level {
+  transform: translate(-50%, -100%);
+  color: #3f362c;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+}
+
+.dungeon-section-name {
+  font-size: 11px;
+  font-style: italic;
+  transform: translate(2px, -110%);
+}
+
+.city-label.room.dungeon-room.explored {
+  background: rgba(214, 236, 204, 0.92);
+}
+
+.dungeon-lines {
+  display: grid;
+  gap: 10px;
+}
+
+.dungeon-lines h4 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--text-muted, #8a7a5c);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.dungeon-lines p {
+  margin: 0 0 4px;
+  white-space: pre-wrap;
+}
+
+.dungeon-lines .secret {
+  color: #8a2b2b;
+}

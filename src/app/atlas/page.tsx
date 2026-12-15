@@ -18,7 +18,11 @@ import CityMap from '../components/atlas/CityMap';
 import CityPanel from '../components/atlas/CityPanel';
 import InteriorMap from '../components/atlas/InteriorMap';
 import InteriorPanel from '../components/atlas/InteriorPanel';
-import { saveCity, saveInterior, saveRegion } from '../components/atlas/region-picture';
+import DungeonMap from '../components/atlas/DungeonMap';
+import DungeonPanel from '../components/atlas/DungeonPanel';
+import DungeonRoom from '../components/atlas/DungeonRoom';
+import { isDungeonChanged, useDungeon } from '../components/atlas/useDungeon';
+import { saveCity, saveDungeon, saveInterior, saveRegion, showExplored } from '../components/atlas/region-picture';
 import { change as changeLand } from '../components/atlas/region-edit';
 import RegionMap from '../components/atlas/RegionMap';
 import RegionPanel from '../components/atlas/RegionPanel';
@@ -37,6 +41,9 @@ import type { CityPlan } from '../utils/city/plan';
 import { Choice, generate } from '../utils/generate/choice';
 import { defaultInterior } from '../utils/interior/check';
 import type { InteriorPlan } from '../utils/interior/plan';
+import { defaultDungeon, Seen } from '../utils/dungeon/check';
+import type { DungeonPlan, DungeonPlay } from '../utils/dungeon/plan';
+import type { PlayChange } from '../utils/dungeon/play';
 import { placesDirectlyIn, placesInside } from '../utils/places';
 import type { Geography } from '../utils/region/geography';
 import { newSeed, type Drawing } from '../utils/watabou';
@@ -78,6 +85,12 @@ function Atlas() {
   // The same for a building
   const interiors = useInterior();
   const [playersInterior, setPlayersInterior] = useState<InteriorPlan | null>(null);
+  // The same for a dungeon; and, at the table, the open dungeon map's plan, what the party
+  // found, and the room clicked
+  const dungeons = useDungeon();
+  const [playersDungeon, setPlayersDungeon] = useState<Seen | null>(null);
+  const [table, setTable] = useState<{ id: string; v: number; plan: DungeonPlan; play: DungeonPlay } | null>(null);
+  const [room, setRoom] = useState<string | null>(null);
   const [start, setStart] = useState<'picture' | 'wiki' | 'generate'>('picture');
   const fromWiki = start === 'wiki';
   // What + Map generates
@@ -169,7 +182,7 @@ function Atlas() {
 
   // Reload, close and Back ask first. Back needs an entry of its own to stop at.
   const unsaved =
-    (region.land !== null && isChanged(region.land)) || (cities.city !== null && isCityChanged(cities.city)) || (interiors.inside !== null && isInteriorChanged(interiors.inside));
+    (region.land !== null && isChanged(region.land)) || (cities.city !== null && isCityChanged(cities.city)) || (interiors.inside !== null && isInteriorChanged(interiors.inside)) || (dungeons.dungeon !== null && isDungeonChanged(dungeons.dungeon));
   const stop = useRef(false);
   useEffect(() => {
     if (!unsaved) return;
@@ -193,6 +206,23 @@ function Atlas() {
     };
   }, [unsaved]);
 
+  // At the table, a dungeon map shows its plan, what the party found and the rooms to click:
+  // read again when the map, or its picture, changes
+  const tableMap = answer?.mode === 'dm' ? (answer.atlas.maps.find(m => m.id === mapId) ?? answer.atlas.maps[0]) : undefined;
+  const tableId = tableMap?.dungeon ? tableMap.id : null;
+  const tableV = tableMap?.v ?? 0;
+  useEffect(() => {
+    if (!tableId) return;
+    let live = true;
+    atlasApi
+      .readDungeon(tableId)
+      .then(read => live && readMode() === 'dm' && setTable(t => (t && t.id === tableId && t.v === tableV ? { ...t, plan: read.plan } : { id: tableId, v: tableV, ...read })))
+      .catch(err => live && setError((err as Error).message));
+    return () => {
+      live = false;
+    };
+  }, [tableId, tableV]);
+
   if (!vault) return null;
   if (!vault.ok) return <VaultSetup problem={vault.problem} message={vault.message} campaigns={campaigns} />;
 
@@ -203,7 +233,8 @@ function Atlas() {
   const land = dmMode && atlas ? region.land : null;
   const city = dmMode && atlas ? cities.city : null;
   const inside = dmMode && atlas ? interiors.inside : null;
-  const workbench = land !== null || city !== null || inside !== null;
+  const under = dmMode && atlas ? dungeons.dungeon : null;
+  const workbench = land !== null || city !== null || inside !== null || under !== null;
   const editing = dmMode && panel === 'edit' && map !== null;
   const adding = dmMode && panel === 'new';
   const isPlace = dmMode && entity !== null && placesIn([entity]).length > 0;
@@ -227,6 +258,7 @@ function Atlas() {
 
   const openMap = (id: string) => {
     setMapId(id);
+    setRoom(null);
     resetEditing();
   };
 
@@ -238,6 +270,7 @@ function Atlas() {
     setPlayersLand(null);
     setPlayersCity(null);
     setPlayersInterior(null);
+    setPlayersDungeon(null);
     wiki.setMode(next);
   };
 
@@ -317,6 +350,7 @@ function Atlas() {
     setError('');
     cities.close();
     interiors.close();
+    dungeons.close();
     return region.open(...args);
   };
 
@@ -381,16 +415,29 @@ function Atlas() {
     setError('');
     region.close();
     interiors.close();
+    dungeons.close();
     return cities.open(...args);
   };
 
   const openInterior = (...args: Parameters<typeof interiors.open>) => {
     setChosen(null);
     setPlayersInterior(null);
+    setPlayersDungeon(null);
     setError('');
     region.close();
     cities.close();
+    dungeons.close();
     return interiors.open(...args);
+  };
+
+  const openDungeon = (...args: Parameters<typeof dungeons.open>) => {
+    setChosen(null);
+    setPlayersDungeon(null);
+    setError('');
+    region.close();
+    cities.close();
+    interiors.close();
+    return dungeons.open(...args);
   };
 
   // A generated map in its editor, not saved yet; or, empty, the editor with nothing in it
@@ -398,13 +445,15 @@ function Atlas() {
     if (empty) {
       if (choice.what === 'region') openLand({ id: map.id, name: map.name, place: map.place });
       else if (choice.what === 'building') openInterior(map, null, defaultInterior(choice.kind, newSeed()));
+      else if (choice.what === 'dungeon') openDungeon(map, null, defaultDungeon(choice.theme === 'any' ? 'crypt' : choice.theme, newSeed()));
       else openCity(map, null, choice.what === 'castle' ? 'castle' : 'medium');
       return;
     }
     const made = generate(choice, newSeed());
     if (made.map === 'region') openLand({ id: map.id, name: map.name, place: map.place }, undefined, made.geography);
     else if (made.map === 'city') openCity(map, null, made.plan.size, made.plan);
-    else openInterior(map, null, made.plan);
+    else if (made.map === 'building') openInterior(map, null, made.plan);
+    else openDungeon(map, null, made.plan);
   };
 
   // From a place's card: what it knows sets the choices; its own picture, if any, is replaced
@@ -439,6 +488,93 @@ function Atlas() {
       interiors.close();
       castle();
     }
+  };
+
+  // From a dungeon's card: its plan if it has one, else a new dungeon, from the wiki or by hand
+  const drawDungeonHere = async (byHand: boolean) => {
+    if (!entity || isLocked(placeMap)) return;
+    const place = slugOf(entity.relativePath);
+    if (placeMap?.dungeon) {
+      let plan: DungeonPlan | null = null;
+      const done = await edit(async () => {
+        plan = (await atlasApi.readDungeon(placeMap.id)).plan;
+        return null;
+      });
+      if (done && plan) openDungeon({ id: placeMap.id, name: placeMap.name, place, replaces: false }, plan);
+      return;
+    }
+    const next = openDungeon({ id: placeMap?.id ?? null, name: placeMap?.name ?? entity.title, place, replaces: placeMap !== null });
+    if (!byHand) dungeons.ask(next, null, true);
+  };
+
+  const saveDungeonMap = async () => {
+    if (!under) return;
+    const { now } = under.history;
+    let id = '';
+    dungeons.update(under.key, () => ({ error: '' }));
+    const done = await edit(async () => {
+      try {
+        id = await saveDungeon(under, now, under.replaces);
+      } catch (err) {
+        const { message } = err as Error;
+        const gone = under.id !== null && /no longer exists|picture of its own/.test(message);
+        dungeons.update(under.key, () =>
+          gone ? { id: null, replaces: false, error: 'That map was deleted or has another picture now. Save again to keep this dungeon as a new map.' } : { error: message },
+        );
+        return null;
+      }
+      dungeons.close();
+      return readAsDm();
+    });
+    if (!done || !id) return;
+    setTable(null);
+    setMapId(id);
+    show('card');
+  };
+
+  // The plan of the open dungeon map, to edit it or only to draw its pictures again
+  const withDungeon = async (then: 'edit' | 'redraw') => {
+    if (!map || (then === 'edit' && isLocked(map))) return;
+    const { id, name } = map;
+    const place = map.place?.page ?? null;
+    let plan: DungeonPlan | null = null;
+    const done = await edit(async () => {
+      plan = (await atlasApi.readDungeon(id)).plan;
+      if (then === 'redraw') await saveDungeon({ id, name, place }, plan);
+      return readAsDm();
+    });
+    if (done && plan && then === 'edit') openDungeon({ id, name, place, replaces: false }, plan);
+  };
+
+  const viewDungeonAsPlayers = async (on: boolean) => {
+    setPlayersDungeon(null);
+    if (!on || !under || under.id === null) return;
+    await edit(async () => {
+      const { seen } = await atlasApi.playersDungeon(under.history.now, under.id);
+      if (readMode() === 'dm') setPlayersDungeon(seen);
+      return null;
+    });
+  };
+
+  // At the table: a click on a room, and the players' picture drawn and shown at once
+  const playDungeon = async (change: PlayChange, andShow: boolean) => {
+    if (!map || !table || table.id !== map.id) return;
+    const { id, plan } = table;
+    await edit(async () => {
+      const answer = await atlasApi.setPlay(id, change);
+      setTable(t => (t && t.id === id ? { ...t, play: answer.play } : t));
+      if (andShow) await showExplored(id, plan);
+      return readAsDm();
+    });
+  };
+
+  const drawExplored = async (andShow: boolean) => {
+    if (!table) return;
+    const { id, plan } = table;
+    await edit(async () => {
+      await showExplored(id, plan, andShow);
+      return readAsDm();
+    });
   };
 
   const saveInteriorMap = async () => {
@@ -481,6 +617,7 @@ function Atlas() {
 
   const viewInteriorAsPlayers = async (on: boolean) => {
     setPlayersInterior(null);
+    setPlayersDungeon(null);
     if (!on || !inside) return;
     await edit(async () => {
       const { plan } = await atlasApi.playersInterior(inside.history.now);
@@ -575,6 +712,13 @@ function Atlas() {
     },
   };
 
+  const dungeonProps = {
+    ...landProps,
+    onChange: (next: DungeonPlan) => {
+      if (under) dungeons.update(under.key, c => ({ history: changeLand(c.history, next) }));
+    },
+  };
+
   const interiorProps = {
     ...landProps,
     onChange: (next: InteriorPlan) => {
@@ -633,7 +777,11 @@ function Atlas() {
             <button type="button" className="secondary" onClick={() => setViewing(null)}>Back to now</button>
           </div>
         )}
-        {inside ? (
+        {under ? (
+          <div className="land-tools land-frame" inert={under.asking || busy}>
+            <DungeonMap key={under.key} plan={under.history.now} seen={playersDungeon ?? undefined} readOnly={playersDungeon !== null} {...dungeonProps} />
+          </div>
+        ) : inside ? (
           <div className="land-tools land-frame" inert={inside.asking || busy}>
             <InteriorMap
               key={inside.key}
@@ -651,6 +799,17 @@ function Atlas() {
         ) : land ? (
           <div className="land-tools land-frame" inert={land.asking || busy}>
             <RegionMap key={land.key} geography={playersLand ?? land.history.now} readOnly={playersLand !== null} {...landProps} />
+          </div>
+        ) : map && atlas && dmMode && map.dungeon && !editing && table?.id === map.id ? (
+          <div className="land-tools land-frame interior-view">
+            {map.dungeon.outdated && (
+              <div className="atlas-chosen" role="status">
+                <span>{map.dungeon.explored ? 'The players’ picture is not what the party found.' : 'Nothing explored yet: players would see an empty dungeon.'}</span>
+                <button type="button" disabled={busy} onClick={() => drawExplored(true)}>Draw it and show it</button>
+                <button type="button" className="secondary" disabled={busy} onClick={() => drawExplored(false)}>Draw it only</button>
+              </div>
+            )}
+            <DungeonMap key={map.id} plan={table.plan} play={table.play} selected={room} readOnly onSelect={setRoom} />
           </div>
         ) : map && atlas ? (
           <MapView
@@ -678,7 +837,19 @@ function Atlas() {
 
       <aside className="panel glass atlas-side" aria-label={editing || adding || workbench ? 'Edit the atlas' : 'Place'}>
         <div className="panel-content">
-          {inside ? (
+          {under ? (
+            <DungeonPanel
+              key={under.key}
+              open={under}
+              tools={dungeons}
+              places={unpaged(under.id) ? [] : under.place === null ? placesIn(wiki.entities) : placesInside(wiki.entities, under.place)}
+              busy={busy}
+              playersView={playersDungeon !== null}
+              onPlayersView={viewDungeonAsPlayers}
+              onSave={saveDungeonMap}
+              {...dungeonProps}
+            />
+          ) : inside ? (
             <InteriorPanel
               key={inside.key}
               inside={inside}
@@ -755,6 +926,24 @@ function Atlas() {
                 <MapForm key="picture" entities={wiki.entities} withFile busy={busy} submitLabel={busy ? 'Adding…' : 'Add the map'} onSubmit={create} onCancel={() => show('card')} />
               )}
             </>
+          ) : !editing && !adding && room && map?.dungeon && table?.id === map.id ? (
+            <DungeonRoom
+              key={`${map.id}-${room}`}
+              mapId={map.id}
+              page={map.place}
+              plan={table.plan}
+              play={table.play}
+              room={room}
+              busy={busy}
+              titleOf={landProps.titleOf}
+              onPlay={playDungeon}
+              onOpenPage={slug => {
+                const found = pagesOf(slug)[0];
+                setRoom(null);
+                if (found) wiki.open(found.relativePath);
+              }}
+              onClose={() => setRoom(null)}
+            />
           ) : editing && atlas ? (
             <EditPanel
               key={map.id}
@@ -771,6 +960,7 @@ function Atlas() {
               onLand={withLand}
               onCity={withCity}
               onInterior={withInterior}
+              onDungeon={withDungeon}
               viewing={shownVersion?.n ?? null}
               onView={setViewing}
             />
@@ -788,9 +978,9 @@ function Atlas() {
                 show('card');
               }}
               onClose={() => show('card')}
-              onDrawHere={entity.frontmatter.type?.toLowerCase() === 'city' ? drawHere : entity.frontmatter.type?.toLowerCase() === 'location' ? drawInside : undefined}
-              drawsHere={entity.frontmatter.type?.toLowerCase() === 'city' ? 'city' : 'building'}
-              onGenerate={entity.frontmatter.type?.toLowerCase() === 'city' || entity.frontmatter.type?.toLowerCase() === 'location' ? generateHere : undefined}
+              onDrawHere={entity.frontmatter.type?.toLowerCase() === 'city' ? drawHere : entity.frontmatter.type?.toLowerCase() === 'location' ? drawInside : entity.frontmatter.type?.toLowerCase() === 'dungeon' ? drawDungeonHere : undefined}
+              drawsHere={entity.frontmatter.type?.toLowerCase() === 'city' ? 'city' : entity.frontmatter.type?.toLowerCase() === 'dungeon' ? 'dungeon' : 'building'}
+              onGenerate={['city', 'location', 'dungeon'].includes(entity.frontmatter.type?.toLowerCase() ?? '') ? generateHere : undefined}
             />
           ) : (
             <PlaceCard wiki={wiki} onOpenMap={ownMap ? () => openMap(ownMap.id) : undefined} onDraw={isPlace ? draw : undefined} />
