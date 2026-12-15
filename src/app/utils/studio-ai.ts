@@ -8,6 +8,7 @@ import { briefText, buildBrief } from './brief';
 import { linkedPages, PLAN_TOOLS, runPlanTool } from './plan-tools';
 import { DISTRICT_KINDS, LANDMARKS, SIZES, SURROUNDINGS, WATER } from './city/plan';
 import { BUILDING_SIZES, BUILDINGS, CRAFTS, LEVELS, ROOM_KINDS, ROOM_SIZES } from './interior/plan';
+import { DUNGEON_ROOMS, DUNGEON_SIZES, THEMES, WAY_KINDS } from './dungeon/plan';
 import { AREA_KINDS, GROUNDS, LINE_KINDS, MARKS } from './region/geography';
 import { lockStudioMaps } from './atlas';
 import { getEntity, searchEntities } from './search';
@@ -79,6 +80,8 @@ export interface StudioModel {
   proposeCityPlan(system: string, prompt: string): Promise<unknown>;
   // The plan of a building, to be checked: see interior-ai.ts
   proposeInteriorPlan(system: string, prompt: string): Promise<unknown>;
+  // The plan of a dungeon, to be checked: see dungeon-ai.ts
+  proposeDungeonPlan(system: string, prompt: string): Promise<unknown>;
   available(): Promise<boolean>;
 }
 
@@ -554,6 +557,24 @@ const InteriorIdeaSchema = z.object({
   ),
 });
 
+const DungeonIdeaSchema = z.object({
+  notDungeon: z.string().nullable(),
+  theme: z.enum(THEMES),
+  size: z.enum(DUNGEON_SIZES),
+  levels: z.array(
+    z.object({
+      secret: z.boolean(),
+      sections: z.array(
+        z.object({
+          name: z.string(),
+          rooms: z.array(z.object({ ref: z.string(), kind: z.enum(DUNGEON_ROOMS), name: z.string(), ...point.shape, size: z.enum(ROOM_SIZES), secret: z.boolean(), entrance: z.boolean(), page: z.string().nullable(), ...why })),
+        }),
+      ),
+    }),
+  ),
+  ways: z.array(z.object({ from: z.string(), to: z.string(), kind: z.enum(WAY_KINDS), secret: z.boolean() })),
+});
+
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
 const CONTEXT_BETA = 'context-management-2025-06-27';
@@ -690,6 +711,22 @@ export function createAnthropicModel(mode: StudioMode = 'setup'): StudioModel {
         })
         .finalMessage();
       if (!response.parsed_output) throw new Error(`The model proposed no building (${response.stop_reason}).`);
+      return response.parsed_output;
+    },
+    async proposeDungeonPlan(system, prompt) {
+      const response = await api()
+        .beta.messages.stream({
+          model: name,
+          max_tokens: 32000,
+          betas: [FALLBACK_BETA],
+          fallbacks: 'default',
+          thinking: { type: 'adaptive' },
+          system,
+          messages: [{ role: 'user', content: prompt }],
+          output_config: { format: betaZodOutputFormat(DungeonIdeaSchema) },
+        })
+        .finalMessage();
+      if (!response.parsed_output) throw new Error(`The model proposed no dungeon (${response.stop_reason}).`);
       return response.parsed_output;
     },
     async available() {
