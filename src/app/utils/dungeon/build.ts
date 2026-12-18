@@ -3,8 +3,9 @@ import type { Thing } from '../city/village';
 import type { Point } from '../region/geography';
 import { FURNITURE } from '../symbols/furniture';
 import type { TopSymbol } from '../symbols/top';
+import { arrange } from './arrange';
 import { centreOf, chamber, cutTunnel, inside, Step, toLine, tunnel, wallAt, winding } from './cave';
-import { DOWN_WAYS, DungeonPlan, DungeonRoomKind, roomsOf, WayKind } from './plan';
+import { DOWN_WAYS, DungeonPlan, DungeonRoomKind, DungeonSize, roomsOf, WayKind } from './plan';
 
 // Lays out each level of a dungeon from its plan: rooms near their points, corridors around
 // them, doors, stairs and furniture. Units: about 50 a metre; one level is 3000 × 2000.
@@ -33,9 +34,13 @@ export interface BuiltRoom {
   // Corners, clockwise from the top left
   rect: Point[];
   secret: boolean;
+  round: boolean;
+  // Its wall: the corners, a circle, or a cave's chamber
+  line: Point[];
   things: Thing[];
-  // A cave's chamber: its wall, its lake, and the stones on its floor
-  cave?: { line: Point[]; water: Point[] | null; pebbles: { at: Point; r: number }[] };
+  water: Point[] | null;
+  // Loose on its floor
+  pebbles: { at: Point; r: number }[];
 }
 
 export interface BuiltDoor {
@@ -84,12 +89,17 @@ interface Cells {
 
 // Cells wide and deep, by size
 const DIMS = { small: [8, 8], medium: [12, 10], large: [18, 14] } as const;
+// A small dungeon has room for larger rooms. By the DM's own choice, never by counting them:
+// a room added must not resize the others.
+export const GROW: Record<DungeonSize, number> = { small: 1.45, medium: 1.28, large: 1.1 };
+// Built round, whatever the dungeon
+export const ROUND: readonly DungeonRoomKind[] = ['shrine', 'cistern', 'entrance', 'tomb'];
 
-function dims(plan: DungeonPlan, id: string, size: keyof typeof DIMS): [number, number] {
+function dims(plan: DungeonPlan, { id, kind, size }: { id: string; kind: DungeonRoomKind; size: keyof typeof DIMS }): [number, number] {
   const r = random(plan.seed, 'room', id);
   const [w, h] = DIMS[size];
-  const jw = w + Math.floor(r() * 5) - 2;
-  const jh = h + Math.floor(r() * 5) - 2;
+  const [jw, jh] = [w + Math.floor(r() * 5) - 2, h + Math.floor(r() * 5) - 2].map(n => Math.round(n * GROW[plan.size]));
+  if (plan.style === 'built' && ROUND.includes(kind)) return [Math.round((jw + jh) / 2), Math.round((jw + jh) / 2)];
   return r() < 0.5 ? [jw, jh] : [jh, jw];
 }
 
@@ -133,6 +143,18 @@ function spread(rooms: { id: string; cells: Cells }[]): string[] {
     }
     if (!moved) return [];
   }
+  // Jammed against an edge: each room still too near another goes to the nearest free place
+  for (const room of rooms) {
+    const crowded = (c: Cells) => rooms.some(o => o !== room && overlaps(c, o.cells, GAP));
+    if (!crowded(room.cells)) continue;
+    const c = room.cells;
+    for (const [dx, dy] of NEAR) {
+      const to = { x0: c.x0 + dx, y0: c.y0 + dy, x1: c.x1 + dx, y1: c.y1 + dy };
+      if (to.x0 < MARGIN || to.y0 < MARGIN || to.x1 > COLS - MARGIN || to.y1 > ROWS - MARGIN || crowded(to)) continue;
+      room.cells = to;
+      break;
+    }
+  }
   const cramped = new Set<string>();
   for (let i = 0; i < rooms.length; i++) for (let j = i + 1; j < rooms.length; j++) if (overlaps(rooms[i].cells, rooms[j].cells, 2)) cramped.add(rooms[j].id);
   return [...cramped];
@@ -142,9 +164,12 @@ function spread(rooms: { id: string; cells: Cells }[]): string[] {
 class Grid {
   blocked = new Uint8Array(COLS * ROWS);
   corridor = new Uint8Array(COLS * ROWS);
+  // Along a room's walls: free, but a corridor there would touch it
+  beside = new Uint8Array(COLS * ROWS);
   // 1: a corridor players may see; 2: a secret one
   block(c: Cells) {
     for (let y = Math.max(0, c.y0 - 1); y < Math.min(ROWS, c.y1 + 1); y++) for (let x = Math.max(0, c.x0 - 1); x < Math.min(COLS, c.x1 + 1); x++) this.blocked[y * COLS + x] = 1;
+    for (let y = Math.max(0, c.y0 - 3); y < Math.min(ROWS, c.y1 + 3); y++) for (let x = Math.max(0, c.x0 - 3); x < Math.min(COLS, c.x1 + 3); x++) this.beside[y * COLS + x] = 1;
   }
   // `off`: the cells kept from a corridor
   free(c: Cells, gap: number, off = 1) {
@@ -160,28 +185,80 @@ class Grid {
 
 type Side = 'n' | 's' | 'e' | 'w';
 
-// Where a way leaves a room, towards the other: the door on the wall, and the first free cell.
-// A side that already has doors gives way to another facing the other room nearly as well.
-function doorOf(c: Cells, toward: [number, number], doors: Record<Side, number>): { side: Side; cell: [number, number]; at: Point } {
-  const [cx, cy] = [(c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2];
-  const [dx, dy] = [toward[0] - cx, toward[1] - cy];
-  const length = Math.hypot(dx, dy) || 1;
-  const facing: Record<Side, number> = { e: dx / length, w: -dx / length, s: dy / length, n: -dy / length };
-  const score = (s: Side) => facing[s] - 0.7 * doors[s];
-  const side = (['e', 'w', 's', 'n'] as Side[]).reduce((best, s) => (score(s) > score(best) ? s : best), 'e' as Side);
-  doors[side]++;
-  const along = (lo: number, hi: number, want: number) => Math.max(lo + 1, Math.min(hi - 2, Math.floor(want)));
-  if (side === 'e' || side === 'w') {
-    const y = along(c.y0, c.y1, toward[1]);
-    const x = side === 'e' ? c.x1 + 1 : c.x0 - 2;
-    return { side, cell: [x, y], at: [(side === 'e' ? c.x1 : c.x0) * G, (y + 0.5) * G] };
-  }
-  const x = along(c.x0, c.x1, toward[0]);
-  const y = side === 's' ? c.y1 + 1 : c.y0 - 2;
-  return { side, cell: [x, y], at: [(x + 0.5) * G, (side === 's' ? c.y1 : c.y0) * G] };
+// A room, for the ways that reach it
+interface Wall {
+  cells: Cells;
+  round: boolean;
+  // The doors on each side: where along it, and whose
+  doors: { side: Side; along: number; of: string }[];
 }
 
-// A* on the grid, four ways, turns cost a little; corridors already dug cost less. `wind`:
+interface DoorSpot {
+  side: Side;
+  cell: [number, number];
+  at: Point;
+}
+
+const OPPOSITE: Record<Side, Side> = { n: 's', s: 'n', e: 'w', w: 'e' };
+const alongOf = (c: Cells, side: Side): [number, number] => (side === 'e' || side === 'w' ? [c.y0, c.y1] : [c.x0, c.x1]);
+
+// Where a way leaves each of its two rooms: the door on the wall, and the first free cell.
+// Straight across when the rooms face each other, else from the middle of each wall. `of`:
+// what the way is. Two of one kind may share a door; others keep apart.
+function doorsOf(a: Wall, b: Wall, of: string): [DoorSpot, DoorSpot] {
+  const mid = (c: Cells): [number, number] => [(c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2];
+  // A side that already has doors gives way to another facing the other room nearly as well
+  const sideOf = (from: Wall, to: Wall): Side => {
+    const [[cx, cy], [tx, ty]] = [mid(from.cells), mid(to.cells)];
+    const length = Math.hypot(tx - cx, ty - cy) || 1;
+    const facing: Record<Side, number> = { e: (tx - cx) / length, w: (cx - tx) / length, s: (ty - cy) / length, n: (cy - ty) / length };
+    const score = (s: Side) => facing[s] - 0.25 * from.doors.filter(d => d.side === s).length;
+    return (['e', 'w', 's', 'n'] as Side[]).reduce((best, s) => (score(s) > score(best) ? s : best), 'e' as Side);
+  };
+  // The cells of a wall a door may take: a round one only its middle, where it is nearly flat
+  const span = (w: Wall, side: Side): [number, number] => {
+    const [lo, hi] = alongOf(w.cells, side);
+    if (!w.round) return [lo + 1, hi - 2];
+    const reach = Math.floor((hi - lo) / 5);
+    const c = Math.floor((lo + hi - 1) / 2);
+    return [c - reach, c + reach];
+  };
+  const free = (w: Wall, side: Side, n: number) => w.doors.every(d => d.side !== side || Math.abs(d.along - n) >= 4 || (d.along === n && d.of === of));
+  const nearest = ([lo, hi]: [number, number], want: number, ok: (n: number) => boolean): number | null => {
+    for (let k = 0; k <= hi - lo; k++) for (const n of [want - k, want + k]) if (n >= lo && n <= hi && ok(n)) return n;
+    return null;
+  };
+  const spot = (w: Wall, side: Side, n: number): DoorSpot => {
+    w.doors.push({ side, along: n, of });
+    const c = w.cells;
+    if (side === 'e' || side === 'w') return { side, cell: [side === 'e' ? c.x1 + 1 : c.x0 - 2, n], at: [(side === 'e' ? c.x1 : c.x0) * G, (n + 0.5) * G] };
+    return { side, cell: [n, side === 's' ? c.y1 + 1 : c.y0 - 2], at: [(n + 0.5) * G, (side === 's' ? c.y1 : c.y0) * G] };
+  };
+  const facing = (side: Side) => {
+    const [sa, sb] = [span(a, side), span(b, OPPOSITE[side])];
+    const both: [number, number] = [Math.max(sa[0], sb[0]), Math.min(sa[1], sb[1])];
+    const apart = side === 'e' ? b.cells.x0 - a.cells.x1 : side === 'w' ? a.cells.x0 - b.cells.x1 : side === 's' ? b.cells.y0 - a.cells.y1 : a.cells.y0 - b.cells.y1;
+    if (apart < 2 || both[0] > both[1]) return null;
+    return nearest(both, Math.floor((both[0] + both[1]) / 2), n => free(a, side, n) && free(b, OPPOSITE[side], n));
+  };
+  // Across, on whichever sides face each other
+  const [first, back] = [sideOf(a, b), sideOf(b, a)];
+  for (const side of [first, OPPOSITE[back]]) {
+    const n = facing(side);
+    if (n !== null) return [spot(a, side, n), spot(b, OPPOSITE[side], n)];
+  }
+  const own = (w: Wall, side: Side) => {
+    const s = span(w, side);
+    const want = Math.floor((s[0] + s[1]) / 2);
+    return spot(w, side, nearest(s, want, n => free(w, side, n)) ?? want);
+  };
+  return [own(a, first), own(b, back)];
+}
+
+// The cells next to one, up to two away
+const BESIDE = [1, 2].flatMap(k => [k, -k, k * COLS, -k * COLS]);
+
+// A* on the grid, four ways, turns cost a lot; corridors already dug cost less. `wind`:
 // what each cell costs in a cave, where turns cost next to nothing.
 function route(grid: Grid, from: [number, number], to: [number, number], secret: boolean, wind?: (x: number, y: number) => number): [number, number][] | null {
   const inGrid = ([x, y]: [number, number]) => x >= 0 && y >= 0 && x < COLS && y < ROWS;
@@ -239,8 +316,11 @@ function route(grid: Grid, from: [number, number], to: [number, number], secret:
       const n = ny * COLS + nx;
       if (grid.blocked[n] && n !== goal) continue;
       const dug = grid.corridor[n];
-      const step = secret ? (dug === 1 ? 20 : 1) : dug ? 0.6 : 1;
-      const cost = g + (wind ? step * wind(nx, ny) : step) + (nd !== d ? (wind ? 0.2 : 0.8) : 0);
+      // Along a corridor already dug, or well away from it and from other rooms
+      const ends = Math.min(Math.abs(nx - from[0]) + Math.abs(ny - from[1]), Math.abs(nx - to[0]) + Math.abs(ny - to[1])) <= 3;
+      const tight = !dug && !wind && !ends && (grid.beside[n] || BESIDE.some(o => grid.corridor[n + o]));
+      const step = secret ? (dug === 1 ? 20 : tight ? 3 : 1) : dug ? (wind ? 0.6 : 0.35) : tight ? 3 : 1;
+      const cost = g + (wind ? step * wind(nx, ny) : step) + (nd !== d ? (wind ? 0.2 : 4) : 0);
       const ns = n * 4 + nd;
       if (cost < best[ns]) {
         best[ns] = cost;
@@ -270,7 +350,7 @@ const angleOf = (side: Side) => (side === 'n' || side === 's' ? 0 : Math.PI / 2)
 
 type Spot = 'wall' | 'middle' | 'corner';
 type Piece = [TopSymbol, Spot, number];
-// What each room holds: a symbol, where, and how many (below 0: one per that many square metres)
+// What each chamber of a cave holds: a symbol, where, and how many (below 0: one per that many square metres)
 const PIECES: Record<DungeonRoomKind, Piece[]> = {
   entrance: [['brazier', 'corner', 2], ['rubble', 'corner', 1]],
   hall: [['pillar', 'corner', 4], ['statue', 'wall', 1], ['brazier', 'corner', 2]],
@@ -296,40 +376,8 @@ const PIECES: Record<DungeonRoomKind, Piece[]> = {
   camp: [['campfire', 'middle', 1], ['bedroll', 'wall', -7], ['crate', 'corner', 1], ['barrel', 'corner', 1]],
 };
 
-// The room's furniture, clear of its openings and each other, from its own numbers
-function furnish(kind: DungeonRoomKind, c: Cells, clear: Point[], r: () => number): Thing[] {
-  const [x0, y0, x1, y1] = [c.x0 * G, c.y0 * G, c.x1 * G, c.y1 * G];
-  const [w, h] = [x1 - x0, y1 - y0];
-  const metres = (w * h) / 2500;
-  const placed: { at: Point; r: number }[] = clear.map(at => ({ at, r: 30 }));
-  const things: Thing[] = [];
-  for (const [id, where, n] of PIECES[kind]) {
-    const size = FURNITURE[id as keyof typeof FURNITURE]?.size ?? 16;
-    const count = Math.min(12, n > 0 ? n : Math.max(1, Math.floor(metres / -n)));
-    for (let k = 0; k < count; k++) {
-      const spots: { at: Point; angle: number }[] = [];
-      const inset = size * 0.6 + 8;
-      if (where === 'corner') for (const [cx, cy] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) spots.push({ at: [cx + Math.sign(x0 + w / 2 - cx) * inset, cy + Math.sign(y0 + h / 2 - cy) * inset], angle: 0 });
-      else if (where === 'wall')
-        for (const t of [0.5, 0.25, 0.75, 0.35, 0.65]) {
-          spots.push({ at: [x0 + w * t, y0 + inset], angle: 0 }, { at: [x0 + w * t, y1 - inset], angle: Math.PI });
-          spots.push({ at: [x0 + inset, y0 + h * t], angle: -Math.PI / 2 }, { at: [x1 - inset, y0 + h * t], angle: Math.PI / 2 });
-        }
-      else for (const tx of [0.5, 0.3, 0.7, 0.2, 0.8]) for (const ty of [0.5, 0.3, 0.7]) spots.push({ at: [x0 + w * tx, y0 + h * ty], angle: w >= h ? 0 : Math.PI / 2 });
-      const shift = Math.floor(r() * spots.length);
-      const fits = (at: Point) =>
-        at[0] - size * 0.6 > x0 + 2 && at[0] + size * 0.6 < x1 - 2 && at[1] - size * 0.6 > y0 + 2 && at[1] + size * 0.6 < y1 - 2 &&
-        placed.every(o => Math.hypot(o.at[0] - at[0], o.at[1] - at[1]) > (o.r + size) * 0.75);
-      const spot = [...spots.slice(shift), ...spots.slice(0, shift)].find(s => fits(s.at));
-      if (!spot) break;
-      things.push({ kind: id, at: spot.at, size, angle: spot.angle });
-      placed.push({ at: spot.at, r: size });
-    }
-  }
-  return things;
-}
-
-// The same in a chamber: along its wall or in the middle, inside its line
+// A chamber's furniture, clear of its openings and each other, from its own numbers: along
+// its wall or in the middle, inside its line
 function furnishCave(kind: DungeonRoomKind, line: Point[], centre: Point, clear: { at: Point; r: number }[], r: () => number): Thing[] {
   const placed = [...clear];
   const things: Thing[] = [];
@@ -393,6 +441,27 @@ function floorOf(kind: DungeonRoomKind, line: Point[], centre: Point, ends: Poin
   return { water, pebbles };
 }
 
+interface Stone {
+  at: Point;
+  r: number;
+}
+
+// A few stones on a built floor, anywhere in the room
+function scatter(line: Point[], [[x0, y0], , [x1, y1]]: Point[], r: () => number): Stone[] {
+  const n = Math.round(((x1 - x0) * (y1 - y0)) / 9000);
+  return Array.from({ length: n }, (): Stone => ({ at: [x0 + r() * (x1 - x0), y0 + r() * (y1 - y0)], r: 2 + r() * 3.5 })).filter(p => inside(p.at, line) && toLine(p.at, line) > 14);
+}
+
+// Those not under the furniture or in the water
+const loose = (stones: Stone[], things: Thing[], water: Point[] | null) =>
+  stones.filter(p => !(water && inside(p.at, water)) && things.every(t => Math.hypot(p.at[0] - t.at[0], p.at[1] - t.at[1]) > t.size * 0.95 + p.r));
+
+const circle = (rect: Point[]): Point[] => {
+  const [cx, cy] = centreOf(rect);
+  const radius = (rect[2][0] - rect[0][0]) / 2;
+  return Array.from({ length: 48 }, (_, k): Point => [cx + Math.cos((k / 48) * 2 * Math.PI) * radius, cy + Math.sin((k / 48) * 2 * Math.PI) * radius]);
+};
+
 // The lake as one round thing, for the furniture to keep off
 function lakeSpot(water: Point[]): { at: Point; r: number } {
   const at: Point = [water.reduce((s, p) => s + p[0], 0) / water.length, water.reduce((s, p) => s + p[1], 0) / water.length];
@@ -430,12 +499,17 @@ export function buildDungeon(plan: DungeonPlan): BuiltLevel[] {
     const moved: string[] = [];
     const grid = new Grid();
     const lines = new Map<string, Point[]>();
+    const walls = new Map<string, Wall>();
+    const kinds = new Map(rooms.map(r => [r.id, r.kind]));
     const shape = (id: string) => {
-      if (cave) lines.set(id, chamber(rectOf(cells.get(id)!), random(plan.seed, 'chamber', id)));
+      const rect = rectOf(cells.get(id)!);
+      const round = !cave && ROUND.includes(kinds.get(id)!);
+      lines.set(id, cave ? chamber(rect, random(plan.seed, 'chamber', id)) : round ? circle(rect) : rect);
+      walls.set(id, { cells: cells.get(id)!, round, doors: [] });
     };
 
     // Rooms players may see, near their points, apart
-    const open = rooms.filter(r => !r.secret).map(r => ({ id: r.id, cells: around(r.x, r.y, dims(plan, r.id, r.size)) }));
+    const open = rooms.filter(r => !r.secret).map(r => ({ id: r.id, cells: around(r.x, r.y, dims(plan, r)) }));
     const cramped = spread(open);
     for (const o of open) {
       cells.set(o.id, o.cells);
@@ -444,12 +518,6 @@ export function buildDungeon(plan: DungeonPlan): BuiltLevel[] {
     }
 
     const ways: BuiltWay[] = [];
-    const centre = (id: string): [number, number] => {
-      const c = cells.get(id)!;
-      return [(c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2];
-    };
-    const sides = new Map<string, Record<Side, number>>();
-    const sidesOf = (id: string) => sides.get(id) ?? sides.set(id, { n: 0, s: 0, e: 0, w: 0 }).get(id)!;
     const dig = (w: (typeof plan.ways)[number]) => {
       if (DOWN_WAYS.includes(w.kind)) {
         const ends = [w.from, w.to].filter(id => here.has(id)).map(id => {
@@ -462,6 +530,11 @@ export function buildDungeon(plan: DungeonPlan): BuiltLevel[] {
             return { room: id, at: [centre[0] + Math.cos(angle) * d, centre[1] + Math.sin(angle) * d] as Point, angle: w.kind === 'stairs' ? angle : 0 };
           }
           const corner = Math.floor(r() * 4);
+          if (walls.get(id)!.round) {
+            const [cx, cy] = centreOf(rectOf(c));
+            const d = (((c.x1 - c.x0) * G) / 2 - 50) * Math.SQRT1_2;
+            return { room: id, at: [cx + (corner % 3 ? d : -d), cy + (corner < 2 ? -d : d)] as Point, angle: corner * (Math.PI / 2) };
+          }
           const [ex, ey] = [corner % 3 ? c.x1 - 3 : c.x0 + 3, corner < 2 ? c.y0 + 3 : c.y1 - 3];
           return { room: id, at: [ex * G, ey * G] as Point, angle: corner * (Math.PI / 2) };
         });
@@ -469,9 +542,7 @@ export function buildDungeon(plan: DungeonPlan): BuiltLevel[] {
         return;
       }
       if (!here.has(w.from) || !here.has(w.to)) return;
-      const [a, b] = [cells.get(w.from)!, cells.get(w.to)!];
-      const da = doorOf(a, centre(w.to), sidesOf(w.from));
-      const db = doorOf(b, centre(w.from), sidesOf(w.to));
+      const [da, db] = doorsOf(walls.get(w.from)!, walls.get(w.to)!, `${w.kind} ${w.secret}`);
       const found = route(grid, da.cell, db.cell, w.secret, cave ? winding(plan.seed, w.id) : undefined);
       if (!found) cramped.push(w.id);
       const path = found ? line(found, da.at, db.at) : [da.at, [da.at[0], db.at[1]] as Point, db.at];
@@ -480,7 +551,7 @@ export function buildDungeon(plan: DungeonPlan): BuiltLevel[] {
         const centres = [w.from, w.to].map(id => ({ line: lines.get(id)!, centre: centreOf(rectOf(cells.get(id)!)) }));
         const others = [...lines].filter(([id]) => id !== w.from && id !== w.to).map(([, line]) => line);
         const whole: Point[] = found ? [da.at, ...found.map(([x, y]): Point => [(x + 0.5) * G, (y + 0.5) * G]), db.at] : path;
-        const dug = tunnel(whole, centres, others, w.kind === 'door', random(plan.seed, 'tunnel', w.id));
+        const dug = tunnel(whole, centres, others, w.kind === 'door' || w.secret, random(plan.seed, 'tunnel', w.id));
         const { steps, from, to } = dug;
         const mouth = (room: string, i: number): BuiltDoor => {
           const [a, b] = [steps[Math.max(0, i - 1)].at, steps[Math.min(steps.length - 1, i + 1)].at];
@@ -504,16 +575,22 @@ export function buildDungeon(plan: DungeonPlan): BuiltLevel[] {
 
     // Secret rooms, in the rock left free
     for (const r of rooms.filter(r => r.secret)) {
-      const want = around(r.x, r.y, dims(plan, r.id, r.size));
+      const full = dims(plan, r);
+      const want = around(r.x, r.y, full);
       let spot: Cells | null = null;
-      for (const [dx, dy] of NEAR) {
-        const c = { x0: want.x0 + dx, y0: want.y0 + dy, x1: want.x1 + dx, y1: want.y1 + dy };
-        if (c.x0 < MARGIN || c.y0 < MARGIN || c.x1 > COLS - MARGIN || c.y1 > ROWS - MARGIN) continue;
-        if (grid.free(c, GAP / 2, cave ? 2 : 1)) {
-          spot = c;
-          if (Math.hypot(dx, dy) > 8) moved.push(r.id);
-          break;
+      // Smaller when there is no place for it whole
+      for (const f of [1, 0.75, 0.55]) {
+        const c0 = around(r.x, r.y, [Math.round(full[0] * f), Math.round(full[1] * f)]);
+        for (const [dx, dy] of NEAR) {
+          const c = { x0: c0.x0 + dx, y0: c0.y0 + dy, x1: c0.x1 + dx, y1: c0.y1 + dy };
+          if (c.x0 < MARGIN || c.y0 < MARGIN || c.x1 > COLS - MARGIN || c.y1 > ROWS - MARGIN) continue;
+          if (grid.free(c, GAP / 2, cave ? 2 : 1)) {
+            spot = c;
+            if (Math.hypot(dx, dy) > 8) moved.push(r.id);
+            break;
+          }
         }
+        if (spot) break;
       }
       if (!spot) {
         spot = want;
@@ -532,20 +609,22 @@ export function buildDungeon(plan: DungeonPlan): BuiltLevel[] {
       const c = cells.get(r.id)!;
       // A room players may see is furnished clear of what they may see only
       const near = ways.filter(w => r.secret || !plan.ways.find(p => p.id === w.id)!.secret);
-      const line = lines.get(r.id);
-      if (line) {
-        const centre = centreOf(rectOf(c));
-        const ends = near.flatMap(w => w.ends.filter(e => e.room === r.id).map(e => e.at));
-        const floor = floorOf(r.kind, line, centre, ends, random(plan.seed, 'floor', level.id, r.id));
-        const taken = [
-          ...near.flatMap(w => w.doors.filter(d => d.room === r.id).map(d => ({ at: d.at, r: 34 }))),
-          ...ends.map(at => ({ at, r: 45 })),
-          ...(floor.water ? [lakeSpot(floor.water)] : []),
-        ];
-        return { id: r.id, kind: r.kind, rect: rectOf(c), secret: r.secret, things: furnishCave(r.kind, line, centre, taken, random(plan.seed, 'furniture', level.id, r.id)), cave: { line, ...floor } };
+      const line = lines.get(r.id)!;
+      const rect = rectOf(c);
+      const { round } = walls.get(r.id)!;
+      const ends = near.flatMap(w => w.ends.filter(e => e.room === r.id).map(e => e.at));
+      const doors = near.flatMap(w => w.doors.filter(d => d.room === r.id).map(d => d.at));
+      const [forFloor, forThings] = [random(plan.seed, 'floor', level.id, r.id), random(plan.seed, 'furniture', level.id, r.id)];
+      const made = { id: r.id, kind: r.kind, rect, secret: r.secret, round, line };
+      if (!cave) {
+        const { things, water } = arrange(r.kind, made, [...doors, ...ends], forThings);
+        return { ...made, things, water, pebbles: loose(scatter(line, rect, forFloor), things, water) };
       }
-      const clear = near.flatMap(w => [...w.doors.filter(d => d.room === r.id).map(d => d.at), ...w.ends.filter(e => e.room === r.id).map(e => e.at)]);
-      return { id: r.id, kind: r.kind, rect: rectOf(c), secret: r.secret, things: furnish(r.kind, c, clear, random(plan.seed, 'furniture', level.id, r.id)) };
+      const centre = centreOf(rect);
+      const { water, pebbles } = floorOf(r.kind, line, centre, ends, forFloor);
+      const taken = [...doors.map(at => ({ at, r: 34 })), ...ends.map(at => ({ at, r: 45 })), ...(water ? [lakeSpot(water)] : [])];
+      const things = furnishCave(r.kind, line, centre, taken, forThings);
+      return { ...made, things, water, pebbles: loose(pebbles, things, water) };
     });
     const sections = level.sections.map(s => ({
       id: s.id,

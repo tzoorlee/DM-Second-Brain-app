@@ -10,6 +10,8 @@ const SWELL = 12;
 const STEP = 12.5;
 // Kept between a tunnel's floor and another chamber's
 const ROCK = 16;
+// Two chambers nearer than this open into each other
+const NEAR = 185;
 
 export const centreOf = (rect: Point[]): Point => [(rect[0][0] + rect[2][0]) / 2, (rect[0][1] + rect[2][1]) / 2];
 
@@ -134,8 +136,12 @@ export function tunnel(route: Point[], ends: { line: Point[]; centre: Point }[],
   const back = [...middle].reverse().findIndex(p => !inside(p, ends[1].line));
   const to = Math.max(Math.min(from + 1, last), last - Math.max(0, back));
 
+  // A short plain way is a wide mouth, in proportion to the smaller chamber
+  const mouth = !narrow && (to - from) * STEP < NEAR;
+  const small = Math.min(...ends.flatMap(e => [0, 1, 2, 3].map(k => wallAt(e.line, e.centre, (k * Math.PI) / 2))));
+  const [least, more] = mouth ? [Math.min(46, small * 0.5), Math.min(22, small * 0.2)] : [17, 14];
   // Widths drawn every few steps, even between
-  const knots = Array.from({ length: Math.ceil(middle.length / 5) + 2 }, () => [17 + r() * 14, 17 + r() * 14]);
+  const knots = Array.from({ length: Math.ceil(middle.length / 5) + 2 }, () => [least + r() * more, least + r() * more]);
   const steps = middle.map((at, i): Step => {
     const [k, t] = [Math.floor(i / 5), (i % 5) / 5];
     const wall = Math.min(Math.abs(i - from), Math.abs(i - to)) * STEP;
