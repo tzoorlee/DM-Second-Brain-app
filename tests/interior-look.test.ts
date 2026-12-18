@@ -59,6 +59,15 @@ describe('furniture', () => {
     expect(tables).toBeGreaterThan(200);
   });
 
+  it('always gives a tavern its bar, also with a trapdoor in a corner', () => {
+    for (const { plan, say } of BUILT.filter(b => b.plan.kind === 'tavern'))
+      for (const secret of [false, true]) {
+        const floors = plan.floors.map(f => (f.level === 'cellar' ? { ...f, secret } : f));
+        const ground = buildInterior({ ...plan, floors }).find(f => f.level === 'ground')!;
+        expect(ground.things.filter(t => ['bar', 'counter'].includes(t.kind)), `${say} ${secret}`).toHaveLength(1);
+      }
+  });
+
   it('turns every pew to the altar', () => {
     let pews = 0;
     for (const { floors, say } of BUILT)

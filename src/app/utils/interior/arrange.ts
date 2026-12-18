@@ -262,18 +262,19 @@ export function arrange(kind: RoomKind, craft: Craft | null, parts: Rect[], arou
 
   switch (kind) {
     case 'common-room': {
-      const size = Math.max(40, Math.min(65, short * 0.22));
-      // The bar closes a corner, barrels behind it
+      const usual = Math.max(40, Math.min(65, short * 0.22));
+      // The bar closes a corner, barrels behind it: a smaller one where the usual doesn't fit
       const at: [Side, number][] = [['w', 0], ['n', Math.PI / 2], ['e', Math.PI], ['s', -Math.PI / 2]];
       const first = Math.floor(r() * 4);
-      for (let k = 0; k < 4; k++) {
-        const [s, angle] = at[(first + k) % 4];
-        const bar = thing('bar', from(s, size, size), angle, size);
-        if (!put(bar)) continue;
-        const barrel = Math.min(16, size * 0.27);
-        things.push(thing('barrel', from(s, barrel + 2, barrel + 2), 0, barrel), thing('barrel', from(s, 3 * barrel + 6, barrel + 2), 0, barrel));
-        break;
-      }
+      const bar = (size: number) =>
+        [0, 1, 2, 3].some(k => {
+          const [s, angle] = at[(first + k) % 4];
+          if (!put(thing('bar', from(s, size, size), angle, size))) return false;
+          const barrel = Math.min(16, size * 0.27);
+          things.push(thing('barrel', from(s, barrel + 2, barrel + 2), 0, barrel), thing('barrel', from(s, 3 * barrel + 6, barrel + 2), 0, barrel));
+          return true;
+        });
+      if (![usual, 50, 40].some(size => size <= usual && bar(size))) onWall('counter');
       onWall('hearth', { sides: [...shortSides, ...longSides] });
       if (!grid([122, 116], 22, 14, p => seated(p, wide))) middle(tableAt);
       corners('barrel', 1);
