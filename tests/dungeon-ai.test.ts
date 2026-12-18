@@ -65,6 +65,33 @@ describe('dungeon proposals', () => {
     for (const text of ['Salt everywhere.', 'La Sala delle colonne', 'dietro un muro', 'id="tomba-del-priore" type="location" hidden="yes"', 'Ossa e oro.', 'as specifically as the page', 'no people']) expect(prompts[0]).toContain(text);
   });
 
+  it('draws a cave when the page is one, with a theme of its own', async () => {
+    idea = { ...IDEA, style: 'cave', theme: 'mine' };
+    expect((await post({})).body.plan).toMatchObject({ style: 'cave', theme: 'mine' });
+    idea = { ...IDEA, style: 'cave', theme: 'crypt' };
+    const { plan } = (await post({})).body;
+    expect(plan).toMatchObject({ style: 'cave', theme: 'natural' });
+    expect(prompts[0]).toContain('narrows');
+    // No style in the answer: built, or what the map is now
+    idea = IDEA;
+    expect((await post({})).body.plan).toMatchObject({ style: 'built', theme: 'crypt' });
+    const changed = (await post({ current: plan, request: 'A bigger hall.' })).body.plan;
+    expect(changed.style).toBe('cave');
+    expect(roomsOf(changed).map(r => r.id)).toEqual(roomsOf(plan).map(r => r.id));
+    expect(prompts.at(-1)).toContain('"style":"cave"');
+  });
+
+  it('keeps the style when it only matches the wiki, whatever the AI answers', async () => {
+    idea = { ...IDEA, style: 'cave', theme: 'mine' };
+    const { plan } = (await post({})).body;
+    idea = { ...IDEA, style: 'built', theme: 'crypt' };
+    expect((await post({ current: plan, match: true })).body.plan).toMatchObject({ style: 'cave', theme: 'mine' });
+    // Asked in words, it may change
+    expect((await post({ current: plan, request: 'Make it a crypt.' })).body.plan).toMatchObject({ style: 'built', theme: 'crypt' });
+    idea = { ...IDEA, style: null, theme: null };
+    expect((await post({ current: plan, request: 'A bigger hall.' })).body.plan).toMatchObject({ style: 'cave', theme: 'mine' });
+  });
+
   it('says when the page is not a dungeon', async () => {
     idea = { ...IDEA, notDungeon: 'A road, not a dungeon.' };
     const { body } = await post({ place: 'via-bianca' });

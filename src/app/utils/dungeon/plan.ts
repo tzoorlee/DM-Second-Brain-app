@@ -6,15 +6,16 @@ import type { RoomSize } from '../interior/plan';
 // What the party found is apart, in <map id>-play.json: it changes at the table and is never
 // part of the drawing.
 
-export const THEMES = ['crypt', 'ruin', 'temple', 'lair', 'sewer'] as const;
-// 0.27.0 adds 'cave'
-export const DUNGEON_STYLES = ['built'] as const;
+export const THEMES = ['crypt', 'ruin', 'temple', 'lair', 'sewer', 'natural', 'mine', 'settled'] as const;
+// The whole map's: walls laid by masons, or rock dug by water and picks
+export const DUNGEON_STYLES = ['built', 'cave'] as const;
 export const DUNGEON_SIZES = ['small', 'medium', 'large'] as const;
 // door and corridor on one level; stairs, shaft and ladder between neighbouring levels
 export const WAY_KINDS = ['door', 'corridor', 'stairs', 'shaft', 'ladder'] as const;
 export const DUNGEON_ROOMS = [
   'entrance', 'hall', 'chamber', 'crypt', 'tomb', 'shrine', 'guard-post', 'barracks', 'cell', 'storeroom',
   'armoury', 'treasury', 'throne-room', 'cistern', 'lair', 'collapsed',
+  'cavern', 'lake', 'fungus', 'nest', 'dig', 'camp',
 ] as const;
 
 export type Theme = (typeof THEMES)[number];
@@ -78,6 +79,17 @@ export interface DungeonPlay {
   known: string[];
   found: string[];
 }
+
+export const THEMES_OF: Record<DungeonStyle, readonly Theme[]> = {
+  built: ['crypt', 'ruin', 'temple', 'lair', 'sewer'],
+  cave: ['natural', 'mine', 'lair', 'settled'],
+};
+// What the DM reads: a cave has the same ways, with other names
+const WAY_NAMES: Record<DungeonStyle, Record<WayKind, string>> = {
+  built: { door: 'Door', corridor: 'Corridor', stairs: 'Stairs', shaft: 'Shaft', ladder: 'Ladder' },
+  cave: { door: 'Narrows', corridor: 'Tunnel', stairs: 'Slope', shaft: 'Shaft', ladder: 'Ladder' },
+};
+export const wayName = (style: DungeonStyle, kind: WayKind) => WAY_NAMES[style][kind];
 
 export const MAX_DUNGEON = { levels: 4, sections: 8, rooms: 30, ways: 60, name: 60, reason: 300 };
 export const ROOMS_BY_SIZE: Record<DungeonSize, [number, number]> = { small: [6, 9], medium: [10, 16], large: [17, 30] };

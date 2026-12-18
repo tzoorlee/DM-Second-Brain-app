@@ -9,6 +9,8 @@ export const FURNITURE_IDS = [
   'stairs', 'trapdoor', 'well', 'cart', 'door', 'secret-door', 'window',
   // Dungeons
   'sarcophagus', 'bones', 'rubble', 'brazier', 'cage', 'chains', 'pool', 'bedroll', 'campfire', 'shaft', 'ladder', 'portcullis', 'throne',
+  // Caves
+  'stalagmite', 'fungus', 'crystals', 'nest', 'mine-cart', 'rails', 'prop', 'slope',
 ] as const;
 export type Furniture = (typeof FURNITURE_IDS)[number];
 
@@ -112,6 +114,21 @@ export const FURNITURE: Record<Exclude<Furniture, 'well'>, { size: number; body:
   shaft: { size: 22, body: `<circle r="9" fill="${STONE}" ${line}/><circle r="7" fill="#2a2520" ${thin}/><circle r="4" fill="#15120f"/><path d="M-7 0A7 7 0 0 1 0 -7" fill="none" stroke="#5d5348" stroke-width=".6"/>` },
   ladder: { size: 26, body: `<path d="M-3.5 -9.5V9.5M3.5 -9.5V9.5" stroke="${DARK}" stroke-width="1.3"/><path d="${[-7, -3.5, 0, 3.5, 7].map(y => `M-3.5 ${y}H3.5`).join('')}" stroke="${WOOD}" stroke-width="1"/>` },
   throne: { size: 18, body: `${rect(-8, -9, 16, 6, '#8f4a3f')}${rect(-7, -3, 14, 11, '#b5654a')}${rect(-5, -2, 10, 8, '#d9b85c', thin)}${rect(-9, -4, 2.5, 11, DARK, thin)}${rect(6.5, -4, 2.5, 11, DARK, thin)}` },
+  // Caves
+  stalagmite: { size: 17, body: `<path d="M-7 -3L-2 -8L5 -6L8 1L4 7L-4 7L-8 3Z" fill="#bdb5a8" ${line}/><path d="M-3 -1L0 -4L3 -1L2 3L-2 3Z" fill="#e4ddd0" ${thin}/><path d="M-7 -3L-3 -1M5 -6L3 -1M4 7L2 3M-8 3L-2 3" ${thin}/>` },
+  fungus: {
+    size: 18,
+    body: `<circle cx="-4" cy="2" r="5" fill="#b0705c" ${line}/><circle cx="5" cy="-4" r="4" fill="#c48a6c" ${line}/><circle cx="5" cy="5.5" r="2.8" fill="#b0705c" ${line}/><path d="M-6 1h.1M-3 4.5h.1M-3 0h.1M4 -5h.1M6.5 -3h.1M5 5.5h.1" stroke="#f1e6d0" stroke-width="1.4" stroke-linecap="round"/>`,
+  },
+  crystals: { size: 18, body: `<path d="M-8 4L-5 -5L-1 3Z" fill="#9db8c9" ${line}/><path d="M-3 6L1 -9L5 5Z" fill="#b9cfdb" ${line}/><path d="M3 7L8 -2L9 6Z" fill="#8aa7ba" ${line}/><path d="M-5 -5L-4.5 4M1 -9L1.5 5.5M8 -2L7 6.5" ${thin}/>` },
+  nest: {
+    size: 40,
+    body: `<path d="M-9 -1C-9 -7 -3 -9 2 -8.5C8 -8 9.5 -2 8.5 3C7 8 1 9.5 -4 8C-8 6.5 -9 3 -9 -1Z" fill="#a88c5c" ${line}/><path d="M-5.5 0C-5.5 -4 -2 -5.5 1 -5C5 -4.5 6 -1 5 2C4 5 0 6 -3 5C-5 4 -5.5 2 -5.5 0Z" fill="#7d6540" ${thin}/><path d="M-8 -4L-3 -7M-8.5 3L-5 6M3 -8L7 -4M8 1L5.5 6M-1 8.5L4 7M-6 -6L-8 0" ${thin}/><path d="M-2 -1L1 1M-1 2L2 -1" stroke="${BONE}" stroke-width="1" stroke-linecap="round"/>`,
+  },
+  'mine-cart': { size: 20, body: `${rect(-8, -5.5, 16, 11, IRON)}${rect(-6.5, -4, 13, 8, '#4a443f', thin)}<path d="M-5 1L-3 -3L0 -1L2 -3L5 0L4 3L-3 3Z" fill="${STONE}" ${thin}/><path d="M-6 -7h3M3 -7h3M-6 7h3M3 7h3" stroke="${INK}" stroke-width="1.6"/>` },
+  rails: { size: 60, body: `<path d="${[-8, -5, -2, 1, 4, 7].map(x => `M${x} -2.2V2.2`).join('')}" stroke="${DARK}" stroke-width=".9"/><path d="M-9.5 -1.3H9.5M-9.5 1.3H9.5" stroke="${IRON}" stroke-width=".5"/>` },
+  prop: { size: 16, body: `${rect(-9, -2, 18, 4, WOOD)}${rect(-9, -4, 4, 8, DARK, thin)}${rect(5, -4, 4, 8, DARK, thin)}` },
+  slope: { size: 40, body: `<path d="M-9 -5C-4 -6 4 -5 9 -3V3C4 5 -4 6 -9 5Z" fill="#cbbfa5" ${line}/><path d="M-6 -4.5C-5 -2 -5 2 -6 4.5M-3 -4C-2 -2 -2 2 -3 4M0 -3.5C1 -1.5 1 1.5 0 3.5M3 -3C4 -1 4 1 3 3M6 -2.5C6.6 -1 6.6 1 6 2.5" fill="none" ${thin}/>` },
   // An opening: across a wall, like a door
   portcullis: { size: 22, body: `<path d="M-9 -2.5H9V2.5H-9Z" fill="#e9e0c9"/><path d="M-9 0H9" stroke="${IRON}" stroke-width="1.2"/><path d="${[-7, -3.5, 0, 3.5, 7].map(x => `M${x} -2V2`).join('')}" stroke="${IRON}" stroke-width=".9"/>` },
 };

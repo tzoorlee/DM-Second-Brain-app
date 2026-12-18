@@ -1,6 +1,7 @@
 import type { Point } from '../region/geography';
 import { placeSymbol, symbolDefs, TopSymbol } from '../symbols/top';
-import { BuiltLevel, BuiltWay, buildDungeon, LEVEL_H, LEVEL_W, stubOf } from './build';
+import { BuiltLevel, BuiltWay, buildDungeon, LEVEL_H, LEVEL_W, stubOf, stubSteps } from './build';
+import { Step, tunnelLine } from './cave';
 import type { Seen } from './check';
 import type { DungeonPlan } from './plan';
 
@@ -13,6 +14,8 @@ export const DUNGEON_HEIGHT = 2000;
 
 const INK = '#5d5348';
 const FLOOR = 'url(#dg-flags)';
+// Bare: a corridor's, a cave's
+const GROUND = '#ddd3bd';
 const MARGIN = 100;
 const GAP = 80;
 // Room for the level's name above it
@@ -78,6 +81,59 @@ interface Shown {
 
 const END_SYMBOL: Record<string, TopSymbol> = { stairs: 'stairs', shaft: 'shaft', ladder: 'ladder' };
 
+// A fade along the start of a way, from a to b: its definition, and the name to use it by
+const fade = (id: string, a: Point, b: Point) =>
+  `<linearGradient id="${id}-g" gradientUnits="userSpaceOnUse" x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>` +
+  `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${LEVEL_W}" height="${LEVEL_H}"><rect width="${LEVEL_W}" height="${LEVEL_H}" fill="url(#${id}-g)"/></mask>`;
+
+// A level of a cave: every wall first, then every floor, so that tunnels open into chambers
+function drawCave(level: BuiltLevel, shown: Shown, id: string, used: Set<TopSymbol>): { body: string; defs: string } {
+  const [walls, starts, floors, over, defs]: string[][] = [[], [], [], [], []];
+  const wall = (d: string) => `<path d="${d}" fill="${INK}" stroke="${INK}" stroke-width="${2 * WALL}" stroke-linejoin="round"/>`;
+  const floor = (d: string, extra = '') => `<path${extra} d="${d}" fill="${GROUND}"/>`;
+  const line = (steps: Step[]) => path(tunnelLine(steps), true);
+  const put = (symbol: TopSymbol, at: Point, size: number, angle: number) => {
+    used.add(symbol);
+    over.push(placeSymbol(symbol, at, size, angle));
+  };
+  for (const r of level.rooms) {
+    if (!shown.rooms.has(r.id) || !r.cave) continue;
+    const { line: edge, water, pebbles } = r.cave;
+    walls.push(wall(path(edge, true)));
+    floors.push(floor(path(edge, true), ' class="room"'));
+    over.push(`<g fill="none" stroke="#a89c82" stroke-width="2">${pebbles.map(p => `<circle cx="${p.at[0].toFixed(1)}" cy="${p.at[1].toFixed(1)}" r="${p.r.toFixed(1)}"/>`).join('')}</g>`);
+    if (water) {
+      const [cx, cy] = [water.reduce((s, p) => s + p[0], 0) / water.length, water.reduce((s, p) => s + p[1], 0) / water.length];
+      const deep = water.map(([x, y]): Point => [cx + (x - cx) * 0.68, cy + (y - cy) * 0.68]);
+      over.push(`<path d="${path(water, true)}" fill="#8fadb5" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/><path d="${path(deep, true)}" fill="#7395a1" stroke="#5f818d" stroke-width="2" stroke-linejoin="round"/>`);
+    }
+    for (const t of r.things) put(t.kind, t.at, t.size, t.angle);
+  }
+  const ends = (w: BuiltWay, room?: string) => {
+    for (const e of w.ends.filter(e => !room || e.room === room)) put(w.kind === 'stairs' ? 'slope' : END_SYMBOL[w.kind], e.at, 40, e.angle);
+  };
+  for (const w of level.ways) {
+    if (!shown.ways.has(w.id)) continue;
+    if (w.tunnel) {
+      walls.push(wall(line(w.tunnel.steps)));
+      floors.push(floor(line(w.tunnel.steps)));
+      if (shown.dm) for (const d of w.doors.filter(d => d.secret)) put('secret-door', d.at, 26, d.angle);
+    }
+    ends(w);
+  }
+  for (const s of shown.stubs) {
+    const w = level.ways.find(q => q.id === s.way);
+    if (!w) continue;
+    ends(w, s.from);
+    const steps = stubSteps(w, s.from);
+    if (!steps.length) continue;
+    const name = `dg-${id}-${w.id}-${s.from}`;
+    defs.push(fade(name, w.doors.find(d => d.room === s.from)!.at, steps[steps.length - 1].at));
+    starts.push(`<g class="stub" mask="url(#${name})">${wall(line(steps))}${floor(line(steps))}</g>`);
+  }
+  return { body: [...walls, ...starts, ...floors, ...over].join(''), defs: defs.join('') };
+}
+
 function drawLevel(level: BuiltLevel, shown: Shown, id: string, used: Set<TopSymbol>): { body: string; defs: string } {
   const walls: string[] = [];
   const floors: string[] = [];
@@ -85,12 +141,12 @@ function drawLevel(level: BuiltLevel, shown: Shown, id: string, used: Set<TopSym
   const defs: string[] = [];
   const corridor = (points: Point[]) => {
     walls.push(`<path d="${path(points)}" fill="none" stroke="${INK}" stroke-width="${CORRIDOR + 2 * WALL}" stroke-linejoin="miter" stroke-linecap="butt"/>`);
-    floors.push(`<path d="${path(points)}" fill="none" stroke="#ddd3bd" stroke-width="${CORRIDOR}" stroke-linejoin="miter" stroke-linecap="butt"/>`);
+    floors.push(`<path d="${path(points)}" fill="none" stroke="${GROUND}" stroke-width="${CORRIDOR}" stroke-linejoin="miter" stroke-linecap="butt"/>`);
   };
   const door = (d: BuiltWay['doors'][number]) => {
     const along = d.angle === 0;
     const [hw, hh] = along ? [CORRIDOR / 2, WALL / 2 + 1] : [WALL / 2 + 1, CORRIDOR / 2];
-    over.push(`<rect x="${(d.at[0] - hw).toFixed(1)}" y="${(d.at[1] - hh).toFixed(1)}" width="${2 * hw}" height="${2 * hh}" fill="#ddd3bd"/>`);
+    over.push(`<rect x="${(d.at[0] - hw).toFixed(1)}" y="${(d.at[1] - hh).toFixed(1)}" width="${2 * hw}" height="${2 * hh}" fill="${GROUND}"/>`);
     if (d.secret && shown.dm) {
       used.add('secret-door');
       over.push(placeSymbol('secret-door', d.at, 26, d.angle));
@@ -117,11 +173,8 @@ function drawLevel(level: BuiltLevel, shown: Shown, id: string, used: Set<TopSym
     const stub = stubOf(w, s.from);
     const [a, b] = [stub[0], stub[stub.length - 1]];
     const mask = `dg-${id}-${w.id}-${s.from}`;
-    defs.push(
-      `<linearGradient id="${mask}-g" gradientUnits="userSpaceOnUse" x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>`,
-      `<mask id="${mask}" maskUnits="userSpaceOnUse" x="0" y="0" width="${LEVEL_W}" height="${LEVEL_H}"><rect width="${LEVEL_W}" height="${LEVEL_H}" fill="url(#${mask}-g)"/></mask>`,
-    );
-    walls.push(`<g class="stub" mask="url(#${mask})"><path d="${path(stub)}" fill="none" stroke="${INK}" stroke-width="${CORRIDOR + 2 * WALL}" stroke-linecap="butt"/><path d="${path(stub)}" fill="none" stroke="#ddd3bd" stroke-width="${CORRIDOR}" stroke-linecap="butt"/></g>`);
+    defs.push(fade(mask, a, b));
+    walls.push(`<g class="stub" mask="url(#${mask})"><path d="${path(stub)}" fill="none" stroke="${INK}" stroke-width="${CORRIDOR + 2 * WALL}" stroke-linecap="butt"/><path d="${path(stub)}" fill="none" stroke="${GROUND}" stroke-width="${CORRIDOR}" stroke-linecap="butt"/></g>`);
   }
   for (const r of level.rooms) {
     if (!shown.rooms.has(r.id)) continue;
@@ -157,7 +210,7 @@ export function drawDungeon(plan: DungeonPlan, { seen, paper = true }: { seen?: 
     const shown: Shown = seen
       ? { rooms: new Set(seen.rooms), ways: new Set(seen.ways), stubs: seen.stubs, dm: false }
       : { rooms: new Set(level.rooms.map(r => r.id)), ways: new Set(level.ways.map(w => w.id)), stubs: [], dm: true };
-    const drawn = drawLevel(level, shown, frame.id, used);
+    const drawn = (plan.style === 'cave' ? drawCave : drawLevel)(level, shown, frame.id, used);
     parts.push({ frame, body: drawn.body });
     defs.push(drawn.defs);
   }

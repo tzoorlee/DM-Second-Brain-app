@@ -141,7 +141,7 @@ export default function DrawPanel({ page, map, drawing, onDrawing, busy, onPictu
             {drawsHere === 'dungeon'
               ? drawnHere
                 ? 'This dungeon is drawn here: open it to move rooms, ways and levels.'
-                : 'The AI reads the page and proposes the levels, rooms and ways, named as the page names them; the app draws corridors, doors, stairs and furniture, and you move what is wrong. At the table, click a room to see what the page says about it.'
+                : 'The AI reads the page and proposes the levels, rooms and ways, named as the page names them; the app draws them as built rooms or as a cave, and you move what is wrong. At the table, click a room to see what the page says about it.'
               : drawnHere
               ? drawsHere === 'city'
                 ? 'This map is drawn here: open it to move districts, gates and places.'
@@ -176,7 +176,7 @@ export default function DrawPanel({ page, map, drawing, onDrawing, busy, onPictu
           {!drawnHere && onGenerate && choice && (
             <>
               <p className="atlas-hint">The app draws it from a few choices, with no AI. Its places have no page: give them one in the editor, or ask the AI to make it match the wiki.</p>
-              <GeneratePanel value={choice} onChange={setChoice} whats={drawsHere === 'city' ? ['village', 'city'] : drawsHere === 'dungeon' ? ['dungeon'] : ['building', 'castle']} />
+              <GeneratePanel value={choice} onChange={setChoice} whats={drawsHere === 'city' ? ['village', 'city'] : drawsHere === 'dungeon' ? ['dungeon', 'cave'] : ['building', 'castle']} />
               <div className="atlas-actions">
                 <button type="button" disabled={busy} onClick={() => onGenerate(choice, false)}>Generate</button>
                 <button type="button" className="secondary" disabled={busy} onClick={() => onGenerate(choice, true)}>Start empty</button>

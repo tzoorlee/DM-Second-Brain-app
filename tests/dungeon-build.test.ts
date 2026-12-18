@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Point } from '../src/app/utils/region/geography';
 import { buildDungeon, BuiltLevel, STUB, stubOf } from '../src/app/utils/dungeon/build';
 import { defaultDungeon } from '../src/app/utils/dungeon/check';
-import { DungeonPlan, DungeonRoom, THEMES, Way } from '../src/app/utils/dungeon/plan';
+import { DungeonPlan, DungeonRoom, THEMES_OF, Way } from '../src/app/utils/dungeon/plan';
 
 const room = (id: string, x: number, y: number, extra: Partial<DungeonRoom> = {}): DungeonRoom => ({ id, kind: 'chamber', name: '', x, y, size: 'medium', secret: false, entrance: false, page: null, guess: false, reason: '', ...extra });
 const way = (id: string, from: string, to: string, extra: Partial<Way> = {}): Way => ({ id, from, to, kind: 'corridor', secret: false, ...extra });
@@ -63,7 +63,7 @@ const nonSecret = (levels: BuiltLevel[], plan: DungeonPlan) => {
 
 describe('dungeon builder', () => {
   it('lays out every default without overlaps, corridors around rooms', () => {
-    for (const theme of THEMES) {
+    for (const theme of THEMES_OF.built) {
       for (const seed of [1, 2, 3]) {
         const plan = defaultDungeon(theme, seed);
         const levels = buildDungeon(plan);

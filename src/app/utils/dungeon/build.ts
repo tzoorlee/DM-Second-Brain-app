@@ -3,6 +3,7 @@ import type { Thing } from '../city/village';
 import type { Point } from '../region/geography';
 import { FURNITURE } from '../symbols/furniture';
 import type { TopSymbol } from '../symbols/top';
+import { centreOf, chamber, cutTunnel, inside, Step, toLine, tunnel, wallAt, winding } from './cave';
 import { DOWN_WAYS, DungeonPlan, DungeonRoomKind, roomsOf, WayKind } from './plan';
 
 // Lays out each level of a dungeon from its plan: rooms near their points, corridors around
@@ -11,6 +12,8 @@ import { DOWN_WAYS, DungeonPlan, DungeonRoomKind, roomsOf, WayKind } from './pla
 // Secrets never shape the rest: the rooms and ways players may see are laid out first, from
 // their own numbers only; secret rooms are then fitted into the rock left free, and secret
 // ways routed last. So the players' picture is the DM's, trimmed, and never moves.
+//
+// A cave is laid out the same; then each room takes a natural shape, and each way winds.
 
 export const LEVEL_W = 3000;
 export const LEVEL_H = 2000;
@@ -31,6 +34,8 @@ export interface BuiltRoom {
   rect: Point[];
   secret: boolean;
   things: Thing[];
+  // A cave's chamber: its wall, its lake, and the stones on its floor
+  cave?: { line: Point[]; water: Point[] | null; pebbles: { at: Point; r: number }[] };
 }
 
 export interface BuiltDoor {
@@ -51,6 +56,8 @@ export interface BuiltWay {
   doors: BuiltDoor[];
   // Stairs, shafts and ladders: where they are in each room of this level
   ends: { room: string; at: Point; angle: number }[];
+  // A cave's tunnel, from inside one chamber to inside the other; the steps at their walls
+  tunnel?: { steps: Step[]; from: number; to: number };
 }
 
 export interface BuiltLevel {
@@ -139,11 +146,12 @@ class Grid {
   block(c: Cells) {
     for (let y = Math.max(0, c.y0 - 1); y < Math.min(ROWS, c.y1 + 1); y++) for (let x = Math.max(0, c.x0 - 1); x < Math.min(COLS, c.x1 + 1); x++) this.blocked[y * COLS + x] = 1;
   }
-  free(c: Cells, gap: number) {
+  // `off`: the cells kept from a corridor
+  free(c: Cells, gap: number, off = 1) {
     for (let y = c.y0 - gap; y < c.y1 + gap; y++) {
       for (let x = c.x0 - gap; x < c.x1 + gap; x++) {
         if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return false;
-        if (this.blocked[y * COLS + x] || (this.corridor[y * COLS + x] && y >= c.y0 - 1 && y < c.y1 + 1 && x >= c.x0 - 1 && x < c.x1 + 1)) return false;
+        if (this.blocked[y * COLS + x] || (this.corridor[y * COLS + x] && y >= c.y0 - off && y < c.y1 + off && x >= c.x0 - off && x < c.x1 + off)) return false;
       }
     }
     return true;
@@ -173,8 +181,9 @@ function doorOf(c: Cells, toward: [number, number], doors: Record<Side, number>)
   return { side, cell: [x, y], at: [(x + 0.5) * G, (side === 's' ? c.y1 : c.y0) * G] };
 }
 
-// A* on the grid, four ways, turns cost a little; corridors already dug cost less
-function route(grid: Grid, from: [number, number], to: [number, number], secret: boolean): [number, number][] | null {
+// A* on the grid, four ways, turns cost a little; corridors already dug cost less. `wind`:
+// what each cell costs in a cave, where turns cost next to nothing.
+function route(grid: Grid, from: [number, number], to: [number, number], secret: boolean, wind?: (x: number, y: number) => number): [number, number][] | null {
   const inGrid = ([x, y]: [number, number]) => x >= 0 && y >= 0 && x < COLS && y < ROWS;
   if (!inGrid(from) || !inGrid(to)) return null;
   const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -231,7 +240,7 @@ function route(grid: Grid, from: [number, number], to: [number, number], secret:
       if (grid.blocked[n] && n !== goal) continue;
       const dug = grid.corridor[n];
       const step = secret ? (dug === 1 ? 20 : 1) : dug ? 0.6 : 1;
-      const cost = g + step + (nd !== d ? 0.8 : 0);
+      const cost = g + (wind ? step * wind(nx, ny) : step) + (nd !== d ? (wind ? 0.2 : 0.8) : 0);
       const ns = n * 4 + nd;
       if (cost < best[ns]) {
         best[ns] = cost;
@@ -279,6 +288,12 @@ const PIECES: Record<DungeonRoomKind, Piece[]> = {
   cistern: [['pool', 'middle', 1], ['pillar', 'corner', 4]],
   lair: [['campfire', 'middle', 1], ['bones', 'middle', -8], ['bedroll', 'corner', 2], ['rubble', 'corner', 1]],
   collapsed: [['rubble', 'middle', -4], ['bones', 'corner', 1]],
+  cavern: [['stalagmite', 'corner', 4], ['stalagmite', 'wall', -12], ['rubble', 'corner', 1]],
+  lake: [['pool', 'middle', 1], ['stalagmite', 'corner', 3]],
+  fungus: [['fungus', 'wall', -5], ['fungus', 'corner', 3], ['stalagmite', 'corner', 1]],
+  nest: [['nest', 'middle', 1], ['bones', 'wall', -8], ['bones', 'corner', 2]],
+  dig: [['rails', 'middle', 1], ['mine-cart', 'middle', 1], ['crystals', 'wall', -10], ['prop', 'corner', 3], ['rubble', 'corner', 1]],
+  camp: [['campfire', 'middle', 1], ['bedroll', 'wall', -7], ['crate', 'corner', 1], ['barrel', 'corner', 1]],
 };
 
 // The room's furniture, clear of its openings and each other, from its own numbers
@@ -314,6 +329,76 @@ function furnish(kind: DungeonRoomKind, c: Cells, clear: Point[], r: () => numbe
   return things;
 }
 
+// The same in a chamber: along its wall or in the middle, inside its line
+function furnishCave(kind: DungeonRoomKind, line: Point[], centre: Point, clear: { at: Point; r: number }[], r: () => number): Thing[] {
+  const placed = [...clear];
+  const things: Thing[] = [];
+  for (const [id, where, n] of PIECES[kind]) {
+    // A lake is drawn to the chamber's shape
+    if (id === 'pool' && kind === 'lake') continue;
+    const size = FURNITURE[id as keyof typeof FURNITURE]?.size ?? 16;
+    const radius = wallAt(line, centre, 0) + wallAt(line, centre, Math.PI);
+    const metres = (Math.PI * (radius / 2) * ((wallAt(line, centre, Math.PI / 2) + wallAt(line, centre, -Math.PI / 2)) / 2)) / 2500;
+    const count = Math.min(12, n > 0 ? n : Math.max(1, Math.floor(metres / -n)));
+    for (let k = 0; k < count; k++) {
+      const first = r() * 2 * Math.PI;
+      const spots: { at: Point; angle: number }[] = [];
+      if (where === 'middle') {
+        spots.push({ at: centre, angle: 0 });
+        for (const f of [0.35, 0.6]) for (let q = 0; q < 8; q++) {
+          const a = first + (q * Math.PI) / 4;
+          const d = wallAt(line, centre, a) * f;
+          spots.push({ at: [centre[0] + Math.cos(a) * d, centre[1] + Math.sin(a) * d], angle: 0 });
+        }
+      } else
+        for (let q = 0; q < 16; q++) {
+          // Far from the last one each time
+          const a = first + q * 2.4;
+          const d = wallAt(line, centre, a) - size * 0.6 - 14;
+          if (d > 0) spots.push({ at: [centre[0] + Math.cos(a) * d, centre[1] + Math.sin(a) * d], angle: a + Math.PI / 2 });
+        }
+      const fits = (at: Point) => inside(at, line) && toLine(at, line) > size * (id === 'rails' ? 1 : 0.6) + 4 && placed.every(o => Math.hypot(o.at[0] - at[0], o.at[1] - at[1]) > (o.r + size) * 0.75);
+      const spot = spots.find(s => fits(s.at));
+      if (!spot) break;
+      things.push({ kind: id, at: spot.at, size, angle: spot.angle });
+      // A cart stands on its rails
+      if (id !== 'rails') placed.push({ at: spot.at, r: size });
+    }
+  }
+  return things;
+}
+
+// A chamber's lake and the stones on its floor. The lake keeps off the ways down: smaller, or
+// to the other side of the chamber.
+function floorOf(kind: DungeonRoomKind, line: Point[], centre: Point, ends: Point[], r: () => number): { water: Point[] | null; pebbles: { at: Point; r: number }[] } {
+  const bend = r() * 2 * Math.PI;
+  const away = ends.length ? Math.atan2(centre[1] * ends.length - ends.reduce((s, p) => s + p[1], 0), centre[0] * ends.length - ends.reduce((s, p) => s + p[0], 0)) : 0;
+  const lake = (f: number, shift: number) => {
+    const d = wallAt(line, centre, away) * shift;
+    const [cx, cy] = [centre[0] + Math.cos(away) * d, centre[1] + Math.sin(away) * d];
+    return Array.from({ length: 24 }, (_, k): Point => {
+      const a = (k / 24) * 2 * Math.PI;
+      const w = wallAt(line, [cx, cy], a) * f * (1 + 0.12 * Math.sin(2 * a + bend) + 0.1 * Math.sin(3 * a - bend));
+      return [cx + Math.cos(a) * w, cy + Math.sin(a) * w];
+    });
+  };
+  const tries: [number, number][] = [[0.52, 0], [0.52, 0.3], [0.4, 0.3], [0.4, 0.45], [0.3, 0.45], [0.3, 0.6]];
+  const dry = (water: Point[]) => ends.every(p => !inside(p, water) && toLine(p, water) > 30);
+  const water = kind === 'lake' ? (tries.map(t => lake(...t)).find(dry) ?? lake(0.25, 0.65)) : null;
+  const pebbles = Array.from({ length: 14 }, () => {
+    const a = r() * 2 * Math.PI;
+    const d = wallAt(line, centre, a) * (0.3 + r() * 0.58);
+    return { at: [centre[0] + Math.cos(a) * d, centre[1] + Math.sin(a) * d] as Point, r: 2 + r() * 4 };
+  }).filter(p => !water || !inside(p.at, water));
+  return { water, pebbles };
+}
+
+// The lake as one round thing, for the furniture to keep off
+function lakeSpot(water: Point[]): { at: Point; r: number } {
+  const at: Point = [water.reduce((s, p) => s + p[0], 0) / water.length, water.reduce((s, p) => s + p[1], 0) / water.length];
+  return { at, r: Math.max(...water.map(p => Math.hypot(p[0] - at[0], p[1] - at[1]))) / 0.75 };
+}
+
 // Offsets around a point, nearest first: where a secret room looks for free rock
 const NEAR: [number, number][] = (() => {
   const out: [number, number, number][] = [];
@@ -337,12 +422,17 @@ function hull(points: Point[]): Point[] {
 
 export function buildDungeon(plan: DungeonPlan): BuiltLevel[] {
   const all = roomsOf(plan);
+  const cave = plan.style === 'cave';
   return plan.levels.map(level => {
     const rooms = all.filter(r => r.level === level.id);
     const here = new Set(rooms.map(r => r.id));
     const cells = new Map<string, Cells>();
     const moved: string[] = [];
     const grid = new Grid();
+    const lines = new Map<string, Point[]>();
+    const shape = (id: string) => {
+      if (cave) lines.set(id, chamber(rectOf(cells.get(id)!), random(plan.seed, 'chamber', id)));
+    };
 
     // Rooms players may see, near their points, apart
     const open = rooms.filter(r => !r.secret).map(r => ({ id: r.id, cells: around(r.x, r.y, dims(plan, r.id, r.size)) }));
@@ -350,6 +440,7 @@ export function buildDungeon(plan: DungeonPlan): BuiltLevel[] {
     for (const o of open) {
       cells.set(o.id, o.cells);
       grid.block(o.cells);
+      shape(o.id);
     }
 
     const ways: BuiltWay[] = [];
@@ -364,6 +455,12 @@ export function buildDungeon(plan: DungeonPlan): BuiltLevel[] {
         const ends = [w.from, w.to].filter(id => here.has(id)).map(id => {
           const c = cells.get(id)!;
           const r = random(plan.seed, 'end', w.id, id);
+          if (cave) {
+            const [line, centre] = [lines.get(id)!, centreOf(rectOf(c))];
+            const angle = r() * 2 * Math.PI;
+            const d = Math.max(0, wallAt(line, centre, angle) - 52);
+            return { room: id, at: [centre[0] + Math.cos(angle) * d, centre[1] + Math.sin(angle) * d] as Point, angle: w.kind === 'stairs' ? angle : 0 };
+          }
           const corner = Math.floor(r() * 4);
           const [ex, ey] = [corner % 3 ? c.x1 - 3 : c.x0 + 3, corner < 2 ? c.y0 + 3 : c.y1 - 3];
           return { room: id, at: [ex * G, ey * G] as Point, angle: corner * (Math.PI / 2) };
@@ -375,10 +472,23 @@ export function buildDungeon(plan: DungeonPlan): BuiltLevel[] {
       const [a, b] = [cells.get(w.from)!, cells.get(w.to)!];
       const da = doorOf(a, centre(w.to), sidesOf(w.from));
       const db = doorOf(b, centre(w.from), sidesOf(w.to));
-      const found = route(grid, da.cell, db.cell, w.secret);
+      const found = route(grid, da.cell, db.cell, w.secret, cave ? winding(plan.seed, w.id) : undefined);
       if (!found) cramped.push(w.id);
       const path = found ? line(found, da.at, db.at) : [da.at, [da.at[0], db.at[1]] as Point, db.at];
       for (const [x, y] of found ?? []) if (!grid.corridor[y * COLS + x]) grid.corridor[y * COLS + x] = w.secret ? 2 : 1;
+      if (cave) {
+        const centres = [w.from, w.to].map(id => ({ line: lines.get(id)!, centre: centreOf(rectOf(cells.get(id)!)) }));
+        const others = [...lines].filter(([id]) => id !== w.from && id !== w.to).map(([, line]) => line);
+        const whole: Point[] = found ? [da.at, ...found.map(([x, y]): Point => [(x + 0.5) * G, (y + 0.5) * G]), db.at] : path;
+        const dug = tunnel(whole, centres, others, w.kind === 'door', random(plan.seed, 'tunnel', w.id));
+        const { steps, from, to } = dug;
+        const mouth = (room: string, i: number): BuiltDoor => {
+          const [a, b] = [steps[Math.max(0, i - 1)].at, steps[Math.min(steps.length - 1, i + 1)].at];
+          return { at: steps[i].at, angle: Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI / 2, room, secret: w.secret, open: true };
+        };
+        ways.push({ id: w.id, kind: w.kind, path: steps.slice(from, to + 1).map(s => s.at), doors: [mouth(w.from, from), mouth(w.to, to)], ends: [], tunnel: dug });
+        return;
+      }
       const open = w.kind === 'corridor' && !w.secret;
       ways.push({
         id: w.id, kind: w.kind, path, ends: [],
@@ -399,7 +509,7 @@ export function buildDungeon(plan: DungeonPlan): BuiltLevel[] {
       for (const [dx, dy] of NEAR) {
         const c = { x0: want.x0 + dx, y0: want.y0 + dy, x1: want.x1 + dx, y1: want.y1 + dy };
         if (c.x0 < MARGIN || c.y0 < MARGIN || c.x1 > COLS - MARGIN || c.y1 > ROWS - MARGIN) continue;
-        if (grid.free(c, GAP / 2)) {
+        if (grid.free(c, GAP / 2, cave ? 2 : 1)) {
           spot = c;
           if (Math.hypot(dx, dy) > 8) moved.push(r.id);
           break;
@@ -411,6 +521,7 @@ export function buildDungeon(plan: DungeonPlan): BuiltLevel[] {
       }
       cells.set(r.id, spot);
       grid.block(spot);
+      shape(r.id);
     }
     // Then the ways the open ones didn't take
     const dug = new Set(ways.map(w => w.id));
@@ -420,9 +531,20 @@ export function buildDungeon(plan: DungeonPlan): BuiltLevel[] {
     const builtRooms: BuiltRoom[] = rooms.map(r => {
       const c = cells.get(r.id)!;
       // A room players may see is furnished clear of what they may see only
-      const clear = ways
-        .filter(w => r.secret || !plan.ways.find(p => p.id === w.id)!.secret)
-        .flatMap(w => [...w.doors.filter(d => d.room === r.id).map(d => d.at), ...w.ends.filter(e => e.room === r.id).map(e => e.at)]);
+      const near = ways.filter(w => r.secret || !plan.ways.find(p => p.id === w.id)!.secret);
+      const line = lines.get(r.id);
+      if (line) {
+        const centre = centreOf(rectOf(c));
+        const ends = near.flatMap(w => w.ends.filter(e => e.room === r.id).map(e => e.at));
+        const floor = floorOf(r.kind, line, centre, ends, random(plan.seed, 'floor', level.id, r.id));
+        const taken = [
+          ...near.flatMap(w => w.doors.filter(d => d.room === r.id).map(d => ({ at: d.at, r: 34 }))),
+          ...ends.map(at => ({ at, r: 45 })),
+          ...(floor.water ? [lakeSpot(floor.water)] : []),
+        ];
+        return { id: r.id, kind: r.kind, rect: rectOf(c), secret: r.secret, things: furnishCave(r.kind, line, centre, taken, random(plan.seed, 'furniture', level.id, r.id)), cave: { line, ...floor } };
+      }
+      const clear = near.flatMap(w => [...w.doors.filter(d => d.room === r.id).map(d => d.at), ...w.ends.filter(e => e.room === r.id).map(e => e.at)]);
       return { id: r.id, kind: r.kind, rect: rectOf(c), secret: r.secret, things: furnish(r.kind, c, clear, random(plan.seed, 'furniture', level.id, r.id)) };
     });
     const sections = level.sections.map(s => ({
@@ -431,6 +553,14 @@ export function buildDungeon(plan: DungeonPlan): BuiltLevel[] {
     }));
     return { id: level.id, w: LEVEL_W, h: LEVEL_H, rooms: builtRooms, ways, sections, moved, cramped };
   });
+}
+
+// The same of a tunnel, from inside the chamber
+export function stubSteps({ tunnel: t, doors }: BuiltWay, from: string): Step[] {
+  if (!t) return [];
+  if (doors[0].room === from) return cutTunnel(t.steps, t.from, STUB);
+  const back = [...t.steps].reverse().map(s => ({ at: s.at, left: s.right, right: s.left }));
+  return cutTunnel(back, t.steps.length - 1 - t.to, STUB);
 }
 
 // The start of a way, from a room's door, as far as players see it

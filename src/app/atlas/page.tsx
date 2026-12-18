@@ -42,7 +42,7 @@ import { Choice, generate } from '../utils/generate/choice';
 import { defaultInterior } from '../utils/interior/check';
 import type { InteriorPlan } from '../utils/interior/plan';
 import { defaultDungeon, Seen } from '../utils/dungeon/check';
-import type { DungeonPlan, DungeonPlay } from '../utils/dungeon/plan';
+import { DungeonPlan, DungeonPlay, THEMES_OF } from '../utils/dungeon/plan';
 import type { PlayChange } from '../utils/dungeon/play';
 import { placesDirectlyIn, placesInside } from '../utils/places';
 import type { Geography } from '../utils/region/geography';
@@ -445,7 +445,7 @@ function Atlas() {
     if (empty) {
       if (choice.what === 'region') openLand({ id: map.id, name: map.name, place: map.place });
       else if (choice.what === 'building') openInterior(map, null, defaultInterior(choice.kind, newSeed()));
-      else if (choice.what === 'dungeon') openDungeon(map, null, defaultDungeon(choice.theme === 'any' ? 'crypt' : choice.theme, newSeed()));
+      else if (choice.what === 'dungeon') openDungeon(map, null, defaultDungeon(choice.theme === 'any' ? THEMES_OF[choice.style][0] : choice.theme, newSeed(), choice.style));
       else openCity(map, null, choice.what === 'castle' ? 'castle' : 'medium');
       return;
     }

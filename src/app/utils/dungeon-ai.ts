@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { CampaignError } from './campaign-error';
 import { cleanDungeonPlan } from './dungeon/check';
-import { DUNGEON_ROOMS, DUNGEON_SIZES, DungeonPlan, freeDungeonId, MAX_DUNGEON, roomsOf, THEMES, WAY_KINDS } from './dungeon/plan';
+import { DUNGEON_ROOMS, DUNGEON_SIZES, DUNGEON_STYLES, DungeonPlan, freeDungeonId, MAX_DUNGEON, roomsOf, THEMES_OF, WAY_KINDS } from './dungeon/plan';
 import { draftBlock, DraftSource } from './match-wiki';
 import { placesIn, placesInside, slugOf } from './places';
 import { EntitySummary, getEntity, searchEntities } from './search';
@@ -27,7 +27,8 @@ const SYSTEM = `You help a Dungeon Master draw a dungeon of their campaign: a ma
 
 The plan:
 - notDungeon: null for a dungeon. When the page is not a dungeon (a road, a town, a single building above ground), one short sentence saying so, in the wiki's language; the rest is then ignored.
-- theme: ${THEMES.join(', ')}. A crypt holds the dead; a ruin is a fallen fort or keep; a temple is a holy place underground; a lair is a hideout of bandits, cultists or a beast; a sewer is a city's underside.
+- style: ${DUNGEON_STYLES.join(' or ')}, for the whole map. cave: rock dug by water, beasts or miners, with chambers, winding tunnels and narrows; built: rooms with walls and doors laid by masons. Where the text has both, the one most of its rooms are.
+- theme: one of the style's. cave: ${THEMES_OF.cave.join(', ')}: natural is dug by water, a mine is dug for ore, worked or left, a lair is a beast's or a band's den, settled is a cave where people live. built: ${THEMES_OF.built.join(', ')}: a crypt holds the dead; a ruin is a fallen fort or keep; a temple is a holy place underground; a lair is a hideout of bandits, cultists or a beast; a sewer is a city's underside.
 - size: ${DUNGEON_SIZES.join(', ')}: small 6 to 9 rooms on one level, medium 10 to 16 on one or two, large 17 to 30 on two to four.
 - levels: from the entrance down, at most ${MAX_DUNGEON.levels}. secret: true for a level the text hides; never the first one.
 - sections: a level's parts as the text reads them ("the flooded crypts"), at most ${MAX_DUNGEON.sections} in all. name: what the text calls it, else a plain name; players never see it.
@@ -35,7 +36,7 @@ The plan:
 - name: the room's name as the text writes it, in the wiki's language, and as specifically as the page does: the app shows the DM the lines of the page that contain a room's name, so "Cripta inferiore", not "Cripta", when the page says "Cripta inferiore". Two rooms never share a name. The rooms the text names first, from every section of the page; then the rooms the theme always has, as guesses with plain names.
 - secret: true for a room the text hides from the players: what is in the DM-only part ("Secrets (DM only)") or a page marked hidden. A secret room is reached only by secret ways; its name is never in a room players may see.
 - page: a room that is a place with its own page (one of the pages inside), by its id; else null. A page is in one room only.
-- ways: how the rooms join, as the text says, else as a dungeon would: from and to are refs. kind: ${WAY_KINDS.join(', ')}. door and corridor join rooms of one level; stairs, shaft and ladder join rooms of two levels next to each other. secret: true for a hidden passage; always for a way into a secret room or a secret level. Every room is reached from an entrance.
+- ways: how the rooms join, as the text says, else as a dungeon would: from and to are refs. kind: ${WAY_KINDS.join(', ')}. door and corridor join rooms of one level; stairs, shaft and ladder join rooms of two levels next to each other. In a cave door is drawn as narrows, corridor as a tunnel, stairs as a slope. secret: true for a hidden passage; always for a way into a secret room or a secret level. Every room is reached from an entrance.
 - There are no people on the map: who lives or lurks there is not drawn.
 - guess: true when the text doesn't say it. reason: one short sentence for the DM, in the wiki's language.
 
@@ -52,6 +53,7 @@ function readBible(): string {
 // The plan as the AI reads it: rooms by their ids as refs
 const toModel = (plan: DungeonPlan) =>
   JSON.stringify({
+    style: plan.style,
     theme: plan.theme,
     size: plan.size,
     levels: plan.levels.map(l => ({ secret: l.secret, sections: l.sections.map(s => ({ name: s.name, rooms: s.rooms.map(({ id, ...r }) => ({ ref: id, ...r })) })) })),
@@ -105,7 +107,7 @@ export function sameIds(plan: DungeonPlan, current: DungeonPlan | null): Dungeon
 // asks. Reads the world bible and the places, never the atlas nor what the party found.
 // draft: Make it match the draft, for a Studio map with no page yet
 export async function proposeDungeon(
-  { place, draft, current, request }: { place: string | null; draft?: DraftSource; current: DungeonPlan | null; request: string | null; match?: boolean },
+  { place, draft, current, request, match }: { place: string | null; draft?: DraftSource; current: DungeonPlan | null; request: string | null; match?: boolean },
   model: StudioModel,
 ): Promise<DungeonProposal> {
   const all = searchEntities('', 'dm');
@@ -132,9 +134,12 @@ export async function proposeDungeon(
   const notDungeon = typeof idea === 'object' && idea !== null && 'notDungeon' in idea && typeof idea.notDungeon === 'string' && idea.notDungeon.trim() ? idea.notDungeon.trim().slice(0, 300) : null;
   if (notDungeon && !current) return { plan: null, dropped: [], notDungeon };
   const slugs = new Set(inside.map(e => slugOf(e.relativePath)));
+  // Only a request in words changes how the map is drawn, and an answer without it never does
+  const { style, theme } = idea as { style?: unknown; theme?: unknown };
+  const look = !current ? {} : match || draft ? { style: current.style, theme: current.theme } : { style: style ?? current.style, theme: theme ?? (style && style !== current.style ? undefined : current.theme) };
   let clean: ReturnType<typeof cleanDungeonPlan>;
   try {
-    clean = cleanDungeonPlan({ ...(idea as object), seed: current?.seed }, slugs);
+    clean = cleanDungeonPlan({ ...(idea as object), ...look, seed: current?.seed }, slugs);
   } catch {
     throw new CampaignError('The AI’s answer can’t be drawn: try again.', 502);
   }

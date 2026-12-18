@@ -42,7 +42,7 @@ but the name in the field. Never copy or translate code from TownGeneratorOS (GP
 A map's versions (`<id>@<n>…` in `output/maps/`) are DM only: players get the current map only. A locked map's
 drawing changes only through a new version, or, for a map made in the World Studio, a correction of
 version 1 while no session was played since it was locked.
-`src/app/utils/dungeon/` draws dungeons with the same rules: no text, no `Math.random`, and
+`src/app/utils/dungeon/` draws dungeons and caves (a dungeon's plan with `style: 'cave'`) with the same rules: no text, no `Math.random`, and
 secret rooms and ways laid out after everything else, so that they never move what players see.
 The dungeon editor sends the AI the dungeon's plan (`<id>-dungeon.json`). What the party found
 (`<id>-play.json`) is DM only, never read by the AI or an ingest, and never part of a version.

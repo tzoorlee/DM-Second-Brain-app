@@ -7,6 +7,14 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.27.0] - 2026-12-18
+
+### Added
+
+- **Caves drawn by the app**: a dungeon's map can now be a cave, with irregular chambers, winding tunnels, narrows in place of doors, slopes in place of stairs, and lakes. Four themes: natural, mine, lair, settled; new rooms: cavern, lake, fungus, nest, dig, camp. **Generate → A cave** makes one with no AI; **Draw it here** picks the style from the page; **Style** in the editor turns a dungeon into a cave and back, keeping rooms, ways, names and what the party found.
+- Everything at the table works as for dungeons: rooms explored one by one, the page's lines for each, secrets with no trace in the players' picture until found. Dungeons already drawn stay as they are.
+- Cave furniture in the symbol library: stalagmite, fungus, crystals, nest, mine cart, rails, prop, slope.
+
 ## [0.26.0] - 2026-12-15
 
 ### Added
