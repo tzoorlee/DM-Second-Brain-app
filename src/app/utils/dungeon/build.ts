@@ -357,7 +357,7 @@ function furnishCave(kind: DungeonRoomKind, line: Point[], centre: Point, clear:
           const d = wallAt(line, centre, a) - size * 0.6 - 14;
           if (d > 0) spots.push({ at: [centre[0] + Math.cos(a) * d, centre[1] + Math.sin(a) * d], angle: a + Math.PI / 2 });
         }
-      const fits = (at: Point) => inside(at, line) && toLine(at, line) > size * 0.6 + 4 && placed.every(o => Math.hypot(o.at[0] - at[0], o.at[1] - at[1]) > (o.r + size) * 0.75);
+      const fits = (at: Point) => inside(at, line) && toLine(at, line) > size * (id === 'rails' ? 1 : 0.6) + 4 && placed.every(o => Math.hypot(o.at[0] - at[0], o.at[1] - at[1]) > (o.r + size) * 0.75);
       const spot = spots.find(s => fits(s.at));
       if (!spot) break;
       things.push({ kind: id, at: spot.at, size, angle: spot.angle });

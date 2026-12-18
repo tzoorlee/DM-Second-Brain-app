@@ -83,7 +83,8 @@ export function winding(seed: number, way: string): (x: number, y: number) => nu
     const [fx, fy] = [x / 5 - gx, y / 5 - gy];
     const top = at(gx, gy) * (1 - fx) + at(gx + 1, gy) * fx;
     const low = at(gx, gy + 1) * (1 - fx) + at(gx + 1, gy + 1) * fx;
-    return 1 + 3 * (top * (1 - fy) + low * fy);
+    // Squared: a few dear places to go around, not a little everywhere
+    return 1 + 12 * (top * (1 - fy) + low * fy) ** 2;
   };
 }
 
