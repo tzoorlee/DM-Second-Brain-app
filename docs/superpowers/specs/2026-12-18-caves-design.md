@@ -1,6 +1,6 @@
 # Caves drawn by the app — design
 
-Date: 2026-12-18 · Target: app 0.27.0 · Template unchanged (vault format 1) · Status: for the DM's approval
+Date: 2026-12-18 · Target: app 0.27.0 · Template unchanged (vault format 1) · Status: approved by the DM
 
 Builds on `2026-12-15-dungeons-design.md`, whose section "Caves" set the scope.
 
