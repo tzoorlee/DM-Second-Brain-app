@@ -34,9 +34,10 @@ type Box = { x0: number; y0: number; x1: number; y1: number };
 const boxOf = (rect: Point[]): Box => ({ x0: Math.min(...rect.map(p => p[0])), y0: Math.min(...rect.map(p => p[1])), x1: Math.max(...rect.map(p => p[0])), y1: Math.max(...rect.map(p => p[1])) });
 const overlap = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 const inBox = ([x, y]: Point, b: Box) => x > b.x0 + 1 && x < b.x1 - 1 && y > b.y0 + 1 && y < b.y1 - 1;
+const inCircle = ([x, y]: Point, b: Box) => Math.hypot(x - (b.x0 + b.x1) / 2, y - (b.y0 + b.y1) / 2) < (b.x1 - b.x0) / 2 - 1;
 
 function checkLevel(level: BuiltLevel, plan: DungeonPlan) {
-  const boxes = level.rooms.map(r => ({ id: r.id, box: boxOf(r.rect) }));
+  const boxes = level.rooms.map(r => ({ id: r.id, box: boxOf(r.rect), round: r.round }));
   for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(overlap(a.box, b.box), `${a.id} over ${b.id}`).toBe(false);
   for (const w of level.ways) {
     const planned = plan.ways.find(p => p.id === w.id)!;
@@ -49,7 +50,7 @@ function checkLevel(level: BuiltLevel, plan: DungeonPlan) {
         const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 5);
         for (let s = 0; s <= steps; s++) {
           const p: Point = [a[0] + ((b[0] - a[0]) * s) / steps, a[1] + ((b[1] - a[1]) * s) / steps];
-          for (const { id, box } of boxes) expect(inBox(p, box), `${w.id} through ${id}`).toBe(false);
+          for (const { id, box, round } of boxes) expect(round ? inCircle(p, box) : inBox(p, box), `${w.id} through ${id}`).toBe(false);
         }
       }
     }

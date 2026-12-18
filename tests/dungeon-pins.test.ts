@@ -19,7 +19,7 @@ describe('dungeons and caves', () => {
     expect((['crypt', 'ruin', 'temple', 'lair', 'sewer'] as const).map(theme => both(defaultDungeon(theme, 5)))).toMatchInlineSnapshot(`
       [
         [
-          "6501036c263eb791",
+          "c0eefc0bfe39731a",
           "ae6ce0f2284088ba",
         ],
         [
@@ -27,16 +27,16 @@ describe('dungeons and caves', () => {
           "2fa76b62412864c2",
         ],
         [
-          "24e51e30a71c0f53",
-          "9878b19d802ff50e",
+          "caf74b160fdfc83b",
+          "8c49228a9b81bd3e",
         ],
         [
           "450b4020a05bdb1d",
           "b699d94f40d0cae0",
         ],
         [
-          "7f071a59b9354a7d",
-          "f58d9b836634723d",
+          "f0ed47a7142346f5",
+          "1511b046070e7b03",
         ],
       ]
     `);
@@ -56,8 +56,8 @@ describe('dungeons and caves', () => {
     `);
     expect(both(generateDungeon({ what: 'dungeon', style: 'built', theme: 'ruin', size: 'large', levels: 3 }, 7))).toMatchInlineSnapshot(`
       [
-        "ffe07a98580c7218",
-        "493cde25633153ad",
+        "2f40becc32649483",
+        "f79dd845ccb20020",
       ]
     `);
   });

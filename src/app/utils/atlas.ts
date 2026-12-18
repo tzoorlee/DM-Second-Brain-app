@@ -1458,6 +1458,8 @@ export function cancelUnlock(id: string): void {
   const { atlas, map, versions } = openUnlocked(id);
   const { done: clean } = bringBack(atlas, map, versions[versions.length - 1]);
   map.shown = map.shownAtUnlock ?? map.shown;
+  // A dungeon redrawn with a new look meanwhile: its old picture for players is gone
+  if (map.dungeon && !map.playersImage) map.shown = false;
   delete map.shownAtUnlock;
   map.locked = true;
   saveAtlas(atlas);

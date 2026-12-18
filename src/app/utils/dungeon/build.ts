@@ -231,8 +231,12 @@ function doorsOf(a: Wall, b: Wall, of: string): [DoorSpot, DoorSpot] {
   const spot = (w: Wall, side: Side, n: number): DoorSpot => {
     w.doors.push({ side, along: n, of });
     const c = w.cells;
-    if (side === 'e' || side === 'w') return { side, cell: [side === 'e' ? c.x1 + 1 : c.x0 - 2, n], at: [(side === 'e' ? c.x1 : c.x0) * G, (n + 0.5) * G] };
-    return { side, cell: [n, side === 's' ? c.y1 + 1 : c.y0 - 2], at: [(n + 0.5) * G, (side === 's' ? c.y1 : c.y0) * G] };
+    // A round wall curves away from its side
+    const [lo, hi] = alongOf(c, side);
+    const radius = ((hi - lo) * G) / 2;
+    const back = w.round ? radius - Math.sqrt(radius ** 2 - ((n + 0.5) * G - ((lo + hi) * G) / 2) ** 2) : 0;
+    if (side === 'e' || side === 'w') return { side, cell: [side === 'e' ? c.x1 + 1 : c.x0 - 2, n], at: [side === 'e' ? c.x1 * G - back : c.x0 * G + back, (n + 0.5) * G] };
+    return { side, cell: [n, side === 's' ? c.y1 + 1 : c.y0 - 2], at: [(n + 0.5) * G, side === 's' ? c.y1 * G - back : c.y0 * G + back] };
   };
   const facing = (side: Side) => {
     const [sa, sb] = [span(a, side), span(b, OPPOSITE[side])];
@@ -578,10 +582,11 @@ export function buildDungeon(plan: DungeonPlan): BuiltLevel[] {
       const full = dims(plan, r);
       const want = around(r.x, r.y, full);
       let spot: Cells | null = null;
-      // Smaller when there is no place for it whole
-      for (const f of [1, 0.75, 0.55]) {
+      // Smaller when there is no place near for it whole, and far only when there is none near
+      for (const [f, far] of [[1, 20], [0.75, 20], [0.55, 20], [1, Infinity], [0.75, Infinity], [0.55, Infinity]]) {
         const c0 = around(r.x, r.y, [Math.round(full[0] * f), Math.round(full[1] * f)]);
         for (const [dx, dy] of NEAR) {
+          if (Math.hypot(dx, dy) > far) continue;
           const c = { x0: c0.x0 + dx, y0: c0.y0 + dy, x1: c0.x1 + dx, y1: c0.y1 + dy };
           if (c.x0 < MARGIN || c.y0 < MARGIN || c.x1 > COLS - MARGIN || c.y1 > ROWS - MARGIN) continue;
           if (grid.free(c, GAP / 2, cave ? 2 : 1)) {

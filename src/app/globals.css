@@ -2682,6 +2682,11 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   white-space: normal;
 }
 
+/* Its name stays readable under the pointer */
+button.city-label.dungeon-room:hover {
+  background: #fffaec;
+}
+
 /* No name: a dot, with the room's kind when it matters */
 .city-label.room.dungeon-room.nameless {
   width: 10px;

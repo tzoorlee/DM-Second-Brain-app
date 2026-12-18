@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { GET as getLines } from '../src/app/api/atlas/dungeon/lines/route';
 import { POST as postPlay } from '../src/app/api/atlas/dungeon/play/route';
 import { GET, POST } from '../src/app/api/atlas/dungeon/route';
-import { atlasView, deleteMap, dungeonKey, lockMap, readDungeon, readPlay, restoreVersion, saveDungeon, savePlayersPicture, saveVersion, setPlayOf, unlockMap } from '../src/app/utils/atlas';
+import { atlasView, cancelUnlock, deleteMap, dungeonKey, lockMap, readDungeon, readPlay, restoreVersion, saveDungeon, savePlayersPicture, saveVersion, setPlayOf, unlockMap } from '../src/app/utils/atlas';
 import { seenByPlayers } from '../src/app/utils/dungeon/check';
 import { levelFrames, roomBoxes } from '../src/app/utils/dungeon/draw';
 import { DungeonPlan, DungeonRoom, emptyPlay, Way } from '../src/app/utils/dungeon/plan';
@@ -296,6 +296,18 @@ describe('dungeon maps in the atlas', () => {
     restoreVersion(id, 1, { date: '', what: 'back' });
     expect(view('dm').dungeon!.old).toBe(true);
     expect(view('dm')).toMatchObject({ shown: false, hasPlayersImage: false });
+  });
+
+  it('does not call a map shown when cancelling a redraw leaves players no picture', () => {
+    const id = save();
+    show(id);
+    lockMap(id, { date: '', what: 'Pronto' });
+    makeOld();
+    unlockMap(id);
+    save(PLAN, id);
+    cancelUnlock(id);
+    expect(view('dm')).toMatchObject({ locked: true, shown: false, hasPlayersImage: false });
+    expect(view('dm').dungeon!.old).toBe(true);
   });
 
   it('corrects an old Studio map in place, while it can be corrected', () => {

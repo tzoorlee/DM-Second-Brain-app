@@ -140,6 +140,31 @@ describe('furniture', () => {
   });
 });
 
+describe('where rooms and doors go', () => {
+  it('opens round rooms only where the corridor reaches their wall', () => {
+    for (const { plan, levels } of BUILT) for (const l of levels) for (const r of l.rooms.filter(q => q.round)) {
+      const [cx, cy] = [(r.rect[0][0] + r.rect[2][0]) / 2, (r.rect[0][1] + r.rect[2][1]) / 2];
+      const radius = (r.rect[2][0] - r.rect[0][0]) / 2;
+      for (const w of l.ways) for (const d of w.doors.filter(q => q.room === r.id)) {
+        const name = `${plan.theme} ${plan.size} ${plan.seed} ${r.id} ${w.id}`;
+        // The door stands on the curve, and the farther edge of a floor 50 wide, which goes 24
+        // into the room, is past it
+        expect(Math.abs(Math.hypot(d.at[0] - cx, d.at[1] - cy) - radius), name).toBeLessThan(1);
+        const off = Math.min(Math.abs(d.at[0] - cx), Math.abs(d.at[1] - cy));
+        expect(Math.sqrt(radius ** 2 - off ** 2) - Math.sqrt(radius ** 2 - (off + 25) ** 2), name).toBeLessThanOrEqual(24);
+      }
+    }
+  });
+
+  it('makes a secret room smaller rather than send it far away', () => {
+    const plan = generateDungeon({ what: 'dungeon', style: 'built', theme: 'crypt', size: 'medium', levels: 1 }, 4);
+    const r = roomsOf(plan).find(q => q.id === 'r2')!;
+    const built = buildDungeon(plan)[0].rooms.find(q => q.id === 'r2')!;
+    const [x, y] = [(built.rect[0][0] + built.rect[2][0]) / 2, (built.rect[0][1] + built.rect[2][1]) / 2];
+    expect(Math.hypot(x - r.x * 30, y - r.y * 20)).toBeLessThan(700);
+  });
+});
+
 describe('the ink', () => {
   const box = (x: number, y: number, w: number, h: number): [number, number][] => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
   const SIZE: [number, number] = [3000, 2000];
