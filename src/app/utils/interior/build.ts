@@ -1,9 +1,8 @@
 import { hash, random } from '../city/geometry';
 import type { Thing } from '../city/village';
 import type { Point } from '../region/geography';
-import { FURNITURE } from '../symbols/furniture';
-import type { TopSymbol } from '../symbols/top';
-import type { Building, BuildingSize, Craft, Floor, InteriorPlan, Level, Room, RoomKind } from './plan';
+import { arrange, partsOf, Rect } from './arrange';
+import type { Building, BuildingSize, Floor, InteriorPlan, Level, Room, RoomKind } from './plan';
 
 // Lays out each floor of a building from its plan: rooms that fill the outline around their
 // points, doors, windows, stairs and furniture. Units: about 50 a metre; the drawing scales
@@ -16,6 +15,8 @@ export interface BuiltRoom {
   id: string;
   kind: RoomKind;
   poly: Point[];
+  // The largest rectangle of its floor
+  main: Rect;
   secret: boolean;
   // For players: the room whose space this secret one joined
   merged: string | null;
@@ -35,13 +36,6 @@ export interface BuiltFloor {
   things: Thing[];
   // Rooms too small for what they are
   cramped: string[];
-}
-
-interface Rect {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
 }
 
 // Width and depth in metres, by size
@@ -140,31 +134,50 @@ function stairsRect(plan: InteriorPlan): Rect {
 
 export const stairsSpot = (plan: InteriorPlan): Point[] => corners(stairsRect(plan));
 
-// Splits a rectangle among rooms, each near its point, each near its share
-function split(rect: Rect, rooms: { id: string; at: Point; weight: number }[], out: Map<string, Rect[]>) {
+// Splits a rectangle among rooms, each near its point, each near its share. `stairs`: no wall
+// goes through them.
+function split(rect: Rect, rooms: { id: string; at: Point; weight: number }[], out: Map<string, Rect[]>, stairs: Rect | null) {
   if (rooms.length === 1) {
     out.set(rooms[0].id, [...(out.get(rooms[0].id) ?? []), rect]);
     return;
   }
-  const across = rect.x1 - rect.x0 >= rect.y1 - rect.y0;
-  const axis = across ? 0 : 1;
-  const [start, end] = across ? [rect.x0, rect.x1] : [rect.y0, rect.y1];
-  const depth = across ? rect.y1 - rect.y0 : rect.x1 - rect.x0;
-  const sorted = [...rooms].sort((a, b) => a.at[axis] - b.at[axis] || a.id.localeCompare(b.id));
-  const total = sorted.reduce((s, q) => s + q.weight, 0);
-  let best = { k: 1, cut: start, score: Infinity };
-  let sum = 0;
-  for (let k = 1; k < sorted.length; k++) {
-    sum += sorted[k - 1].weight;
-    const cut = Math.round((start + ((end - start) * sum) / total) * 10) / 10;
-    const wrong = sorted.filter((q, i) => (i < k ? q.at[axis] > cut : q.at[axis] < cut)).length;
-    const aspect = Math.max(...[cut - start, end - cut].map(len => Math.max(len / depth, depth / len)));
-    const score = wrong * 4 + aspect;
-    if (score < best.score) best = { k, cut, score };
+  const total = rooms.reduce((s, q) => s + q.weight, 0);
+  const cuts = (across: boolean) => {
+    const axis = across ? 0 : 1;
+    const [start, end] = across ? [rect.x0, rect.x1] : [rect.y0, rect.y1];
+    const depth = across ? rect.y1 - rect.y0 : rect.x1 - rect.x0;
+    const sorted = [...rooms].sort((a, b) => a.at[axis] - b.at[axis] || a.id.localeCompare(b.id));
+    // Where the stairs are in the way
+    const [s0, s1] = !stairs ? [0, 0] : across ? [stairs.x0, stairs.x1] : [stairs.y0, stairs.y1];
+    const beside = stairs && (across ? stairs.y0 < rect.y1 && stairs.y1 > rect.y0 : stairs.x0 < rect.x1 && stairs.x1 > rect.x0);
+    const crosses = (cut: number) => !!beside && cut > s0 - 5 && cut < s1 + 5;
+    let best = { across, sorted, k: 1, cut: start, score: Infinity };
+    let sum = 0;
+    for (let k = 1; k < sorted.length; k++) {
+      sum += sorted[k - 1].weight;
+      const share = Math.round((start + ((end - start) * sum) / total) * 10) / 10;
+      for (const cut of crosses(share) ? [share, s0 - 5, s1 + 5] : [share]) {
+        if (cut !== share && (cut - start < 60 || end - cut < 60)) continue;
+        const wrong = sorted.filter((q, i) => (i < k ? q.at[axis] > cut : q.at[axis] < cut)).length;
+        const aspect = Math.max(...[cut - start, end - cut].map(len => Math.max(len / depth, depth / len)));
+        const least = Math.min((cut - start) / (share - start), (end - cut) / (end - share));
+        const score = wrong * 4 + aspect + (crosses(cut) ? 100 : 0) + (least < 0.7 ? 20 : 0);
+        if (score < best.score) best = { across, sorted, k, cut, score };
+      }
+    }
+    return best;
+  };
+  const wide = rect.x1 - rect.x0 >= rect.y1 - rect.y0;
+  let best = cuts(wide);
+  // The other way, only when the stairs are in the way of this one
+  if (best.score >= 20) {
+    const other = cuts(!wide);
+    if (other.score < best.score) best = other;
   }
-  const [a, b]: Rect[] = across ? [{ ...rect, x1: best.cut }, { ...rect, x0: best.cut }] : [{ ...rect, y1: best.cut }, { ...rect, y0: best.cut }];
-  split(a, sorted.slice(0, best.k), out);
-  split(b, sorted.slice(best.k), out);
+  const { across, sorted, k, cut } = best;
+  const [a, b]: Rect[] = across ? [{ ...rect, x1: cut }, { ...rect, x0: cut }] : [{ ...rect, y1: cut }, { ...rect, y0: cut }];
+  split(a, sorted.slice(0, k), out, stairs);
+  split(b, sorted.slice(k), out, stairs);
 }
 
 // The rooms of a floor, as rectangles each
@@ -172,10 +185,11 @@ function layout(plan: InteriorPlan, floor: Floor): Map<string, Rect[]> {
   const rects = floorRects(plan);
   const all = box(rects);
   const rooms = floor.rooms.map(r => ({ id: r.id, at: [all.x0 + (r.x / 100) * (all.x1 - all.x0), all.y0 + (r.y / 100) * (all.y1 - all.y0)] as Point, weight: WEIGHT[r.size] }));
+  const stairs = !floor.secret && plan.floors.filter(f => !f.secret).length > 1 ? stairsRect(plan) : null;
   const out = new Map<string, Rect[]>();
   // One rectangle, or one room in both
   if (rects.length === 1 || rooms.length === 1) {
-    for (const rect of rects) split(rect, rooms, out);
+    for (const rect of rects) split(rect, rooms, out, stairs);
     return out;
   }
   // An L: each room to the part its point is in, none of the two left empty
@@ -191,7 +205,7 @@ function layout(plan: InteriorPlan, floor: Floor): Map<string, Rect[]> {
       const k = from.reduce((m, q, j) => (Math.hypot(q.at[0] - c[0], q.at[1] - c[1]) < Math.hypot(from[m].at[0] - c[0], from[m].at[1] - c[1]) ? j : m), 0);
       parts[i].push(...from.splice(k, 1));
     }
-  rects.forEach((rect, i) => split(rect, parts[i], out));
+  rects.forEach((rect, i) => split(rect, parts[i], out, stairs));
   return out;
 }
 
@@ -215,6 +229,30 @@ function touching(a: Rect[], b: Rect[]): [Point, Point][] {
 }
 const length = ([a, b]: [Point, Point]) => Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
 
+// The stretches of the building's outline along some rectangles, joined where they follow on
+function outerWalls(outline: Point[], own: Rect[]): [Point, Point][] {
+  const out: [Point, Point][] = [];
+  outline.forEach((a, i) => {
+    const b = outline[(i + 1) % outline.length];
+    const up = a[0] === b[0];
+    const [lo, hi] = up ? [Math.min(a[1], b[1]), Math.max(a[1], b[1])] : [Math.min(a[0], b[0]), Math.max(a[0], b[0])];
+    const level = up ? a[0] : a[1];
+    const spans = own
+      .filter(q => (up ? [q.x0, q.x1] : [q.y0, q.y1]).some(n => Math.abs(n - level) < 0.5))
+      .map(q => (up ? [Math.max(lo, q.y0), Math.min(hi, q.y1)] : [Math.max(lo, q.x0), Math.min(hi, q.x1)]))
+      .filter(([p, q]) => q - p > 1)
+      .sort((p, q) => p[0] - q[0]);
+    const joined: number[][] = [];
+    for (const s of spans) {
+      const last = joined[joined.length - 1];
+      if (last && s[0] - last[1] < 1) last[1] = Math.max(last[1], s[1]);
+      else joined.push([...s]);
+    }
+    for (const [p, q] of joined) out.push(up ? [[level, p], [level, q]] : [[p, level], [q, level]]);
+  });
+  return out;
+}
+
 // A door or a window on a segment, at a share of it
 function opening([a, b]: [Point, Point], t: number): { at: Point; angle: number } {
   const len = length([a, b]);
@@ -223,104 +261,6 @@ function opening([a, b]: [Point, Point], t: number): { at: Point; angle: number 
   const along = a[0] === b[0] ? 1 : 0;
   const at: Point = along ? [a[0], Math.min(a[1], b[1]) + s] : [Math.min(a[0], b[0]) + s, a[1]];
   return { at, angle: along ? Math.PI / 2 : 0 };
-}
-
-type Spot = 'wall' | 'middle' | 'corner';
-type Piece = [TopSymbol, Spot, number];
-// What each room holds: a symbol, where, and how many (below 1: one per that many square metres)
-const CRAFT: Record<Craft, Piece[]> = {
-  smith: [['forge', 'wall', 1], ['anvil', 'middle', 1], ['weapon-rack', 'wall', 1], ['barrel', 'corner', 1]],
-  farrier: [['forge', 'wall', 1], ['anvil', 'middle', 1], ['hay', 'corner', 2]],
-  carpenter: [['workbench', 'wall', 2], ['crate', 'corner', 2], ['shelves', 'wall', 1]],
-  potter: [['potters-wheel', 'middle', 2], ['kiln', 'corner', 1], ['shelves', 'wall', 2]],
-  weaver: [['loom', 'middle', 2], ['shelves', 'wall', 1], ['sack', 'corner', 2]],
-  baker: [['oven', 'wall', 2], ['table', 'middle', 1], ['sack', 'corner', 3]],
-  tanner: [['barrel', 'corner', 3], ['table', 'middle', 1], ['workbench', 'wall', 1]],
-  other: [['workbench', 'wall', 1], ['shelves', 'wall', 1], ['crate', 'corner', 1]],
-};
-const PIECES: Record<Exclude<RoomKind, 'workshop'>, Piece[]> = {
-  'common-room': [['hearth', 'wall', 1], ['bar', 'corner', 1], ['table', 'middle', -8], ['bench', 'wall', 2], ['barrel', 'corner', 2]],
-  kitchen: [['hearth', 'wall', 1], ['oven', 'wall', 1], ['table', 'middle', 1], ['shelves', 'wall', 1], ['barrel', 'corner', 2]],
-  bedroom: [['bed', 'wall', -10], ['chest', 'wall', 1], ['wardrobe', 'wall', 1], ['rug', 'middle', 1]],
-  cellar: [['barrel', 'wall', -2], ['crate', 'corner', 2], ['shelves', 'wall', 1]],
-  storeroom: [['crate', 'wall', -3], ['sack', 'corner', 2], ['shelves', 'wall', 1]],
-  'shop-floor': [['counter', 'middle', 1], ['shelves', 'wall', 2], ['crate', 'corner', 1], ['barrel', 'corner', 1]],
-  hall: [['hearth', 'wall', 1], ['table', 'middle', 1], ['chair', 'middle', 2], ['rug', 'middle', 1], ['statue', 'corner', 1]],
-  study: [['desk', 'wall', 1], ['bookcase', 'wall', 1], ['chair', 'middle', 1], ['chest', 'corner', 1]],
-  library: [['bookcase', 'wall', -3], ['desk', 'middle', 1], ['chair', 'middle', 1]],
-  chapel: [['altar', 'wall', 1], ['pew', 'middle', 2], ['statue', 'corner', 1]],
-  nave: [['altar', 'wall', 1], ['pew', 'middle', -4], ['statue', 'corner', 2], ['pillar', 'corner', 2]],
-  stable: [['stall', 'wall', -6], ['hay', 'corner', 2], ['cart', 'middle', 1]],
-  privy: [['bench', 'wall', 1]],
-  corridor: [['rug', 'middle', 1]],
-  stairs: [['chest', 'corner', 1]],
-  yard: [['well', 'middle', 1], ['cart', 'wall', 1], ['hay', 'corner', 1]],
-  'guard-room': [['table', 'middle', 1], ['weapon-rack', 'wall', 1], ['bed', 'wall', 2], ['chair', 'middle', 2]],
-  armoury: [['weapon-rack', 'wall', -4], ['chest', 'corner', 2], ['crate', 'corner', 1]],
-  cell: [['hay', 'corner', 1], ['bench', 'wall', 1]],
-  barracks: [['bed', 'wall', -8], ['chest', 'wall', 2], ['table', 'middle', 1], ['weapon-rack', 'wall', 1]],
-};
-
-// How deep each piece is from the wall, as a share of its size (half its width)
-const DEPTH: Partial<Record<TopSymbol, number>> = {
-  table: 0.5, chair: 0.9, bench: 0.25, bed: 0.95, chest: 0.6, wardrobe: 0.5, barrel: 0.9, crate: 0.9, sack: 0.9, shelves: 0.3,
-  hearth: 0.6, oven: 0.8, counter: 0.25, bar: 1, anvil: 0.3, forge: 0.7, workbench: 0.4, 'potters-wheel': 0.9, kiln: 1, loom: 0.6,
-  altar: 0.45, pew: 0.35, statue: 0.8, pillar: 0.9, rug: 0.6, desk: 0.5, bookcase: 0.3, 'weapon-rack': 1, stall: 1, hay: 0.9, cart: 1, well: 0.7,
-};
-
-// Furniture of a room in its rectangles, clear of doors, stairs and each other
-// `inside`: a point is in the room. Pieces against a wall stand only where there is one.
-function furnish(kind: RoomKind, craft: Craft | null, rects: Rect[], clear: { at: Point; r: number }[], r: () => number, inside: (p: Point) => boolean): Thing[] {
-  const pieces = kind === 'workshop' ? CRAFT[craft ?? 'other'] : PIECES[kind];
-  const metres = rects.reduce((s, q) => s + rectArea(q), 0) / (UNIT * UNIT);
-  const placed: { at: Point; r: number }[] = [...clear];
-  const things: Thing[] = [];
-  // Inside its rectangle, turned as it stands, and clear of what is there
-  const free = (at: Point, size: number, deep: number, angle: number, rect: Rect) => {
-    const [hx, hy] = Math.abs(Math.sin(angle)) > 0.5 ? [deep, size] : [size, deep];
-    const fits = at[0] - hx >= rect.x0 + 2 && at[0] + hx <= rect.x1 - 2 && at[1] - hy >= rect.y0 + 2 && at[1] + hy <= rect.y1 - 2;
-    return fits && placed.every(o => Math.hypot(o.at[0] - at[0], o.at[1] - at[1]) > (o.r + Math.max(size, deep)) * 0.8);
-  };
-
-  for (const [id, where, n] of pieces) {
-    const size = FURNITURE[id as keyof typeof FURNITURE]?.size ?? 16;
-    const deep = (DEPTH[id] ?? 1) * size;
-    const reach = Math.max(size, deep);
-    const count = Math.min(12, n > 0 ? n : Math.max(1, Math.floor(metres / -n)));
-    for (let k = 0; k < count; k++) {
-      const spots: { at: Point; angle: number; rect: Rect }[] = [];
-      for (const rect of rects) {
-        const [w, h] = [rect.x1 - rect.x0, rect.y1 - rect.y0];
-        if (Math.min(w, h) < reach * 2.2) continue;
-        const inset = deep + 6;
-        const wall = (p: Point) => !inside(p);
-        if (where === 'corner')
-          for (const [cx, cy] of corners(rect)) {
-            const [sx, sy] = [Math.sign(rect.x0 + w / 2 - cx), Math.sign(rect.y0 + h / 2 - cy)];
-            const at: Point = [cx + sx * (size + 6), cy + sy * (deep + 6)];
-            if (wall([cx - sx * 3, at[1]]) && wall([at[0], cy - sy * 3])) spots.push({ at, angle: 0, rect });
-          }
-        else if (where === 'wall')
-          for (const t of [0.2, 0.4, 0.6, 0.8]) {
-            const [x, y] = [rect.x0 + w * t, rect.y0 + h * t];
-            if (wall([x, rect.y0 - 3])) spots.push({ at: [x, rect.y0 + inset], angle: 0, rect });
-            if (wall([x, rect.y1 + 3])) spots.push({ at: [x, rect.y1 - inset], angle: Math.PI, rect });
-            if (wall([rect.x0 - 3, y])) spots.push({ at: [rect.x0 + inset, y], angle: -Math.PI / 2, rect });
-            if (wall([rect.x1 + 3, y])) spots.push({ at: [rect.x1 - inset, y], angle: Math.PI / 2, rect });
-          }
-        else
-          for (const tx of [0.5, 0.3, 0.7, 0.2, 0.8])
-            for (const ty of [0.5, 0.3, 0.7]) spots.push({ at: [rect.x0 + w * tx, rect.y0 + h * ty], angle: w >= h ? 0 : Math.PI / 2, rect });
-      }
-      // A little order to each room, from its own numbers
-      const shift = Math.floor(r() * Math.max(1, spots.length));
-      const spot = [...spots.slice(shift), ...spots.slice(0, shift)].find(s => free(s.at, size, deep, s.angle, s.rect));
-      if (!spot) break;
-      things.push({ kind: id, at: spot.at, size, angle: spot.angle });
-      placed.push({ at: spot.at, r: reach });
-    }
-  }
-  return things;
 }
 
 // Rooms joined for players: each room to the room whose space it is part of (itself if it
@@ -449,34 +389,29 @@ function buildFloor(plan: InteriorPlan, floor: Floor, index: number): BuiltFloor
       for (const y of near(x).filter(id => byId.get(id)!.kind === b && !byId.get(id)!.secret))
         if (!doors.some(d => d.between.includes(x) && d.between.includes(y))) door(x, y, false);
 
-  // Windows on outer walls, none below ground
+  // Windows on outer walls, none below ground. Laid out for the rooms players see, so that
+  // they tell nothing of a secret one.
   const windows: BuiltFloor['windows'] = [];
-  const outside = (p: Point) => !rects.some(q => inRect(p, q));
-  if (floor.level !== 'cellar')
-    for (const id of ids)
-      for (const q of rooms.get(id)!) {
-        const sides: [Point, Point, Point][] = [
-          [[q.x0, q.y0], [q.x1, q.y0], [(q.x0 + q.x1) / 2, q.y0 - 2]],
-          [[q.x0, q.y1], [q.x1, q.y1], [(q.x0 + q.x1) / 2, q.y1 + 2]],
-          [[q.x0, q.y0], [q.x0, q.y1], [q.x0 - 2, (q.y0 + q.y1) / 2]],
-          [[q.x1, q.y0], [q.x1, q.y1], [q.x1 + 2, (q.y0 + q.y1) / 2]],
-        ];
-        const r = key('windows', id);
-        for (const [a, b, probe] of sides) {
-          if (!outside(probe)) continue;
-          const len = length([a, b]);
-          const n = Math.max(1, Math.floor(len / (3.5 * UNIT)));
-          for (let k = 0; k < n; k++) {
-            const w = opening([a, b], (k + 0.5 + (r() - 0.5) * 0.3) / n);
-            if (doors.some(d => Math.hypot(d.at[0] - w.at[0], d.at[1] - w.at[1]) < 50)) continue;
-            if (stairs.some(s => inRect(w.at, { x0: s.poly[0][0] - 4, y0: s.poly[0][1] - 4, x1: s.poly[2][0] + 4, y1: s.poly[2][1] + 4 }))) continue;
-            windows.push(w);
-          }
+  const size = (id: string) => rooms.get(id)!.reduce((t, q) => t + rectArea(q), 0);
+  if (floor.level !== 'cellar') {
+    const open = joins(floor.rooms.map(q => (q.secret ? { ...q, hidden: true as const } : q)), touch, size);
+    for (const id of ids.filter(q => open.get(q) === q)) {
+      const own = ids.filter(q => open.get(q) === id).flatMap(q => rooms.get(q)!);
+      const r = key('windows', id);
+      for (const s of outerWalls(outline, own)) {
+        const n = Math.max(1, Math.floor(length(s) / (3.5 * UNIT)));
+        for (let k = 0; k < n; k++) {
+          const w = opening(s, (k + 0.5 + (r() - 0.5) * 0.3) / n);
+          if (doors.some(d => d.between[1] === null && Math.hypot(d.at[0] - w.at[0], d.at[1] - w.at[1]) < 50)) continue;
+          if (length(s) < 60 || (stairs.some(q => q.kind === 'stairs') && inRect(w.at, { x0: spot.x0 - 4, y0: spot.y0 - 4, x1: spot.x1 + 4, y1: spot.y1 + 4 }))) continue;
+          windows.push(w);
         }
       }
+    }
+  }
 
   // For players: a hidden room joins a neighbour
-  const root = joins(floor.rooms, touch, id => rooms.get(id)!.reduce((t, q) => t + rectArea(q), 0));
+  const root = joins(floor.rooms, touch, size);
   const groups = new Map<string, string[]>();
   for (const id of ids) groups.set(root.get(id)!, [...(groups.get(root.get(id)!) ?? []), id]);
   const shown = (id: string) => root.get(id) === id;
@@ -484,6 +419,7 @@ function buildFloor(plan: InteriorPlan, floor: Floor, index: number): BuiltFloor
     id: r.id,
     kind: r.kind,
     poly: shown(r.id) ? outlineOf(groups.get(r.id)!.flatMap(m => rooms.get(m)!)) : outlineOf(rooms.get(r.id)!),
+    main: partsOf(shown(r.id) ? groups.get(r.id)!.flatMap(m => rooms.get(m)!) : rooms.get(r.id)!)[0],
     secret: r.secret,
     merged: shown(r.id) ? null : root.get(r.id)!,
   }));
@@ -496,13 +432,15 @@ function buildFloor(plan: InteriorPlan, floor: Floor, index: number): BuiltFloor
   const walls: Point[][] = [...segments.entries()].filter(([k]) => { const [a, b] = k.split('|'); return !sameGroup(a, b); }).flatMap(([, s]) => s.map(q => [q[0], q[1]]));
 
   // Furniture, room by room
-  const clear = [
-    ...shownDoors.map(d => ({ at: d.at, r: 40 })),
-    ...stairs.flatMap(s => { const [a, , c] = s.poly; const m: Point = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]; return [{ at: m, r: Math.max(c[0] - a[0], c[1] - a[1]) / 2 + 12 }, { at: a, r: 20 }, { at: c, r: 20 }]; }),
-  ];
   const things = [...groups.entries()].flatMap(([id, members]) => {
-    const own = members.flatMap(m => rooms.get(m)!);
-    return furnish(byId.get(id)!.kind, plan.craft, own, clear, key('furniture', id), p => own.some(q => inRect(p, q)));
+    const parts = partsOf(members.flatMap(m => rooms.get(m)!));
+    const around = {
+      doors: shownDoors.map(d => ({ at: d.at, angle: d.angle, street: d.between[1] === null })),
+      stairs: stairs.map(q => ({ x0: q.poly[0][0], y0: q.poly[0][1], x1: q.poly[2][0], y1: q.poly[2][1] })),
+      windows,
+      building: (p: Point) => rects.some(q => inRect(p, q)),
+    };
+    return arrange(byId.get(id)!.kind, plan.craft, parts, around, key('furniture', id));
   });
 
   const cramped = ids.filter(id => {
