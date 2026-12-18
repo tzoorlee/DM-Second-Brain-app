@@ -1,6 +1,6 @@
 # The look of dungeons and caves — design
 
-Date: 2026-12-18 · Target: app 0.28.0 · Template unchanged (vault format 1) · Status: to be approved by the DM
+Date: 2026-12-18 · Target: app 0.28.0 · Template unchanged (vault format 1) · Status: approved by the DM
 
 First step of the pass on the look. Builds on `2026-12-15-dungeons-design.md` and
 `2026-12-18-caves-design.md`: what players see, secrets and exploring stay as they say.
