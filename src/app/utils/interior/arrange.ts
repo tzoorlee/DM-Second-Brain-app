@@ -18,7 +18,6 @@ export interface Rect {
 type Side = 'n' | 'e' | 's' | 'w';
 const SIDES: Side[] = ['n', 'e', 's', 'w'];
 const ANGLE: Record<Side, number> = { n: 0, e: Math.PI / 2, s: Math.PI, w: -Math.PI / 2 };
-const ACROSS: Record<Side, Side> = { n: 's', s: 'n', e: 'w', w: 'e' };
 
 // Half the width and depth of each piece, as a share of its size
 const EXTENT: Partial<Record<TopSymbol, [number, number]>> = {

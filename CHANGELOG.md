@@ -7,6 +7,19 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.29.0] - 2026-12-19
+
+### Changed
+
+- **A new look for buildings**: stone walls, wood and stone floors in colour with a tone for each room, shadows. **A cellar has ink hatching all around it**, as dungeons do, and a stone floor. Three or four floors go on two rows when that makes them larger.
+- **Rooms furnished as they are used**: tables with seats around them, pews facing the altar, beds with the head at a wall and two to a room unless it is a large one, the oven by the hearth, the anvil before the forge. Nothing stands in a wall, at a door or on the stairs, nor tall furniture before a window, and no wall runs through the stairs.
+- **Names stand on the room's wall**, as in dungeons. A click anywhere in a room chooses it.
+- **Buildings drawn before keep their picture** until you click **Redraw**, in **Edit**. On a locked map the new picture is a new version, "New look", and the old one stays in History.
+
+### Fixed
+
+- The windows of a building no longer hint at the walls of a secret room in the players' picture.
+
 ## [0.28.0] - 2026-12-18
 
 ### Changed

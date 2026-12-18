@@ -347,8 +347,8 @@ the others stay, and **Edit** lists them to check.
 **Interiors**: on the card of a place that is not a city, **Draw its map → Draw it here** draws the
 building inside: a tavern, a workshop (smith, farrier, carpenter…), a house, a temple, a shop or a
 manor. The AI reads the page and proposes the floors and rooms, from what the page names first;
-the app draws walls, doors, windows, stairs and furniture, with the floors side by side. Choose a
-floor above the map, drag a room's name and the walls follow; tell the AI what to change, or
+the app draws walls, doors, windows, stairs and furniture, each floor on the same sheet, a cellar
+with a dungeon's hatching around it. Choose a floor above the map, drag a room's name and the walls follow; tell the AI what to change, or
 **Start by hand**. A page that is not a building (a road, a wood) gets a sentence saying so.
 
 **Castles**: on the same card, choose **It is → A castle** (or let the AI decide). A castle is drawn
@@ -363,6 +363,8 @@ The app never writes wiki pages: a keep without a page is drawn, but can't be op
 - A **secret** room is reached by a secret door: in the players' picture its space goes to a
   neighbouring room, furnished as that room. A secret floor is left out of their picture, with
   its trapdoor.
+- A building drawn before version 0.29.0 keeps its old picture until you click **Redraw** in **Edit**.
+  On a locked map the new picture is a new version in History.
 - The map shows no people: it is a picture everybody shares while you tell the story, not a
   board for tokens.
 

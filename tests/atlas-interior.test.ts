@@ -2,9 +2,9 @@ import fs from 'fs';
 import path from 'path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GET, POST } from '../src/app/api/atlas/interior/route';
-import { atlasView, createMap, mapFor, interiorKey, playersInterior, readInterior, removePlayersImage, saveInterior, setImage, updateMap } from '../src/app/utils/atlas';
+import { atlasView, createMap, interiorKey, lockMap, mapFor, playersInterior, readInterior, removePlayersImage, restoreVersion, saveInterior, setImage, updateMap } from '../src/app/utils/atlas';
 import { defaultInterior } from '../src/app/utils/interior/check';
-import { floorFrames, toPicture } from '../src/app/utils/interior/draw';
+import { floorFrames, roomBoxes, toPicture } from '../src/app/utils/interior/draw';
 import type { InteriorPlan } from '../src/app/utils/interior/plan';
 import { isolateEnv, makeCampaign, makeTempDir, writePage } from './helpers';
 
@@ -153,5 +153,90 @@ describe('interior maps in the atlas', () => {
     expect(players.status).toBe(200);
     expect(players.body.key).toBe(interiorKey(playersInterior(PLAN)));
     expect((await post({ action: 'players', plan: { ...PLAN, kind: 'castle' } })).status).toBe(400);
+  });
+
+  it('gives each name its room as built, and each floor a name above its ink', () => {
+    save();
+    const boxes = roomBoxes(PLAN);
+    const rooms = only('dm').labels.filter(l => l.kind === 'room');
+    expect(rooms.length).toBeGreaterThan(3);
+    for (const l of rooms) expect({ x: l.x, y: l.y, ...l.box }).toEqual(boxes.get(l.id));
+    const frames = floorFrames(PLAN);
+    only('dm').labels.filter(l => l.kind === 'floor').forEach((l, i) => {
+      expect(l.y).toBeGreaterThan(1.5);
+      expect(frames[i].y - l.y).toBeGreaterThan(4);
+    });
+  });
+
+  it('tells players the size of a joined room only, never of the secret one', () => {
+    const plan = { ...PLAN, floors: PLAN.floors.map(f => ({ ...f, rooms: f.rooms.map(r => (f === ground && r.kind === 'storeroom' ? { ...r, secret: true } : r)) })) };
+    const id = save(plan);
+    updateMap(id, { shown: true });
+    const seen = playersInterior(plan);
+    const labels = only('player').labels.filter(l => l.kind === 'room');
+    expect(labels.map(l => l.name)).toEqual(['La sala']);
+    expect({ x: labels[0].x, y: labels[0].y, ...labels[0].box }).toEqual(roomBoxes(seen).get(labels[0].id));
+  });
+
+  // As 0.28.0 left it: no look, and pins where that drawing had the rooms
+  const makeOld = () => {
+    const data = JSON.parse(fs.readFileSync(file('atlas.json'), 'utf-8'));
+    for (const m of data.maps)
+      for (const v of [m, ...(m.versions ?? [])]) {
+        delete v.interior.look;
+        for (const pin of v.pins) {
+          const r = ground.rooms.find(q => q.page === pin.page);
+          if (r) [pin.x, pin.y] = toPicture(PLAN, ground.id, [r.x, r.y], 1);
+        }
+      }
+    fs.writeFileSync(file('atlas.json'), JSON.stringify(data));
+  };
+  const kitchen = ground.rooms.find(r => r.page === 'cucina')!;
+
+  it('leaves a building drawn before as it is until it is redrawn', () => {
+    const id = save();
+    updateMap(id, { shown: true });
+    expect(only('dm').interior!.old).toBeUndefined();
+    makeOld();
+    expect(only('dm').interior).toMatchObject({ old: true, outdated: false });
+    // No room moves because its pin stands elsewhere on the old picture
+    expect(readInterior(id)).toEqual(PLAN);
+    const old = only('dm').labels.find(l => l.id === kitchen.id)!;
+    expect([old.x, old.y]).toEqual(toPicture(PLAN, ground.id, [kitchen.x, kitchen.y], 1));
+    expect(old.box).toBeUndefined();
+    const pin = only('player').pins.find(p => p.page === 'cucina')!;
+    const [x, y] = toPicture(playersInterior(PLAN), ground.id, [kitchen.x, kitchen.y], 1);
+    expect(pin.x).toBeCloseTo(x, 1);
+    expect(pin.y).toBeCloseTo(y, 1);
+    save(PLAN, id);
+    expect(only('dm').interior!.old).toBeUndefined();
+    expect(only('dm').shown).toBe(true);
+    const now = only('dm').pins.find(p => p.page === 'cucina')!;
+    expect([now.x, now.y]).toEqual(toPicture(PLAN, ground.id, [kitchen.x, kitchen.y]));
+  });
+
+  it('gives a locked building redrawn a new version, and keeps the old one', () => {
+    const id = save();
+    lockMap(id, { date: '', what: 'Ready' });
+    makeOld();
+    saveInterior({ ...input(PLAN, id), image: JPG });
+    expect(only('dm').history!.map(v => [v.n, v.what])).toEqual([[1, 'Ready'], [2, 'New look']]);
+    expect(only('dm').locked).toBe(true);
+    expect(fs.readFileSync(file(`${id}@1.png`))).toEqual(PNG);
+    expect(fs.readFileSync(file(`${id}@2.jpg`))).toEqual(JPG);
+    // Drawn again with the same look: the newest version, as before
+    save(PLAN, id);
+    expect(only('dm').history).toHaveLength(2);
+    restoreVersion(id, 1, { date: '', what: 'back' });
+    expect(only('dm').interior!.old).toBe(true);
+  });
+
+  it('corrects an old Studio building in place, while it can be corrected', () => {
+    const id = saveInterior({ ...input(PLAN), studio: 7 });
+    lockMap(id, { date: '', what: 'Approved' });
+    makeOld();
+    save(PLAN, id);
+    expect(only('dm').history!.map(v => v.what)).toEqual(['Approved']);
+    expect(only('dm').interior!.old).toBeUndefined();
   });
 });
