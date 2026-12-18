@@ -24,6 +24,15 @@ describe('names over a dungeon', () => {
     expect(width).toBeLessThan(name.length * 6.6);
   });
 
+  it('leave every name the width it has on screen, whatever its letters', () => {
+    // As measured in the browser, with the dashed border of a name players don't know
+    for (const [name, measured] of [['Common room', 100], ['Storeroom', 76], ['Camera da letto', 108], ['Magazzino', 78], ['Guard room', 86]] as const) {
+      const { width } = placeNames([at('r1', name, 50, 50, 40, 40)], SHEET).get('r1')!;
+      expect(width, name).toBeGreaterThanOrEqual(measured);
+      expect(width, name).toBeLessThan(measured + 14);
+    }
+  });
+
   it('cover no more of a small room with two lines than with one', () => {
     const rooms = (name: string) => [at('r1', name, 50, 50, 4, 6)];
     const [one, two] = ['Atrio', 'Cappella del Priore Dimenticato'].map(n => placeNames(rooms(n), SHEET).get('r1')!);

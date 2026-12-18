@@ -34,7 +34,8 @@ the land on screen (`<id>-land.json`), the city editor the city's plan (`<id>-ci
 building editor the building's plan (`<id>-interior.json`), and Make it match the draft, in the
 World Studio's Map tab, the step's draft with the map's plan. `src/app/utils/interior/` draws
 buildings inside, with no text and no `Math.random`: a secret room leaves no trace in the players'
-picture, and room names live only in the plan.
+picture, and room names live only in the plan. Furniture (`arrange.ts`) and windows are told only of the
+rooms players see, joined: never of where a secret one was. `LOOK` in its `draw.ts` works as the dungeons' one below.
 `src/app/utils/city/` draws cities, villages and castles with the same rules, and the land around them; `src/app/utils/generate/` makes plans of every kind from a few choices and a seed, with the same rules and no AI, and gives its places no page; things the same everywhere come from `src/app/utils/symbols/`. District and gate names live only in
 the plan: players see one only when the DM marked it known. `src/app/utils/region/` draws it, with no text and no
 `Math.random`: the same land must give the same picture, and a hidden place no trace in it. Links to Watabou's generators carry no wiki text

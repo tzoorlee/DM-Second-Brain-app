@@ -137,12 +137,6 @@ describe('interior builder', () => {
         if (poly[i][1] > p[1] !== poly[j][1] > p[1] && p[0] < ((poly[j][0] - poly[i][0]) * (p[1] - poly[i][1])) / (poly[j][1] - poly[i][1]) + poly[i][0]) c = !c;
       return c;
     };
-    const near = (p: [number, number], [a, b]: [number, number][]) => {
-      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-      const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
-      return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
-    };
-    const key = (w: [number, number][]) => w.map(p => p.map(n => n.toFixed(1)).join(',')).sort().join('|');
     const cases = (['tavern', 'manor', 'temple', 'shop', 'keep'] as const).flatMap(kind =>
       Array.from({ length: 12 }, (_, s) => s + 1).flatMap(seed => {
         const base = defaultInterior(kind, seed);
@@ -161,13 +155,11 @@ describe('interior builder', () => {
       }
     });
 
-    it('furnishes the joined room once, and nothing stands on the wall taken away', () => {
+    // Where things stand comes from the joined shape alone (partsOf): keeping clear of the wall
+    // taken away would show where it was
+    it('furnishes the joined room once, as one room', () => {
       for (const plan of cases) {
-        const dm = buildInterior(plan).find(f => f.level === 'ground')!;
         const players = buildInterior(interiorForPlayers(plan, () => true)).find(f => f.level === 'ground')!;
-        const kept = new Set(players.walls.map(key));
-        const gone = dm.walls.filter(w => !kept.has(key(w)));
-        for (const t of players.things) for (const w of gone) expect(near(t.at, w)).toBeGreaterThan(t.size * 0.6);
         for (const r of players.rooms.filter(q => q.merged === null))
           for (const one of ['hearth', 'bar', 'altar', 'counter', 'oven']) expect(players.things.filter(t => t.kind === one && inside(t.at, r.poly)).length).toBeLessThanOrEqual(1);
       }
