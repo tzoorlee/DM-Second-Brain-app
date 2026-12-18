@@ -50,5 +50,7 @@ describe('the Generate panel', () => {
     expect(choiceOfWhat('building')).toEqual({ what: 'building', kind: 'tavern', craft: null, size: 'medium' });
     expect(choiceOfWhat('dungeon')).toEqual({ what: 'dungeon', style: 'built', theme: 'any', size: 'medium', levels: 'any' });
     expect(whatOf(choiceOfWhat('dungeon'))).toBe('dungeon');
+    expect(choiceOfWhat('cave')).toEqual({ what: 'dungeon', style: 'cave', theme: 'any', size: 'medium', levels: 'any' });
+    expect(whatOf(choiceOfWhat('cave'))).toBe('cave');
   });
 });

@@ -8,7 +8,7 @@ import { briefText, buildBrief } from './brief';
 import { linkedPages, PLAN_TOOLS, runPlanTool } from './plan-tools';
 import { DISTRICT_KINDS, LANDMARKS, SIZES, SURROUNDINGS, WATER } from './city/plan';
 import { BUILDING_SIZES, BUILDINGS, CRAFTS, LEVELS, ROOM_KINDS, ROOM_SIZES } from './interior/plan';
-import { DUNGEON_ROOMS, DUNGEON_SIZES, THEMES, WAY_KINDS } from './dungeon/plan';
+import { DUNGEON_ROOMS, DUNGEON_SIZES, DUNGEON_STYLES, THEMES, WAY_KINDS } from './dungeon/plan';
 import { AREA_KINDS, GROUNDS, LINE_KINDS, MARKS } from './region/geography';
 import { lockStudioMaps } from './atlas';
 import { getEntity, searchEntities } from './search';
@@ -559,6 +559,7 @@ const InteriorIdeaSchema = z.object({
 
 const DungeonIdeaSchema = z.object({
   notDungeon: z.string().nullable(),
+  style: z.enum(DUNGEON_STYLES),
   theme: z.enum(THEMES),
   size: z.enum(DUNGEON_SIZES),
   levels: z.array(

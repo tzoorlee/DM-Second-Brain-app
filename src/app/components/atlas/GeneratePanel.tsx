@@ -6,7 +6,7 @@ import { newSeed } from '../../utils/watabou';
 import { BUILDING_SIZES, BUILDINGS, CRAFTS } from '../../utils/interior/plan';
 import { GROUNDS } from '../../utils/region/geography';
 import { WATER } from '../../utils/city/plan';
-import { DUNGEON_SIZES, LEVELS_BY_SIZE, THEMES } from '../../utils/dungeon/plan';
+import { DUNGEON_SIZES, LEVELS_BY_SIZE, THEMES_OF } from '../../utils/dungeon/plan';
 import { choiceOfWhat, What, WHAT_NAMES, whatOf, WHATS } from './generate-choice';
 
 interface GeneratePanelProps {
@@ -67,7 +67,7 @@ export default function GeneratePanel({ value, onChange, whats = WHATS }: Genera
       )}
       {value.what === 'dungeon' && (
         <>
-          <Pick label="Theme" value={value.theme} options={['any', ...THEMES]} onChange={theme => onChange({ ...value, theme })} />
+          <Pick label="Theme" value={value.theme} options={['any', ...THEMES_OF[value.style]]} onChange={theme => onChange({ ...value, theme })} />
           <Pick label="Size" value={value.size} options={DUNGEON_SIZES} onChange={size => onChange({ ...value, size, levels: 'any' })} />
           {LEVELS_BY_SIZE[value.size][0] !== LEVELS_BY_SIZE[value.size][1] && (
             <Pick

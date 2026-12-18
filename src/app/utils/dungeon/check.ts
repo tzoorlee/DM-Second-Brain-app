@@ -144,6 +144,8 @@ const LooseLevel = z.object({ secret: z.boolean().catch(false), sections: z.arra
 const LooseWay = z.object({ from: z.string(), to: z.string(), kind: z.enum(WAY_KINDS), secret: z.boolean().catch(false) });
 const Idea = z.object({
   seed: z.int().min(1).max(MAX_SEED).optional().catch(undefined),
+  style: z.enum(DUNGEON_STYLES).catch('built'),
+  // One of the style's, or its first
   theme: z.enum(THEMES).catch('crypt'),
   size: z.enum(DUNGEON_SIZES).catch('medium'),
   levels: z.array(z.unknown()),
@@ -153,7 +155,8 @@ const Idea = z.object({
 // Keeps what can be built from an AI answer, with only pages of the wiki. Throws when there
 // is no room in it.
 export function cleanDungeonPlan(idea: unknown, pages: Set<string>): { plan: DungeonPlan; dropped: string[] } {
-  const { seed, theme, size, levels: rawLevels, ways: rawWays } = Idea.parse(idea);
+  const { seed, style, theme: asked, size, levels: rawLevels, ways: rawWays } = Idea.parse(idea);
+  const theme = THEMES_OF[style].includes(asked) ? asked : THEMES_OF[style][0];
   const dropped: string[] = [];
   const taken: { id: string }[] = [];
   const used = new Set<string>();
@@ -260,7 +263,7 @@ export function cleanDungeonPlan(idea: unknown, pages: Set<string>): { plan: Dun
     const secret = w.secret || secretRoom.has(from) || secretRoom.has(to) || (a !== b && (levels[a].secret || levels[b].secret));
     ways.push({ id: `w${ways.length + 1}`, from, to, kind: w.kind, secret });
   }
-  return { plan: { version: 1, seed: seed ?? newSeed(), style: 'built', theme, size, levels, ways }, dropped };
+  return { plan: { version: 1, seed: seed ?? newSeed(), style, theme, size, levels, ways }, dropped };
 }
 
 // What the picture is drawn from: no names, pages or notes, which are never drawn

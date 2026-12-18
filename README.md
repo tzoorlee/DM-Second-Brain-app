@@ -375,6 +375,10 @@ level side by side; drag a room's name, add ways and levels in the side list, or
 A crypt, a ruin, a temple, a lair or a sewer: the theme sets the usual rooms. Catacombs under a
 temple or a city's sewers are a dungeon page of their own, located in the temple or the city.
 
+- A **cave** is a dungeon drawn as rock dug by water, beasts or miners: chambers with irregular
+  walls, winding tunnels, narrows in place of doors, lakes, stalagmites and fungus. Themes:
+  natural, mine, lair, settled. The AI picks it from the page; **Style** in the editor changes it
+  and keeps rooms, names and what the party found. One map is all built or all cave.
 - **At the table**, the dungeon's map shows every room of every level, sections tinted. Click a
   room: beside the map, the lines of the dungeon's page that name it, under their headings, the
   DM-only ones in red. A line goes to the most specific name in it ("Cripta inferiore" before
@@ -390,7 +394,7 @@ temple or a city's sewers are a dungeon page of their own, located in the temple
 
 **Generate**: a map in a few seconds, with no AI, for the place you are improvising at the table
 or the world you are still writing. **+ Map → Generate**, or **Draw its map → Generate** on a
-card: choose a region, a village, a town or city, a castle, a building or a dungeon, and a few choices
+card: choose a region, a village, a town or city, a castle, a building, a dungeon or a cave, and a few choices
 (size, water, walls, ground, coast, kind of building, theme, levels); each click gives another map. In an editor,
 **Generate again** draws a new one from the same choices, and asks first when you changed the map.
 A generated map is saved like any other: DM only, until you tick it for players.

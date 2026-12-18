@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addLevel, addRoom, addSection, addWay, moveRoom, removeLevel, removeRoom, removeSection, removeWay, renameSection, setDungeon, setRoom, setWay } from '../src/app/components/atlas/dungeon-edit';
+import { addLevel, addRoom, addSection, addWay, moveRoom, removeLevel, removeRoom, removeSection, removeWay, renameSection, setDungeon, setRoom, setStyle, setWay } from '../src/app/components/atlas/dungeon-edit';
 import { DungeonPlanSchema } from '../src/app/utils/dungeon/check';
 import { DungeonPlan, DungeonRoom, roomsOf, Way } from '../src/app/utils/dungeon/plan';
 
@@ -23,6 +23,16 @@ describe('dungeon editor', () => {
     expect(roomsOf(named).find(r => r.id === 'r2')).toMatchObject({ kind: 'tomb', guess: false });
     expect(roomsOf(named).find(r => r.id === 'r2')!.name).toHaveLength(60);
     valid(named);
+  });
+
+  it('turns a dungeon into a cave and back, its rooms and ways the same', () => {
+    const cave = setStyle(PLAN, 'cave');
+    expect(cave).toEqual({ ...PLAN, style: 'cave', theme: 'natural' });
+    valid(cave);
+    valid(setStyle(cave, 'built'));
+    // A theme of both stays
+    expect(setStyle({ ...PLAN, theme: 'lair' }, 'cave').theme).toBe('lair');
+    expect(setStyle(PLAN, 'built')).toBe(PLAN);
   });
 
   it('makes the ways of a secret room secret', () => {

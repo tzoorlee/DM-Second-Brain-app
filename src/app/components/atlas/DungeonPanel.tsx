@@ -3,11 +3,11 @@
 import { useMemo, useState } from 'react';
 import { dungeonWarnings } from '../../utils/dungeon/check';
 import { dungeonWarningsDrawn } from '../../utils/dungeon/draw';
-import { DOWN_WAYS, DUNGEON_ROOMS, DUNGEON_SIZES, DungeonPlan, DungeonRoom, levelName, MAX_DUNGEON, roomsOf, THEMES, WAY_KINDS, WayKind } from '../../utils/dungeon/plan';
+import { DOWN_WAYS, DUNGEON_ROOMS, DUNGEON_SIZES, DUNGEON_STYLES, DungeonPlan, DungeonRoom, levelName, MAX_DUNGEON, roomsOf, THEMES_OF, WAY_KINDS, WayKind, wayName } from '../../utils/dungeon/plan';
 import { ROOM_SIZES } from '../../utils/interior/plan';
 import type { EntitySummary } from '../../utils/search';
 import { newSeed } from '../../utils/watabou';
-import { addLevel, addRoom, addSection, addWay, removeLevel, removeRoom, removeSection, removeWay, renameSection, setDungeon, setLevel, setRoom, setWay } from './dungeon-edit';
+import { addLevel, addRoom, addSection, addWay, removeLevel, removeRoom, removeSection, removeWay, renameSection, setDungeon, setLevel, setRoom, setStyle, setWay } from './dungeon-edit';
 import { GenerateAgain } from './GeneratePanel';
 import { slugOf } from './geometry';
 import { redo, undo } from './region-edit';
@@ -82,7 +82,7 @@ export default function DungeonPanel({ open, tools, places, titleOf, isHidden, s
             <li key={w.id}>
               to {nameOf(w.from === r.id ? w.to : w.from)}{' '}
               <select aria-label="Kind of way" value={w.kind} onChange={e => onChange(setWay(p, w.id, { kind: e.target.value as WayKind }))}>
-                {(DOWN_WAYS.includes(w.kind) ? DOWN_WAYS : (['door', 'corridor'] as WayKind[])).map(k => <option key={k} value={k}>{k}</option>)}
+                {(DOWN_WAYS.includes(w.kind) ? DOWN_WAYS : (['door', 'corridor'] as WayKind[])).map(k => <option key={k} value={k}>{wayName(p.style, k)}</option>)}
               </select>{' '}
               <label className="atlas-check">
                 <input type="checkbox" checked={w.secret} onChange={e => onChange(setWay(p, w.id, { secret: e.target.checked }))} />
@@ -103,7 +103,7 @@ export default function DungeonPanel({ open, tools, places, titleOf, isHidden, s
                 <button key={k} type="button" className="secondary" onClick={() => {
                   onChange(addWay(p, r.id, target.id, k));
                   setWayTo('');
-                }}>{k}</button>
+                }}>{wayName(p.style, k)}</button>
               ))}
           </div>
         )}
@@ -212,7 +212,7 @@ export default function DungeonPanel({ open, tools, places, titleOf, isHidden, s
           <button type="button" className="secondary" disabled={!open.history.future.length} onClick={() => step(redo)}>Redo</button>
           <button type="button" className="secondary" title="Same rooms, other furniture and corridors" onClick={() => onChange(setDungeon(p, { seed: newSeed() }))}>Other details</button>
         </div>
-        <GenerateAgain current={{ map: 'dungeon', plan: p }} changed={isDungeonChanged(open) && open.history.past.length > 0} whats={['dungeon']} onGenerated={m => m.map === 'dungeon' && onChange(m.plan)} />
+        <GenerateAgain current={{ map: 'dungeon', plan: p }} changed={isDungeonChanged(open) && open.history.past.length > 0} whats={['dungeon', 'cave']} onGenerated={m => m.map === 'dungeon' && onChange(m.plan)} />
 
         {open.place !== null ? (
           <>
@@ -284,7 +284,8 @@ export default function DungeonPanel({ open, tools, places, titleOf, isHidden, s
         )}
 
         <h3>The whole dungeon</h3>
-        <Choice label="Theme" value={p.theme} options={THEMES} onChange={theme => onChange(setDungeon(p, { theme: theme as DungeonPlan['theme'] }))} />
+        <Choice label="Style" value={p.style} options={DUNGEON_STYLES} name={s => (s === 'cave' ? 'A cave' : 'Built by masons')} onChange={style => onChange(setStyle(p, style as DungeonPlan['style']))} />
+        <Choice label="Theme" value={p.theme} options={THEMES_OF[p.style]} onChange={theme => onChange(setDungeon(p, { theme: theme as DungeonPlan['theme'] }))} />
         <Choice label="Size" value={p.size} options={DUNGEON_SIZES} onChange={size => onChange(setDungeon(p, { size: size as DungeonPlan['size'] }))} />
         {p.levels.length < MAX_DUNGEON.levels && (
           <button type="button" className="secondary" onClick={() => {

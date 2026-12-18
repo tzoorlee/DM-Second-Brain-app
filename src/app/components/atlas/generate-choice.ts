@@ -1,12 +1,13 @@
 import type { Choice } from '../../utils/generate/choice';
 import type { Drawn } from './DrawPanel';
 
-// What the Generate panel offers first: a village is a city of its own size, apart
-export const WHATS = ['region', 'village', 'city', 'castle', 'building', 'dungeon'] as const;
+// What the Generate panel offers first: a village is a city of its own size, apart, and a cave
+// a dungeon of its own style
+export const WHATS = ['region', 'village', 'city', 'castle', 'building', 'dungeon', 'cave'] as const;
 export type What = (typeof WHATS)[number];
-export const WHAT_NAMES: Record<What, string> = { region: 'A region', village: 'A village', city: 'A town or city', castle: 'A castle', building: 'A building', dungeon: 'A dungeon' };
+export const WHAT_NAMES: Record<What, string> = { region: 'A region', village: 'A village', city: 'A town or city', castle: 'A castle', building: 'A building', dungeon: 'A dungeon', cave: 'A cave' };
 
-export const whatOf = (c: Choice): What => (c.what === 'city' && c.size === 'village' ? 'village' : c.what);
+export const whatOf = (c: Choice): What => (c.what === 'city' && c.size === 'village' ? 'village' : c.what === 'dungeon' && c.style === 'cave' ? 'cave' : c.what);
 
 export function choiceOfWhat(what: What): Choice {
   switch (what) {
@@ -21,7 +22,8 @@ export function choiceOfWhat(what: What): Choice {
     case 'building':
       return { what: 'building', kind: 'tavern', craft: null, size: 'medium' };
     case 'dungeon':
-      return { what: 'dungeon', style: 'built', theme: 'any', size: 'medium', levels: 'any' };
+    case 'cave':
+      return { what: 'dungeon', style: what === 'cave' ? 'cave' : 'built', theme: 'any', size: 'medium', levels: 'any' };
   }
 }
 

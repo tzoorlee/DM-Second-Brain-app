@@ -1,5 +1,5 @@
 import { dungeonRoomName } from '../../utils/dungeon/check';
-import { DOWN_WAYS, DungeonLevel, DungeonPlan, DungeonRoom, DungeonRoomKind, freeDungeonId, MAX_DUNGEON, roomsOf, Section, Way, WayKind } from '../../utils/dungeon/plan';
+import { DOWN_WAYS, DungeonLevel, DungeonPlan, DungeonRoom, DungeonRoomKind, DungeonStyle, freeDungeonId, MAX_DUNGEON, roomsOf, Section, THEMES_OF, Way, WayKind } from '../../utils/dungeon/plan';
 
 // The editor's changes to a dungeon's plan. Each gives a new plan, or the same one when the
 // change can't be made. Everything goes by id.
@@ -150,5 +150,9 @@ export function removeLevel(plan: DungeonPlan, id: string): DungeonPlan {
 // A secret level hides the ways into it; never the first one
 export const setLevel = (plan: DungeonPlan, id: string, secret: boolean): DungeonPlan =>
   hideWays({ ...plan, levels: plan.levels.map((l, i) => (l.id === id && i > 0 ? { ...l, secret } : l)) });
+
+// The same rooms and ways, drawn the other way; the theme stays when both have it
+export const setStyle = (plan: DungeonPlan, style: DungeonStyle): DungeonPlan =>
+  style === plan.style ? plan : { ...plan, style, theme: THEMES_OF[style].includes(plan.theme) ? plan.theme : THEMES_OF[style][0] };
 
 export const setDungeon = (plan: DungeonPlan, change: Partial<Pick<DungeonPlan, 'theme' | 'size' | 'seed'>>): DungeonPlan => ({ ...plan, ...change });
