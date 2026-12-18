@@ -6,7 +6,7 @@ import { POST as postPlay } from '../src/app/api/atlas/dungeon/play/route';
 import { GET, POST } from '../src/app/api/atlas/dungeon/route';
 import { atlasView, deleteMap, dungeonKey, lockMap, readDungeon, readPlay, restoreVersion, saveDungeon, savePlayersPicture, saveVersion, setPlayOf, unlockMap } from '../src/app/utils/atlas';
 import { seenByPlayers } from '../src/app/utils/dungeon/check';
-import { roomBoxes } from '../src/app/utils/dungeon/draw';
+import { levelFrames, roomBoxes } from '../src/app/utils/dungeon/draw';
 import { DungeonPlan, DungeonRoom, emptyPlay, Way } from '../src/app/utils/dungeon/plan';
 import { resolveInCampaign } from '../src/app/utils/studio-steps';
 import { isolateEnv, makeCampaign, makeTempDir, writePage } from './helpers';
@@ -231,6 +231,19 @@ describe('dungeon maps in the atlas', () => {
     // Players: their levels only, and no box but of rooms known
     const b = roomBoxes(PLAN, ['l1']).get('r2')!;
     expect(view('player').labels.filter(l => l.box)).toEqual([{ id: 'r2', name: 'Sala', kind: 'room', x: b.x, y: b.y, box: { w: b.w, h: b.h } }]);
+  });
+
+  it('names each level just above it, on the sheet, also on two rows', () => {
+    const plan = { ...PLAN, levels: [...PLAN.levels, ...['l8', 'l9'].map((id, i) => ({ ...PLAN.levels[0], id, sections: [{ id: `s${80 + i}`, name: '', rooms: [{ ...PLAN.levels[0].sections[0].rooms[0], id: `r${80 + i}`, page: null }] }] }))] };
+    save(plan);
+    const frames = levelFrames(plan);
+    const names = view('dm').labels.filter(l => l.kind === 'floor');
+    expect(names).toHaveLength(frames.length);
+    names.forEach((l, i) => {
+      expect(l.y).toBeGreaterThan(2);
+      expect(frames[i].y - l.y).toBeGreaterThan(1.5);
+      expect(frames[i].y - l.y).toBeLessThan(3);
+    });
   });
 
   // As 0.27.0 left it: no look, and a picture of the old drawing

@@ -177,7 +177,7 @@ export default function DungeonPanel({ open, tools, places, titleOf, isHidden, s
           ? 'The AI is reading the wiki… it takes about a minute.'
           : playersView
             ? 'This is what players see now: the rooms the party explored, and the start of the ways out of them.'
-            : 'Drag a room’s name: corridors follow. Nothing is saved until you say so.'}
+            : 'Drag a room by its name, or its dot: corridors follow. Nothing is saved until you say so.'}
       </p>
       {replacing ? (
         <div className="atlas-chosen">

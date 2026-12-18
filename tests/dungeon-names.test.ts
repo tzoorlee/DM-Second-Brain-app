@@ -24,6 +24,13 @@ describe('names over a dungeon', () => {
     expect(width).toBeLessThan(name.length * 6.6);
   });
 
+  it('cover no more of a small room with two lines than with one', () => {
+    const rooms = (name: string) => [at('r1', name, 50, 50, 4, 6)];
+    const [one, two] = ['Atrio', 'Cappella del Priore Dimenticato'].map(n => placeNames(rooms(n), SHEET).get('r1')!);
+    // Lines are 18 pixels high: the first is on the wall, the second out of the room
+    expect((two.y - one.y) * 7).toBeCloseTo(9, 5);
+  });
+
   it('do not depend on the order of the rooms, and stay on the sheet', () => {
     const rooms = [at('r1', 'Sala', 3, 97), at('r2', 'Pozzo dei Sussurri', 4, 88), at('r3', '', 50, 50), at('r4', 'Cella', 98, 4)];
     const names = placeNames(rooms, SHEET);

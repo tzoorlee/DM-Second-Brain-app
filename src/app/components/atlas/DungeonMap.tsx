@@ -130,7 +130,7 @@ export default function DungeonMap({ plan, seen, play, selected, readOnly, onSel
           </svg>
         )}
         {frames.map((f, k) => (
-          <span key={f.id} className="dungeon-level" style={{ left: `${f.x + f.w / 2}%`, top: `${Math.max(1, f.y - 4)}%` }}>
+          <span key={f.id} className="dungeon-level" style={{ left: `${f.x + f.w / 2}%`, top: `${f.y - 0.7}%` }}>
             {levelName(seen ? k : p.levels.findIndex(l => l.id === f.id))}
           </span>
         ))}

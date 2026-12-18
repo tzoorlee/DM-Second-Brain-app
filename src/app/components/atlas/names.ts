@@ -32,7 +32,9 @@ export function placeNames(rooms: NamedRoom[], sheet: { w: number; h: number }):
   for (const { id, name, box } of [...rooms].sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x || (a.id < b.id ? -1 : 1))) {
     const { width, height } = sizeOf(name, (box.w / 100) * W);
     const x = within((box.x / 100) * W, width / 2, W);
-    const [low, high] = [box.y + box.h / 2, box.y - box.h / 2].map(y => (y / 100) * H);
+    // One line on the wall, the other out of the room
+    const beyond = (height - LINE) / 2;
+    const [low, high] = [((box.y + box.h / 2) / 100) * H + beyond, ((box.y - box.h / 2) / 100) * H - beyond];
     const covered = (y: number) => placed.reduce((sum, p) => sum + Math.max(0, (p.w + width) / 2 - Math.abs(p.x - x)) * Math.max(0, (p.h + height) / 2 + 2 - Math.abs(p.y - y)), 0);
     // Its walls first, then just past or before them
     const spots = [low, high, low + height, high - height, low - height].map(y => within(y, height / 2, H));

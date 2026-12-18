@@ -2683,6 +2683,22 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
 }
 
 /* No name: a dot, with the room's kind when it matters */
+.city-label.room.dungeon-room.nameless {
+  width: 10px;
+  height: 10px;
+  border: 1px solid #faf5e6;
+  background: #6b5d47;
+  opacity: 1;
+}
+
+.city-label.room.dungeon-room.nameless.secret {
+  background: #8a2b2b;
+}
+
+.city-label.room.dungeon-room.nameless.explored {
+  background: #4f8a3a;
+}
+
 .dungeon-room.nameless > span {
   position: absolute;
   left: 50%;

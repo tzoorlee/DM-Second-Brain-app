@@ -505,7 +505,7 @@ function dungeonParts(map: StoredMap, mode: SearchMode) {
     // Players count only the levels they reached: a secret one between leaves no gap
     ...frames.map(({ id, i }, k) => {
       const [x, y] = dungeonPoint(plan, id, [50, 0], levels, look);
-      return { id, name: levelName(levels ? k : i), kind: 'floor' as const, x: Math.round(x * 10) / 10, y: Math.max(1, Math.round((y - 4) * 10) / 10) };
+      return { id, name: levelName(levels ? k : i), kind: 'floor' as const, x: Math.round(x * 10) / 10, y: Math.max(1, Math.round((y - (look === 1 ? 4 : 2.2)) * 10) / 10) };
     }),
     ...rooms.flatMap(r => {
       if (!r.name) return [];
