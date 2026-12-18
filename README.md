@@ -371,10 +371,13 @@ AI reads the page and proposes the levels, the sections (the parts of a level as
 them) and the rooms, named as the page names them, with the ways between them: doors, corridors,
 and stairs, shafts or ladders between levels. What is under *Secrets (DM only)* becomes secret
 rooms and ways. The app draws corridors around the rooms, doors, stairs and furniture, with every
-level side by side; drag a room's name, add ways and levels in the side list, or **Start by hand**.
+level on one sheet; drag a room's name, add ways and levels in the side list, or **Start by hand**.
 A crypt, a ruin, a temple, a lair or a sewer: the theme sets the usual rooms. Catacombs under a
 temple or a city's sewers are a dungeon page of their own, located in the temple or the city.
 
+- A dungeon drawn before version 0.28.0 keeps its old picture until you click **Redraw** in the
+  Atlas; what the party found can't be marked on it until then. On a locked map the new picture
+  is a new version in History.
 - A **cave** is a dungeon drawn as rock dug by water, beasts or miners: chambers with irregular
   walls, winding tunnels, narrows in place of doors, lakes, stalagmites and fungus. Themes:
   natural, mine, lair, settled. The AI picks it from the page; **Style** in the editor changes it

@@ -6,7 +6,7 @@ const OUTSIDE = TOP_SYMBOL_IDS.filter(id => !(FURNITURE_IDS as readonly string[]
 // The catalogue of the symbols drawn on city, village and interior maps, to judge them together
 export default function Symbols() {
   return (
-    <main style={{ padding: '1.5rem', maxWidth: 1100, margin: '0 auto' }}>
+    <main style={{ height: '100%', overflowY: 'auto', padding: '1.5rem max(1.5rem, calc((100% - 1100px) / 2))' }}>
       <p>
         <Link href="/atlas">← Atlas</Link>
       </p>

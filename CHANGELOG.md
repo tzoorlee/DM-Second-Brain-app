@@ -7,6 +7,18 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.28.0] - 2026-12-18
+
+### Changed
+
+- **A new look for dungeons and caves**: ink hatching along the walls on bare paper, in place of solid rock. Larger rooms; round shrines, cisterns, entrances and tombs; straight corridors, with stone doors; furniture set out as the room is used: pillars and graves in rows, the altar in the middle. Near chambers of a cave open into each other. Three or four levels go on two rows, so each is larger.
+- **Names stand on the room's wall**, on two lines when long, and no longer hide it. A room with no name is a dot, with its kind on hover. A click anywhere in a room chooses it.
+- **Dungeons and caves drawn before keep their picture** until you click **Redraw**, in the Atlas. Until then the party's exploring can't be marked on them. What the party found is kept; on a locked map the new picture is a new version, "New look", and the old one stays in History.
+
+### Fixed
+
+- The symbol library (`/atlas/symbols`) scrolls.
+
 ## [0.27.0] - 2026-12-18
 
 ### Added
