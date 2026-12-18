@@ -1,6 +1,6 @@
 # The look of building interiors — design
 
-Status: waiting for the DM's approval.
+Status: approved by the DM on 2026-12-19.
 
 Second step of the pass on the look, after `2026-12-18-dungeon-look-design.md`. Builds on
 `2026-12-10-interiors-design.md`. Version 0.29.0.
