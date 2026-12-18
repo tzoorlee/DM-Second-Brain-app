@@ -2674,6 +2674,56 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   background: rgba(214, 236, 204, 0.92);
 }
 
+/* On the room's wall, on two lines when it is long */
+.city-label.room.on-wall {
+  box-sizing: border-box;
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+}
+
+/* Its name stays readable under the pointer */
+button.city-label.dungeon-room:hover {
+  background: #fffaec;
+}
+
+/* No name: a dot, with the room's kind when it matters */
+.city-label.room.dungeon-room.nameless {
+  width: 10px;
+  height: 10px;
+  border: 1px solid #faf5e6;
+  background: #6b5d47;
+  opacity: 1;
+}
+
+.city-label.room.dungeon-room.nameless.secret {
+  background: #8a2b2b;
+}
+
+.city-label.room.dungeon-room.nameless.explored {
+  background: #4f8a3a;
+}
+
+.dungeon-room.nameless > span {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 3px);
+  display: none;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: rgba(250, 245, 230, 0.95);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.dungeon-room.nameless:is(:hover, :focus-visible, .selected) {
+  z-index: 2;
+}
+
+.dungeon-room.nameless:is(:hover, :focus-visible, .selected) > span {
+  display: block;
+}
+
 .dungeon-lines {
   display: grid;
   gap: 10px;

@@ -8,7 +8,7 @@ export const FURNITURE_IDS = [
   'altar', 'pew', 'statue', 'pillar', 'rug', 'desk', 'bookcase', 'weapon-rack', 'stall', 'hay',
   'stairs', 'trapdoor', 'well', 'cart', 'door', 'secret-door', 'window',
   // Dungeons
-  'sarcophagus', 'bones', 'rubble', 'brazier', 'cage', 'chains', 'pool', 'bedroll', 'campfire', 'shaft', 'ladder', 'portcullis', 'throne',
+  'sarcophagus', 'bones', 'rubble', 'brazier', 'cage', 'chains', 'pool', 'bedroll', 'campfire', 'shaft', 'ladder', 'portcullis', 'throne', 'stone-door', 'steps',
   // Caves
   'stalagmite', 'fungus', 'crystals', 'nest', 'mine-cart', 'rails', 'prop', 'slope',
 ] as const;
@@ -114,6 +114,10 @@ export const FURNITURE: Record<Exclude<Furniture, 'well'>, { size: number; body:
   shaft: { size: 22, body: `<circle r="9" fill="${STONE}" ${line}/><circle r="7" fill="#2a2520" ${thin}/><circle r="4" fill="#15120f"/><path d="M-7 0A7 7 0 0 1 0 -7" fill="none" stroke="#5d5348" stroke-width=".6"/>` },
   ladder: { size: 26, body: `<path d="M-3.5 -9.5V9.5M3.5 -9.5V9.5" stroke="${DARK}" stroke-width="1.3"/><path d="${[-7, -3.5, 0, 3.5, 7].map(y => `M-3.5 ${y}H3.5`).join('')}" stroke="${WOOD}" stroke-width="1"/>` },
   throne: { size: 18, body: `${rect(-8, -9, 16, 6, '#8f4a3f')}${rect(-7, -3, 14, 11, '#b5654a')}${rect(-5, -2, 10, 8, '#d9b85c', thin)}${rect(-9, -4, 2.5, 11, DARK, thin)}${rect(6.5, -4, 2.5, 11, DARK, thin)}` },
+  // Across a wall, like a door: a leaf between two jambs
+  'stone-door': { size: 30, body: `${rect(-6.5, -2.4, 13, 4.8, WOOD)}<path d="M-6.5 0H6.5" ${thin}/>${rect(-9.5, -4, 3.4, 8, '#cbbfa5')}${rect(6.1, -4, 3.4, 8, '#cbbfa5')}` },
+  // Down from the surface, narrower as they go
+  steps: { size: 34, body: `<path d="M-9 -8H9M-7.6 -4H7.6M-6.2 0H6.2M-4.8 4H4.8M-3.4 8H3.4" ${line} fill="none"/>` },
   // Caves
   stalagmite: { size: 17, body: `<path d="M-7 -3L-2 -8L5 -6L8 1L4 7L-4 7L-8 3Z" fill="#bdb5a8" ${line}/><path d="M-3 -1L0 -4L3 -1L2 3L-2 3Z" fill="#e4ddd0" ${thin}/><path d="M-7 -3L-3 -1M5 -6L3 -1M4 7L2 3M-8 3L-2 3" ${thin}/>` },
   fungus: {

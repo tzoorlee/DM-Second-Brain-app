@@ -44,6 +44,8 @@ drawing changes only through a new version, or, for a map made in the World Stud
 version 1 while no session was played since it was locked.
 `src/app/utils/dungeon/` draws dungeons and caves (a dungeon's plan with `style: 'cave'`) with the same rules: no text, no `Math.random`, and
 secret rooms and ways laid out after everything else, so that they never move what players see.
+Its ink (`ink.ts`) is told only of the shapes shown. A change to how the same plan is drawn raises `LOOK`
+(`draw.ts`): maps saved with another look keep their picture, and wait for the DM to redraw them.
 The dungeon editor sends the AI the dungeon's plan (`<id>-dungeon.json`). What the party found
 (`<id>-play.json`) is DM only, never read by the AI or an ingest, and never part of a version.
 `src/app/utils/atlas.ts` alone decides what players see of them: keep every check there.

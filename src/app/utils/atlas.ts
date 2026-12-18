@@ -10,7 +10,8 @@ import { interiorForPlayers, InteriorPlanSchema, interiorPicture } from './inter
 import { floorFrames, fromPicture, toPicture } from './interior/draw';
 import { InteriorPlan, LEVEL_NAMES } from './interior/plan';
 import { cleanPlay, DungeonPlanSchema, DungeonPlaySchema, dungeonPicture, Seen, seenByPlayers } from './dungeon/check';
-import { toPicture as dungeonPoint } from './dungeon/draw';
+import { BuiltLevel, buildDungeon } from './dungeon/build';
+import { LOOK, roomBoxes, toPicture as dungeonPoint } from './dungeon/draw';
 import { roomLines, PageLine } from './dungeon/lines';
 import { DungeonPlan, DungeonPlay, emptyPlay, levelName, roomsOf } from './dungeon/plan';
 import { PlayChange, setPlay } from './dungeon/play';
@@ -56,6 +57,8 @@ const DrawingSchema = z
 // What a drawn map was drawn from: the pages drawn in the players' picture, and the key of
 // the land or plan it was drawn from (null for a picture added by hand)
 const DrawnSchema = z.object({ pages: z.array(slug), key: z.string().nullable() }).nullable().default(null);
+// `look`: which look of the drawing the DM's picture has. None: the first, before 0.28.0.
+const DungeonSchema = z.object({ pages: z.array(slug), key: z.string().nullable(), look: z.int().min(1).optional() }).nullable().default(null);
 const PinsSchema = z.array(z.object({ page: slug, x: percent, y: percent }));
 
 // A version's own copies: <id>@<n>.<ext> and <id>@<n>-players.<ext>
@@ -78,7 +81,7 @@ const VersionSchema = z.object({
   region: DrawnSchema,
   city: DrawnSchema,
   interior: DrawnSchema,
-  dungeon: DrawnSchema,
+  dungeon: DungeonSchema,
   pins: PinsSchema,
   // On the first version of a Studio map: the latest session played when it was locked,
   // null before the first. While it is still the latest, version 1 can be corrected.
@@ -104,7 +107,7 @@ const MapSchema = z.object({
   interior: DrawnSchema,
   // The same, for a dungeon, <id>-dungeon.json. What the party found is in <id>-play.json,
   // never in a version.
-  dungeon: DrawnSchema,
+  dungeon: DungeonSchema,
   pins: PinsSchema,
   // Absent on a map never locked, so that it is written as before. A locked map's drawing
   // changes only through a new version.
@@ -187,7 +190,8 @@ export interface MapView {
   city?: { outdated: boolean; unplanned: string[] };
   interior?: { outdated: boolean; unplanned: string[] };
   // explored: rooms the party has explored, of rooms
-  dungeon?: { outdated: boolean; explored: number; rooms: number; unplanned: string[] };
+  // old: its picture has an earlier look, and waits to be redrawn
+  dungeon?: { outdated: boolean; explored: number; rooms: number; unplanned: string[]; old?: true };
   // DM view only: present when locked
   locked?: boolean;
   // DM view only: made in this World Studio step, and whether it is the whole world
@@ -213,6 +217,8 @@ export interface LabelView {
   kind: 'district' | 'gate' | 'floor' | 'room';
   x: number;
   y: number;
+  // A room of a dungeon: its size, in percent of the picture, with x and y its middle
+  box?: { w: number; h: number };
   // DM view only
   known?: boolean;
 }
@@ -353,9 +359,31 @@ const currentDungeonKey = (id: string) => {
 
 // The wiki pages a dungeon's plan puts on the map, each with its pin in the DM's picture
 const dungeonPins = (plan: DungeonPlan) => {
-  const rooms = roomsOf(plan);
-  return rooms.flatMap(r => (r.page ? [{ page: r.page, room: r.id, level: r.level, ...((([x, y]) => ({ x, y }))(dungeonPoint(plan, r.level, [r.x, r.y]))) }] : []));
+  const boxes = roomBoxes(plan, undefined, builtOf(plan));
+  return roomsOf(plan).flatMap(r => {
+    const at = boxes.get(r.id);
+    return r.page && at ? [{ page: r.page, room: r.id, level: r.level, x: at.x, y: at.y }] : [];
+  });
 };
+
+// The last dungeons built, as every look at the atlas needs where their rooms are
+const lastBuilt = new Map<string, BuiltLevel[]>();
+
+function builtOf(plan: DungeonPlan): BuiltLevel[] {
+  const key = JSON.stringify(plan);
+  const built = lastBuilt.get(key) ?? buildDungeon(plan);
+  lastBuilt.delete(key);
+  lastBuilt.set(key, built);
+  if (lastBuilt.size > 20) lastBuilt.delete(lastBuilt.keys().next().value!);
+  return built;
+}
+
+// Its picture was drawn with an earlier look: rooms would not stand where the app puts them
+const isOld = (map: StoredMap) => map.dungeon !== null && (map.dungeon.look ?? 1) !== LOOK;
+
+function assertNewLook(map: StoredMap): void {
+  if (isOld(map)) throw new CampaignError('This dungeon was drawn with an earlier look: redraw it first.', 409);
+}
 
 function readLand(id: string): Geography {
   try {
@@ -460,19 +488,32 @@ function dungeonParts(map: StoredMap, mode: SearchMode) {
   const known = new Set(play.known);
   const frames = plan.levels.map((l, i) => ({ id: l.id, i })).filter(l => !levels || levels.includes(l.id));
   const rooms = roomsOf(plan).filter(r => mode === 'dm' || (seen.rooms.includes(r.id) && known.has(r.id)));
+  const pins = dungeonPins(plan);
+  // On an old picture, where that look put rooms: the plan's own points
+  const look = isOld(map) ? map.dungeon.look ?? 1 : LOOK;
+  const boxes = isOld(map) ? null : roomBoxes(plan, levels, builtOf(plan));
+  const place = (id: string): Pick<LabelView, 'x' | 'y' | 'box'> | null => {
+    if (boxes) {
+      const b = boxes.get(id);
+      return b ? { x: b.x, y: b.y, box: { w: b.w, h: b.h } } : null;
+    }
+    const r = roomsOf(plan).find(q => q.id === id)!;
+    const [x, y] = dungeonPoint(plan, r.level, [r.x, r.y], levels, look);
+    return { x, y };
+  };
   const labels: LabelView[] = [
     // Players count only the levels they reached: a secret one between leaves no gap
     ...frames.map(({ id, i }, k) => {
-      const [x, y] = dungeonPoint(plan, id, [50, 0], levels);
-      return { id, name: levelName(levels ? k : i), kind: 'floor' as const, x: Math.round(x * 10) / 10, y: Math.max(1, Math.round((y - 4) * 10) / 10) };
+      const [x, y] = dungeonPoint(plan, id, [50, 0], levels, look);
+      return { id, name: levelName(levels ? k : i), kind: 'floor' as const, x: Math.round(x * 10) / 10, y: Math.max(1, Math.round((y - (look === 1 ? 4 : 2.2)) * 10) / 10) };
     }),
     ...rooms.flatMap(r => {
       if (!r.name) return [];
-      const [x, y] = dungeonPoint(plan, r.level, [r.x, r.y], levels);
-      return [{ id: r.id, name: r.name, kind: 'room' as const, x, y, ...(mode === 'dm' ? { known: known.has(r.id) } : {}) }];
+      const at = place(r.id);
+      if (!at) return [];
+      return [{ id: r.id, name: r.name, kind: 'room' as const, ...at, ...(mode === 'dm' ? { known: known.has(r.id) } : {}) }];
     }),
   ];
-  const pins = dungeonPins(plan);
   return {
     labels,
     unplanned: map.pins.filter(pin => !pins.some(p => p.page === pin.page)).map(pin => pin.page),
@@ -483,8 +524,7 @@ function dungeonParts(map: StoredMap, mode: SearchMode) {
     at: (pin: { page: string; x: number; y: number }) => {
       const own = pins.find(p => p.page === pin.page);
       if (mode === 'dm' || !own) return { x: pin.x, y: pin.y };
-      const r = roomsOf(plan).find(q => q.id === own.room)!;
-      const [x, y] = dungeonPoint(plan, own.level, [r.x, r.y], levels);
+      const { x, y } = place(own.room) ?? pin;
       return { x, y };
     },
   };
@@ -566,7 +606,7 @@ export function atlasView(mode: SearchMode): AtlasView {
             ...(map.region ? { region: { outdated: isOutdated(map, wiki.isPublic) } } : {}),
             ...(map.city ? { city: { outdated: isOutdated(map, wiki.isPublic), unplanned: city.unplanned } } : {}),
             ...(map.interior ? { interior: { outdated: isOutdated(map, wiki.isPublic), unplanned: inside.unplanned } } : {}),
-            ...(map.dungeon ? { dungeon: { outdated: isOutdated(map, wiki.isPublic), explored: under.explored, rooms: under.rooms, unplanned: under.unplanned } } : {}),
+            ...(map.dungeon ? { dungeon: { outdated: isOutdated(map, wiki.isPublic), explored: under.explored, rooms: under.rooms, unplanned: under.unplanned, ...(isOld(map) ? { old: true as const } : {}) } } : {}),
           }
         : {}),
       };
@@ -676,7 +716,7 @@ export function setImage(id: string, version: ImageVersion, bytes: Uint8Array, d
   if (map.region) map.region = version === 'dm' ? null : { pages: [], key: null };
   if (map.city) map.city = version === 'dm' ? null : { pages: [], key: null };
   if (map.interior) map.interior = version === 'dm' ? null : { pages: [], key: null };
-  if (map.dungeon) map.dungeon = version === 'dm' ? null : { pages: [], key: null };
+  if (map.dungeon) map.dungeon = version === 'dm' ? null : { ...map.dungeon, pages: [], key: null };
   const next = `${id}${version === 'players' ? '-players' : ''}.${ext}`;
   // With the same file name, the map must be hidden before the picture changes
   if (old === next) saveAtlas(atlas);
@@ -703,7 +743,7 @@ export function removePlayersImage(id: string): void {
   if (map.region) map.region = { pages: [], key: null };
   if (map.city) map.city = { pages: [], key: null };
   if (map.interior) map.interior = { pages: [], key: null };
-  if (map.dungeon) map.dungeon = { pages: [], key: null };
+  if (map.dungeon) map.dungeon = { ...map.dungeon, pages: [], key: null };
   map.shown = false;
   saveAtlas(atlas);
   removeImage(old);
@@ -1088,6 +1128,7 @@ export function playersDungeon(plan: DungeonPlan, id: string | null): { seen: Se
 // One click at the table. Never part of the drawing: a locked map takes it too.
 export function setPlayOf(id: string, change: PlayChange): { play: DungeonPlay; seen: Seen; key: string; outdated: boolean } {
   const { map } = openDungeon(id);
+  assertNewLook(map);
   const plan = readDungeonPlan(id);
   let raw: DungeonPlay;
   try {
@@ -1106,6 +1147,7 @@ export function setPlayOf(id: string, change: PlayChange): { play: DungeonPlay; 
 // it isn't the drawing, and versions keep none.
 export function savePlayersPicture(id: string, playersImage: Uint8Array, playersKey: string, show: boolean): void {
   const { atlas, map } = openDungeon(id);
+  assertNewLook(map);
   const key = currentDungeonKey(id);
   if (key !== playersKey) throw new CampaignError('What players know has changed meanwhile: draw it again.', 409);
   const ext = checkImage(playersImage);
@@ -1119,7 +1161,7 @@ export function savePlayersPicture(id: string, playersImage: Uint8Array, players
   }
   writeFileAtomic(resolveInCampaign(`${DIR}/${next}`), playersImage);
   map.playersImage = next;
-  map.dungeon = { pages: [], key };
+  map.dungeon = { ...map.dungeon, pages: [], key };
   map.shown = show || (same && map.shown);
   saveAtlas(atlas);
   if (old && old !== next) removeImage(old);
@@ -1178,7 +1220,7 @@ export function saveDungeon({ id, name, place, plan, image, playersImage, player
     region: null,
     city: null,
     interior: null,
-    dungeon: { pages: [], key },
+    dungeon: { pages: [], key, look: LOOK },
     pins: [...pins, ...(old?.pins ?? []).filter(pin => !gone(pin.page) && !pins.some(p => p.page === pin.page))],
   };
   if (old?.shown && !map.shown) {
@@ -1193,7 +1235,9 @@ export function saveDungeon({ id, name, place, plan, image, playersImage, player
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.playersImage}`), playersImage);
   if (old) keepHistory(old, map);
   keepStudio(old, map, { studio, world });
-  if (map.locked) redrawVersion(map);
+  // A locked map's old picture stays in its history
+  if (map.locked && old && isOld(old) && !isCorrectable(map)) map.versions!.push(snapshot(map, map.versions![map.versions!.length - 1].n + 1, { date: '', what: 'New look' }));
+  else if (map.locked) redrawVersion(map);
   saveAtlas({ ...atlas, maps: old ? atlas.maps.map(m => (m === old ? map : m)) : [...atlas.maps, map] });
   if (old && old.image !== map.image) removeImage(old.image);
   if (old && old.playersImage !== map.playersImage) removeImage(old.playersImage);
@@ -1324,7 +1368,7 @@ function plannedPages(map: StoredMap): Set<string> {
     if (map.region) return new Set(readLand(map.id).places.flatMap(p => (p.page ? [p.page] : [])));
     if (map.city) return new Set(planPins(readPlan(map.id)).map(p => p.page));
     if (map.interior) return new Set(interiorPins(readInteriorPlan(map.id)).map(p => p.page));
-    if (map.dungeon) return new Set(dungeonPins(readDungeonPlan(map.id)).map(p => p.page));
+    if (map.dungeon) return new Set(roomsOf(readDungeonPlan(map.id)).flatMap(r => (r.page ? [r.page] : [])));
   } catch {
     // A plan that can't be read puts nothing anywhere
   }
@@ -1414,6 +1458,8 @@ export function cancelUnlock(id: string): void {
   const { atlas, map, versions } = openUnlocked(id);
   const { done: clean } = bringBack(atlas, map, versions[versions.length - 1]);
   map.shown = map.shownAtUnlock ?? map.shown;
+  // A dungeon redrawn with a new look meanwhile: its old picture for players is gone
+  if (map.dungeon && !map.playersImage) map.shown = false;
   delete map.shownAtUnlock;
   map.locked = true;
   saveAtlas(atlas);
@@ -1453,10 +1499,13 @@ function bringBack(atlas: Atlas, map: StoredMap, v: StoredVersion): { changed: b
 function bringBackDungeon(map: StoredMap, v: StoredVersion): { changed: boolean; done: () => void } {
   const was = { image: map.image, kind: planKind(map) };
   const kept = map.dungeon?.key ?? null;
+  // Names would not stand on a players' picture of another look: it goes
+  const gone = (map.dungeon?.look ?? 1) === (v.dungeon?.look ?? 1) ? null : map.playersImage;
+  if (gone) map.playersImage = null;
   const image = v.image.replace(`${map.id}@${v.n}.`, `${map.id}.`);
   copyInMaps(v.image, image);
   if (v.plan) copyInMaps(versionPlanFile(map.id, v.n, v.plan), path.basename(PLAN_FILES[v.plan](map.id)));
-  Object.assign(map, { image, drawing: v.drawing, region: null, city: null, interior: null, dungeon: { pages: [], key: kept }, pins: v.pins.map(p => ({ ...p })) });
+  Object.assign(map, { image, drawing: v.drawing, region: null, city: null, interior: null, dungeon: { ...v.dungeon, pages: [], key: gone ? null : kept }, pins: v.pins.map(p => ({ ...p })) });
   let fresh: string | null = null;
   try {
     fresh = currentDungeonKey(map.id);
@@ -1466,6 +1515,7 @@ function bringBackDungeon(map: StoredMap, v: StoredVersion): { changed: boolean;
   const changed = !map.playersImage || fresh !== kept;
   if (changed) map.shown = false;
   return { changed, done: () => {
+    removeImage(gone);
     if (was.image !== image) removeImage(was.image);
     if (was.kind && was.kind !== v.plan) fs.rmSync(resolveInCampaign(PLAN_FILES[was.kind](map.id)), { force: true });
   } };

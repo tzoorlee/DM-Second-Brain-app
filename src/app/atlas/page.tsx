@@ -209,7 +209,7 @@ function Atlas() {
   // At the table, a dungeon map shows its plan, what the party found and the rooms to click:
   // read again when the map, or its picture, changes
   const tableMap = answer?.mode === 'dm' ? (answer.atlas.maps.find(m => m.id === mapId) ?? answer.atlas.maps[0]) : undefined;
-  const tableId = tableMap?.dungeon ? tableMap.id : null;
+  const tableId = tableMap?.dungeon && !tableMap.dungeon.old ? tableMap.id : null;
   const tableV = tableMap?.v ?? 0;
   useEffect(() => {
     if (!tableId) return;
@@ -800,7 +800,7 @@ function Atlas() {
           <div className="land-tools land-frame" inert={land.asking || busy}>
             <RegionMap key={land.key} geography={playersLand ?? land.history.now} readOnly={playersLand !== null} {...landProps} />
           </div>
-        ) : map && atlas && dmMode && map.dungeon && !editing && table?.id === map.id ? (
+        ) : map && atlas && dmMode && map.dungeon && !map.dungeon.old && !editing && table?.id === map.id ? (
           <div className="land-tools land-frame interior-view">
             {map.dungeon.outdated && (
               <div className="atlas-chosen" role="status">
@@ -812,20 +812,28 @@ function Atlas() {
             <DungeonMap key={map.id} plan={table.plan} play={table.play} selected={room} readOnly onSelect={setRoom} />
           </div>
         ) : map && atlas ? (
-          <MapView
-            key={`${map.id}-${mode}`}
-            map={map}
-            mode={mode}
-            party={atlas.party}
-            selected={editing ? selected : entity && slugOf(entity.relativePath)}
-            editing={editing}
-            point={point}
-            onSelect={select}
-            onSelectParty={() => editing && setSelected(PARTY)}
-            onPlace={at => (placing ? place(placing, at) : setPoint(at))}
-            onMove={(key, at) => place(key, at)}
-            version={shownVersion?.n ?? null}
-          />
+          <div className="interior-view">
+            {dmMode && map.dungeon?.old && !editing && (
+              <div className="atlas-chosen" role="status">
+                <span>This dungeon was drawn with an earlier look. Redraw it to use it at the table: what the party found is kept.</span>
+                <button type="button" disabled={busy} onClick={() => withDungeon('redraw')}>{busy ? 'Working…' : 'Redraw'}</button>
+              </div>
+            )}
+            <MapView
+              key={`${map.id}-${mode}`}
+              map={map}
+              mode={mode}
+              party={atlas.party}
+              selected={editing ? selected : entity && slugOf(entity.relativePath)}
+              editing={editing}
+              point={point}
+              onSelect={select}
+              onSelectParty={() => editing && setSelected(PARTY)}
+              onPlace={at => (placing ? place(placing, at) : setPoint(at))}
+              onMove={(key, at) => place(key, at)}
+              version={shownVersion?.n ?? null}
+            />
+          </div>
         ) : atlas && (
           <div className="atlas-empty">
             <h2>{dmMode ? 'No maps yet' : 'No maps to show'}</h2>
@@ -926,7 +934,7 @@ function Atlas() {
                 <MapForm key="picture" entities={wiki.entities} withFile busy={busy} submitLabel={busy ? 'Adding…' : 'Add the map'} onSubmit={create} onCancel={() => show('card')} />
               )}
             </>
-          ) : !editing && !adding && room && map?.dungeon && table?.id === map.id ? (
+          ) : !editing && !adding && room && map?.dungeon && !map.dungeon.old && table?.id === map.id ? (
             <DungeonRoom
               key={`${map.id}-${room}`}
               mapId={map.id}

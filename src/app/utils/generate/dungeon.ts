@@ -105,7 +105,18 @@ export function generateDungeon(choice: DungeonChoice, seed: number): DungeonPla
       addWay(a.id, b.id, r() < 0.6 ? 'corridor' : 'door');
       degree.set(a.id, degree.get(a.id)! + 1);
       degree.set(b.id, degree.get(b.id)! + 1);
+      // A cave's chambers stand close, and open into each other
+      if (style === 'cave') {
+        b.x = Math.round(a.x + (b.x - a.x) * 0.6);
+        b.y = Math.round(a.y + (b.y - a.y) * 0.6);
+      }
       joined.push(b);
+    }
+    if (style === 'cave') {
+      // Back to the middle of the sheet
+      const middle = (of: (q: DungeonRoom) => number) => Math.round(50 - (Math.min(...rooms.map(of)) + Math.max(...rooms.map(of))) / 2);
+      const [dx, dy] = [middle(q => q.x), middle(q => q.y)];
+      for (const q of rooms) [q.x, q.y] = [Math.min(92, Math.max(8, q.x + dx)), Math.min(90, Math.max(10, q.y + dy))];
     }
     // A few loops
     for (const a of rooms) {

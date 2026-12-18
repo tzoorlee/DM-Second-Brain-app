@@ -19,7 +19,7 @@ const balanced = (svg: string) => {
   return stack.length === 0;
 };
 const ids = Object.keys(TOP_SYMBOLS) as TopSymbol[];
-const DUNGEON = ['sarcophagus', 'bones', 'rubble', 'brazier', 'cage', 'chains', 'pool', 'bedroll', 'campfire', 'shaft', 'ladder', 'portcullis', 'throne'];
+const DUNGEON = ['sarcophagus', 'bones', 'rubble', 'brazier', 'cage', 'chains', 'pool', 'bedroll', 'campfire', 'shaft', 'ladder', 'portcullis', 'throne', 'stone-door', 'steps'];
 const CAVE = ['stalagmite', 'fungus', 'crystals', 'nest', 'mine-cart', 'rails', 'prop', 'slope'];
 
 describe('symbol library', () => {

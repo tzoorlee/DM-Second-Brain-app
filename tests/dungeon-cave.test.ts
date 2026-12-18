@@ -71,7 +71,7 @@ describe('building a cave', () => {
         const say = `${plan.theme} ${plan.size} ${plan.seed} ${level.id}`;
         expect(broken(level), say).toBe(false);
         const bad = new Set(level.cramped);
-        const lines = level.rooms.map(r => ({ id: r.id, line: r.cave!.line }));
+        const lines = level.rooms.map(r => ({ id: r.id, line: r.line }));
         for (const a of lines) for (const b of lines) if (a !== b && !bad.has(a.id) && !bad.has(b.id)) expect(a.line.some(p => inside(p, b.line)), `${say}: ${a.id} in ${b.id}`).toBe(false);
         for (const w of level.ways) {
           if (!w.tunnel || bad.has(w.id)) continue;
@@ -83,9 +83,9 @@ describe('building a cave', () => {
           expect(w.path.slice(1, -1).some(p => inside(p, a) || inside(p, b)), `${say}: ${w.id} comes back in`).toBe(false);
         }
         for (const r of level.rooms) {
-          for (const t of r.things) expect(inside(t.at, r.cave!.line), `${say}: ${t.kind} of ${r.id}`).toBe(true);
-          for (const e of level.ways.flatMap(w => w.ends).filter(e => e.room === r.id)) expect(inside(e.at, r.cave!.line)).toBe(true);
-          if (r.kind === 'lake') expect(r.cave!.water).not.toBeNull();
+          for (const t of r.things) expect(inside(t.at, r.line), `${say}: ${t.kind} of ${r.id}`).toBe(true);
+          for (const e of level.ways.flatMap(w => w.ends).filter(e => e.room === r.id)) expect(inside(e.at, r.line)).toBe(true);
+          if (r.kind === 'lake') expect(r.water).not.toBeNull();
         }
       }
     }
@@ -104,7 +104,7 @@ describe('building a cave', () => {
           ways: [...start.ways, { id: 'w9', from: lake.id, to: 'r9', kind: 'stairs', secret: false }],
         };
         const [level] = buildDungeon(plan);
-        const { water, line } = level.rooms.find(r => r.id === lake.id)!.cave!;
+        const { water, line } = level.rooms.find(r => r.id === lake.id)!;
         const [end] = level.ways.find(w => w.id === 'w9')!.ends;
         expect(water).not.toBeNull();
         expect(inside(end.at, water!), `${size} ${seed}`).toBe(false);
@@ -161,7 +161,7 @@ describe('drawing a cave', () => {
     for (const { plan } of BUILT.filter(b => b.plan.seed <= 3)) {
       const svg = drawDungeon(plan);
       expect(balanced(svg)).toBe(true);
-      expect(svg).not.toMatch(/<text|NaN|undefined|top-door"|top-stairs"|class="room"[^>]*dg-flags/);
+      expect(svg).not.toMatch(/<text|NaN|undefined|top-stone-door"|top-stairs"|url\(#dg-squares/);
       expect(svg.match(/class="room"/g)).toHaveLength(roomsOf(plan).length);
       expect(svg.includes('href="#top-slope"')).toBe(plan.ways.some(w => w.kind === 'stairs'));
       expect(svg.includes('href="#top-secret-door"')).toBe(plan.ways.some(w => w.secret));
