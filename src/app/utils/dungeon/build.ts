@@ -279,6 +279,12 @@ const PIECES: Record<DungeonRoomKind, Piece[]> = {
   cistern: [['pool', 'middle', 1], ['pillar', 'corner', 4]],
   lair: [['campfire', 'middle', 1], ['bones', 'middle', -8], ['bedroll', 'corner', 2], ['rubble', 'corner', 1]],
   collapsed: [['rubble', 'middle', -4], ['bones', 'corner', 1]],
+  cavern: [['stalagmite', 'corner', 4], ['stalagmite', 'wall', -12], ['rubble', 'corner', 1]],
+  lake: [['pool', 'middle', 1], ['stalagmite', 'corner', 3]],
+  fungus: [['fungus', 'wall', -5], ['fungus', 'corner', 3], ['stalagmite', 'corner', 1]],
+  nest: [['nest', 'middle', 1], ['bones', 'wall', -8], ['bones', 'corner', 2]],
+  dig: [['rails', 'middle', 1], ['mine-cart', 'middle', 1], ['crystals', 'wall', -10], ['prop', 'corner', 3], ['rubble', 'corner', 1]],
+  camp: [['campfire', 'middle', 1], ['bedroll', 'wall', -7], ['crate', 'corner', 1], ['barrel', 'corner', 1]],
 };
 
 // The room's furniture, clear of its openings and each other, from its own numbers

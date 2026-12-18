@@ -1,6 +1,6 @@
 import { random } from '../city/geometry';
 import type { RoomSize } from '../interior/plan';
-import { DungeonLevel, DungeonPlan, DungeonRoom, DungeonRoomKind, DungeonSize, LEVELS_BY_SIZE, ROOMS_BY_SIZE, Section, Theme, THEMES, Way, WayKind } from '../dungeon/plan';
+import { DungeonLevel, DungeonPlan, DungeonRoom, DungeonRoomKind, DungeonSize, DungeonStyle, LEVELS_BY_SIZE, ROOMS_BY_SIZE, Section, Theme, THEMES_OF, Way, WayKind } from '../dungeon/plan';
 
 // A dungeon from a theme, a size and a seed, with no AI and no names: the theme's usual
 // rooms first, spread over the levels, joined from the entrance as a tree with a few loops,
@@ -8,41 +8,63 @@ import { DungeonLevel, DungeonPlan, DungeonRoom, DungeonRoomKind, DungeonSize, L
 
 export interface DungeonChoice {
   what: 'dungeon';
+  style: DungeonStyle;
   theme: Theme | 'any';
   size: DungeonSize;
   levels: 'any' | 1 | 2 | 3 | 4;
 }
 
 // The rooms a theme always has, then those it draws from
-const CORE: Record<Theme, DungeonRoomKind[]> = {
-  crypt: ['hall', 'crypt', 'tomb', 'shrine'],
-  ruin: ['hall', 'guard-post', 'barracks', 'storeroom'],
-  temple: ['hall', 'shrine', 'cell', 'treasury'],
-  lair: ['chamber', 'lair', 'storeroom', 'cell'],
-  sewer: ['cistern', 'chamber', 'storeroom', 'lair'],
+type Kinds = Record<DungeonStyle, Partial<Record<Theme, DungeonRoomKind[]>>>;
+const CORE: Kinds = {
+  built: {
+    crypt: ['hall', 'crypt', 'tomb', 'shrine'],
+    ruin: ['hall', 'guard-post', 'barracks', 'storeroom'],
+    temple: ['hall', 'shrine', 'cell', 'treasury'],
+    lair: ['chamber', 'lair', 'storeroom', 'cell'],
+    sewer: ['cistern', 'chamber', 'storeroom', 'lair'],
+  },
+  cave: {
+    natural: ['cavern', 'lake', 'fungus', 'cavern'],
+    mine: ['camp', 'dig', 'storeroom', 'collapsed'],
+    lair: ['cavern', 'nest', 'lair', 'cavern'],
+    settled: ['camp', 'storeroom', 'shrine', 'cavern'],
+  },
 };
-const POOL: Record<Theme, DungeonRoomKind[]> = {
-  crypt: ['crypt', 'tomb', 'tomb', 'shrine', 'hall', 'chamber', 'collapsed', 'cistern', 'treasury'],
-  ruin: ['hall', 'guard-post', 'barracks', 'storeroom', 'armoury', 'chamber', 'collapsed', 'throne-room', 'cell'],
-  temple: ['shrine', 'hall', 'cell', 'treasury', 'chamber', 'storeroom', 'crypt', 'cistern'],
-  lair: ['lair', 'chamber', 'storeroom', 'cell', 'collapsed', 'cistern', 'chamber'],
-  sewer: ['cistern', 'chamber', 'storeroom', 'lair', 'collapsed', 'chamber', 'cell'],
+const POOL: Kinds = {
+  built: {
+    crypt: ['crypt', 'tomb', 'tomb', 'shrine', 'hall', 'chamber', 'collapsed', 'cistern', 'treasury'],
+    ruin: ['hall', 'guard-post', 'barracks', 'storeroom', 'armoury', 'chamber', 'collapsed', 'throne-room', 'cell'],
+    temple: ['shrine', 'hall', 'cell', 'treasury', 'chamber', 'storeroom', 'crypt', 'cistern'],
+    lair: ['lair', 'chamber', 'storeroom', 'cell', 'collapsed', 'cistern', 'chamber'],
+    sewer: ['cistern', 'chamber', 'storeroom', 'lair', 'collapsed', 'chamber', 'cell'],
+  },
+  cave: {
+    natural: ['cavern', 'cavern', 'cavern', 'lake', 'fungus', 'fungus', 'collapsed', 'nest'],
+    mine: ['dig', 'dig', 'dig', 'cavern', 'storeroom', 'collapsed', 'camp', 'lake'],
+    lair: ['cavern', 'cavern', 'nest', 'lair', 'fungus', 'collapsed', 'lake', 'storeroom'],
+    settled: ['camp', 'camp', 'cavern', 'storeroom', 'fungus', 'lake', 'shrine', 'guard-post', 'cell'],
+  },
 };
-const BIG: DungeonRoomKind[] = ['hall', 'crypt', 'cistern', 'lair', 'throne-room', 'barracks'];
+const BIG: DungeonRoomKind[] = ['hall', 'crypt', 'cistern', 'lair', 'throne-room', 'barracks', 'cavern', 'lake', 'dig'];
 
 const between = (r: () => number, [lo, hi]: [number, number]) => lo + Math.floor(r() * (hi - lo + 1));
 const near = (a: DungeonRoom, b: DungeonRoom) => Math.hypot(a.x - b.x, (a.y - b.y) * 0.67);
 
 export function generateDungeon(choice: DungeonChoice, seed: number): DungeonPlan {
-  const r = random(seed, 'dungeon', choice.theme, choice.size, choice.levels);
-  const theme: Theme = choice.theme === 'any' ? THEMES[Math.floor(r() * THEMES.length)] : choice.theme;
+  const { style } = choice;
+  // The same numbers as before caves for a built one
+  const r = random(seed, style === 'cave' ? 'cave' : 'dungeon', choice.theme, choice.size, choice.levels);
+  const themes = THEMES_OF[style];
+  const theme: Theme = choice.theme === 'any' || !themes.includes(choice.theme) ? themes[Math.floor(r() * themes.length)] : choice.theme;
+  const [core, pool] = [CORE[style][theme]!, POOL[style][theme]!];
   const [least, most] = LEVELS_BY_SIZE[choice.size];
   const levelCount = choice.levels === 'any' ? between(r, [least, most]) : Math.min(most, Math.max(least, choice.levels));
   const total = Math.max(between(r, ROOMS_BY_SIZE[choice.size]), levelCount * 3);
 
   // The kinds, the entrance's first, the theme's core next
-  const kinds: DungeonRoomKind[] = ['entrance', ...CORE[theme]];
-  while (kinds.length < total) kinds.push(POOL[theme][Math.floor(r() * POOL[theme].length)]);
+  const kinds: DungeonRoomKind[] = ['entrance', ...core];
+  while (kinds.length < total) kinds.push(pool[Math.floor(r() * pool.length)]);
   kinds.length = total;
   // Each level its share, the first a little more
   const counts = Array.from({ length: levelCount }, (_, i) => Math.floor(total / levelCount) + (i < total % levelCount ? 1 : 0));
@@ -133,5 +155,5 @@ export function generateDungeon(choice: DungeonChoice, seed: number): DungeonPla
       w.kind = 'door';
     }
   }
-  return { version: 1, seed, style: 'built', theme, size: choice.size, levels, ways };
+  return { version: 1, seed, style, theme, size: choice.size, levels, ways };
 }

@@ -43,7 +43,7 @@ export function generate(choice: Choice, seed: number): Generated {
 export function choiceOf(m: Generated): Choice {
   if (m.map === 'region') return { what: 'region', ground: m.geography.ground, coast: m.geography.areas.some(a => a.kind === 'sea') ? 'yes' : 'no' };
   if (m.map === 'building') return { what: 'building', kind: m.plan.kind, craft: m.plan.craft, size: m.plan.size };
-  if (m.map === 'dungeon') return { what: 'dungeon', theme: m.plan.theme, size: m.plan.size, levels: m.plan.levels.length as 1 | 2 | 3 | 4 };
+  if (m.map === 'dungeon') return { what: 'dungeon', style: m.plan.style, theme: m.plan.theme, size: m.plan.size, levels: m.plan.levels.length as 1 | 2 | 3 | 4 };
   const { plan } = m;
   if (plan.size === 'castle') return { what: 'castle', moat: plan.moat ? 'yes' : 'no' };
   return { what: 'city', size: plan.size, water: plan.water.kind, walls: plan.walls ? 'yes' : 'no' };

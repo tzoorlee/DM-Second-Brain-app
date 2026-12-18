@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { ROOM_SIZES } from '../interior/plan';
 import { MAX_SEED, newSeed } from '../watabou';
 import {
-  DOWN_WAYS, DUNGEON_ROOMS, DUNGEON_SIZES, DUNGEON_STYLES, DungeonLevel, DungeonPlan, DungeonPlay, DungeonRoom, DungeonRoomKind, freeDungeonId,
-  MAX_DUNGEON, roomsOf, Section, Theme, THEMES, Way, WAY_KINDS,
+  DOWN_WAYS, DUNGEON_ROOMS, DUNGEON_SIZES, DUNGEON_STYLES, DungeonLevel, DungeonPlan, DungeonPlay, DungeonRoom, DungeonRoomKind, DungeonStyle, freeDungeonId,
+  MAX_DUNGEON, roomsOf, Section, Theme, THEMES, THEMES_OF, Way, WAY_KINDS,
 } from './plan';
 
 const slug = z.string().min(1).max(200).transform(s => s.normalize('NFC').toLowerCase());
@@ -32,6 +32,7 @@ function faults(plan: DungeonPlan): string[] {
   const out: string[] = [];
   const rooms = roomsOf(plan);
   const sections = plan.levels.flatMap(l => l.sections);
+  if (!THEMES_OF[plan.style].includes(plan.theme)) out.push(`${plan.theme} is not a theme of this style`);
   if (rooms.length > MAX_DUNGEON.rooms) out.push('too many rooms');
   if (sections.length > MAX_DUNGEON.sections) out.push('too many sections');
   const ids = [...plan.levels, ...sections, ...rooms, ...plan.ways].map(x => x.id);
@@ -87,24 +88,40 @@ export function cleanPlay(play: DungeonPlay, plan: DungeonPlan): DungeonPlay {
 
 type Spot = [DungeonRoomKind, number, number, DungeonRoom['size']];
 // The rooms each theme usually has, the entrance first; the second room is the hub
-const USUAL: Record<Theme, Spot[]> = {
-  crypt: [['entrance', 12, 50, 'small'], ['hall', 38, 50, 'medium'], ['crypt', 66, 28, 'large'], ['tomb', 66, 74, 'small'], ['shrine', 90, 50, 'small']],
-  ruin: [['entrance', 12, 50, 'small'], ['hall', 38, 50, 'large'], ['guard-post', 38, 15, 'small'], ['barracks', 70, 30, 'medium'], ['storeroom', 70, 75, 'small']],
-  temple: [['entrance', 12, 50, 'small'], ['hall', 36, 50, 'medium'], ['shrine', 66, 50, 'large'], ['cell', 66, 15, 'small'], ['treasury', 90, 80, 'small']],
-  lair: [['entrance', 12, 50, 'small'], ['chamber', 36, 50, 'medium'], ['lair', 70, 45, 'large'], ['storeroom', 36, 85, 'small'], ['cell', 90, 80, 'small']],
-  sewer: [['entrance', 12, 50, 'small'], ['cistern', 40, 50, 'large'], ['chamber', 70, 25, 'medium'], ['storeroom', 70, 75, 'small'], ['lair', 92, 50, 'medium']],
+const USUAL: Record<DungeonStyle, Partial<Record<Theme, Spot[]>>> = {
+  built: {
+    crypt: [['entrance', 12, 50, 'small'], ['hall', 38, 50, 'medium'], ['crypt', 66, 28, 'large'], ['tomb', 66, 74, 'small'], ['shrine', 90, 50, 'small']],
+    ruin: [['entrance', 12, 50, 'small'], ['hall', 38, 50, 'large'], ['guard-post', 38, 15, 'small'], ['barracks', 70, 30, 'medium'], ['storeroom', 70, 75, 'small']],
+    temple: [['entrance', 12, 50, 'small'], ['hall', 36, 50, 'medium'], ['shrine', 66, 50, 'large'], ['cell', 66, 15, 'small'], ['treasury', 90, 80, 'small']],
+    lair: [['entrance', 12, 50, 'small'], ['chamber', 36, 50, 'medium'], ['lair', 70, 45, 'large'], ['storeroom', 36, 85, 'small'], ['cell', 90, 80, 'small']],
+    sewer: [['entrance', 12, 50, 'small'], ['cistern', 40, 50, 'large'], ['chamber', 70, 25, 'medium'], ['storeroom', 70, 75, 'small'], ['lair', 92, 50, 'medium']],
+  },
+  cave: {
+    natural: [['entrance', 12, 50, 'small'], ['cavern', 38, 50, 'large'], ['lake', 70, 28, 'large'], ['fungus', 66, 78, 'medium'], ['cavern', 92, 60, 'small']],
+    mine: [['entrance', 12, 50, 'small'], ['camp', 36, 50, 'medium'], ['dig', 70, 25, 'large'], ['storeroom', 36, 85, 'small'], ['collapsed', 80, 75, 'medium']],
+    lair: [['entrance', 12, 50, 'small'], ['cavern', 36, 50, 'medium'], ['nest', 70, 45, 'large'], ['lair', 40, 85, 'medium'], ['fungus', 90, 80, 'small']],
+    settled: [['entrance', 12, 50, 'small'], ['camp', 38, 50, 'large'], ['storeroom', 38, 13, 'small'], ['shrine', 72, 30, 'medium'], ['cavern', 72, 76, 'medium']],
+  },
 };
 
 const NAMES: Partial<Record<DungeonRoomKind, string>> = { 'guard-post': 'Guard post', 'throne-room': 'Throne room' };
 export const dungeonRoomName = (kind: DungeonRoomKind) => NAMES[kind] ?? kind[0].toUpperCase() + kind.slice(1);
 
 // For the DM who starts by hand: the theme's usual rooms, joined from the entrance
-export function defaultDungeon(theme: Theme, seed: number): DungeonPlan {
-  const rooms: DungeonRoom[] = USUAL[theme].map(([kind, x, y, size], i) => ({
-    id: `r${i + 1}`, kind, name: dungeonRoomName(kind), x, y, size, secret: false, entrance: i === 0, page: null, guess: true, reason: '',
+export function defaultDungeon(theme: Theme, seed: number, style: DungeonStyle = THEMES_OF.built.includes(theme) ? 'built' : 'cave'): DungeonPlan {
+  const own = THEMES_OF[style].includes(theme) ? theme : THEMES_OF[style][0];
+  const seen = new Set<DungeonRoomKind>();
+  // Two rooms never start with one name
+  const nameOf = (kind: DungeonRoomKind) => {
+    const again = seen.has(kind);
+    seen.add(kind);
+    return again ? `Far ${dungeonRoomName(kind).toLowerCase()}` : dungeonRoomName(kind);
+  };
+  const rooms: DungeonRoom[] = USUAL[style][own]!.map(([kind, x, y, size], i) => ({
+    id: `r${i + 1}`, kind, name: nameOf(kind), x, y, size, secret: false, entrance: i === 0, page: null, guess: true, reason: '',
   }));
   const ways: Way[] = rooms.slice(1).map((r, i) => ({ id: `w${i + 1}`, from: i === 0 ? 'r1' : 'r2', to: r.id, kind: i === 0 ? 'corridor' : i % 2 ? 'door' : 'corridor', secret: false }));
-  return { version: 1, seed, style: 'built', theme, size: 'small', levels: [{ id: 'l1', secret: false, sections: [{ id: 's1', name: '', rooms }] }], ways };
+  return { version: 1, seed, style, theme: own, size: 'small', levels: [{ id: 'l1', secret: false, sections: [{ id: 's1', name: '', rooms }] }], ways };
 }
 
 // The AI's answer, before it is put right. Rooms and ways speak of each other by `ref`.

@@ -21,7 +21,7 @@ export function choiceOfWhat(what: What): Choice {
     case 'building':
       return { what: 'building', kind: 'tavern', craft: null, size: 'medium' };
     case 'dungeon':
-      return { what: 'dungeon', theme: 'any', size: 'medium', levels: 'any' };
+      return { what: 'dungeon', style: 'built', theme: 'any', size: 'medium', levels: 'any' };
   }
 }
 

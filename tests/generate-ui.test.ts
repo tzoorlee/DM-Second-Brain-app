@@ -12,8 +12,9 @@ const CONCRETE: Choice[] = [
   { what: 'castle', moat: 'no' },
   { what: 'building', kind: 'workshop', craft: 'baker', size: 'small' },
   { what: 'building', kind: 'keep', craft: null, size: 'large' },
-  { what: 'dungeon', theme: 'crypt', size: 'small', levels: 1 },
-  { what: 'dungeon', theme: 'sewer', size: 'large', levels: 3 },
+  { what: 'dungeon', style: 'built', theme: 'crypt', size: 'small', levels: 1 },
+  { what: 'dungeon', style: 'built', theme: 'sewer', size: 'large', levels: 3 },
+  { what: 'dungeon', style: 'cave', theme: 'lair', size: 'large', levels: 2 },
 ];
 
 describe('the Generate panel', () => {
@@ -30,7 +31,7 @@ describe('the Generate panel', () => {
     expect(choiceFromPage('City', 'building')).toEqual({ what: 'city', size: 'medium', water: 'any', walls: 'any' });
     expect(choiceFromPage('location', 'castle')).toEqual({ what: 'castle', moat: 'any' });
     expect(choiceFromPage('location', 'any')).toEqual({ what: 'building', kind: 'tavern', craft: null, size: 'medium' });
-    expect(choiceFromPage('dungeon', 'any')).toEqual({ what: 'dungeon', theme: 'any', size: 'medium', levels: 'any' });
+    expect(choiceFromPage('dungeon', 'any')).toEqual({ what: 'dungeon', style: 'built', theme: 'any', size: 'medium', levels: 'any' });
     expect(choiceFromPage(undefined, 'building')).toEqual({ what: 'building', kind: 'tavern', craft: null, size: 'medium' });
   });
 
@@ -47,7 +48,7 @@ describe('the Generate panel', () => {
     expect(choiceOfWhat('region')).toEqual({ what: 'region', ground: 'any', coast: 'any' });
     expect(choiceOfWhat('castle')).toEqual({ what: 'castle', moat: 'any' });
     expect(choiceOfWhat('building')).toEqual({ what: 'building', kind: 'tavern', craft: null, size: 'medium' });
-    expect(choiceOfWhat('dungeon')).toEqual({ what: 'dungeon', theme: 'any', size: 'medium', levels: 'any' });
+    expect(choiceOfWhat('dungeon')).toEqual({ what: 'dungeon', style: 'built', theme: 'any', size: 'medium', levels: 'any' });
     expect(whatOf(choiceOfWhat('dungeon'))).toBe('dungeon');
   });
 });
