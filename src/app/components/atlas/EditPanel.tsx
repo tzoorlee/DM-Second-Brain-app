@@ -118,7 +118,12 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
           {!locked && <button type="button" disabled={busy} onClick={() => onDungeon('edit')}>Edit the dungeon</button>}
           {!locked && <p className="atlas-hint">Move rooms, add ways and levels. At the table, click Done and then a room: what the party found is marked there, also on a locked map.</p>}
           <p className="atlas-hint">Explored: {map.dungeon.explored} of {map.dungeon.rooms} rooms.</p>
-          {map.dungeon.outdated && (
+          {map.dungeon.old ? (
+            <div className="atlas-chosen">
+              <span>Drawn with an earlier look. Redraw it to use it at the table: what the party found is kept{locked && !map.correctable ? ', and the old picture stays in History' : ''}.</span>
+              <button type="button" disabled={busy} onClick={() => onDungeon('redraw')}>{busy ? 'Working…' : 'Redraw'}</button>
+            </div>
+          ) : map.dungeon.outdated && (
             <div className="atlas-chosen">
               <span>The players&apos; picture is out of date. Once redrawn, show it to them again.</span>
               <button type="button" disabled={busy} onClick={() => onDungeon('redraw')}>{busy ? 'Working…' : 'Redraw it'}</button>

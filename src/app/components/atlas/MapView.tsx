@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 import type { AtlasView, MapView as MapData, PinView } from '../../utils/atlas';
 import type { SecretsMode } from '../secrets-mode';
 import { imageUrl } from './api';
+import { placeNames } from './names';
 import { clampZoom, fitWidth, nudge, scrollAfterZoom, toPercent } from './geometry';
 
 export interface Point {
@@ -209,6 +210,8 @@ export default function MapView({ map, mode, party, selected, editing, point, on
   const width = fitWidth(box, image) * zoom;
   // A region map has a drawing at each place: the name goes over it
   const above = map.above;
+  // Names of a dungeon's rooms go on their walls
+  const names = placeNames(map.labels.flatMap(l => (l.box ? [{ id: l.id, name: l.name, box: { x: l.x, y: l.y, ...l.box } }] : [])), { w: width, h: image.w ? (width * image.h) / image.w : 0 });
   return (
     <div className="atlas-map">
       <div
@@ -236,16 +239,19 @@ export default function MapView({ map, mode, party, selected, editing, point, on
             onError={() => setFailed(true)}
           />
           {/* Names of districts and gates, under the pins: only those players know, in Player Safe */}
-          {image.w > 0 && version === null && map.labels.map(label => (
-            <span
-              key={label.id}
-              className={`city-label${label.kind === 'gate' || label.kind === 'floor' ? ` ${label.kind}` : ''}${label.known === false ? ' unknown' : ' known'}`}
-              style={{ left: `${label.x}%`, top: `${label.y}%` }}
-              title={label.known === false ? 'Only you see this name' : undefined}
-            >
-              {label.name}
-            </span>
-          ))}
+          {image.w > 0 && version === null && map.labels.map(label => {
+            const wall = names.get(label.id);
+            return (
+              <span
+                key={label.id}
+                className={`city-label${label.kind === 'gate' || label.kind === 'floor' ? ` ${label.kind}` : ''}${wall ? ' room on-wall' : ''}${label.known === false ? ' unknown' : ' known'}`}
+                style={{ left: `${wall?.x ?? label.x}%`, top: `${wall?.y ?? label.y}%`, width: wall?.width }}
+                title={label.known === false ? 'Only you see this name' : undefined}
+              >
+                {label.name}
+              </span>
+            );
+          })}
           {image.w > 0 && version === null && map.pins.map(pin => (
             <Spot
               key={pin.page}

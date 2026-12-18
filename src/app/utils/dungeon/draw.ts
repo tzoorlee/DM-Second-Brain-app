@@ -57,9 +57,20 @@ function frames(plan: DungeonPlan, levels?: string[]): Frame[] {
   });
 }
 
+// The first look's, to find the rooms in the pictures it left: one row, whatever the levels
+function firstFrames(plan: DungeonPlan, levels?: string[]): Frame[] {
+  const shown = plan.levels.filter(l => !levels || levels.includes(l.id));
+  const n = Math.max(1, shown.length);
+  const scale = Math.min((DUNGEON_WIDTH - 200 - 80 * (n - 1)) / (n * LEVEL_W), (DUNGEON_HEIGHT - 260) / LEVEL_H);
+  const left = (DUNGEON_WIDTH - n * LEVEL_W * scale - 80 * (n - 1)) / 2;
+  const top = 160 + (DUNGEON_HEIGHT - 260 - LEVEL_H * scale) / 2;
+  return shown.map((l, i) => ({ id: l.id, left: left + i * (LEVEL_W * scale + 80), top, scale }));
+}
+
 // Each level's place in the picture, in percent. `levels`: only those, as players see them.
-export function levelFrames(plan: DungeonPlan, levels?: string[]): { id: string; x: number; y: number; w: number; h: number }[] {
-  return frames(plan, levels).map(f => ({
+// `look`: which one the picture has.
+export function levelFrames(plan: DungeonPlan, levels?: string[], look = LOOK): { id: string; x: number; y: number; w: number; h: number }[] {
+  return (look === 1 ? firstFrames : frames)(plan, levels).map(f => ({
     id: f.id,
     x: (f.left / DUNGEON_WIDTH) * 100,
     y: (f.top / DUNGEON_HEIGHT) * 100,
@@ -69,8 +80,8 @@ export function levelFrames(plan: DungeonPlan, levels?: string[]): { id: string;
 }
 
 // A point of a level, in percent of the level, to percent of the picture
-export function toPicture(plan: DungeonPlan, levelId: string, [x, y]: [number, number], levels?: string[]): [number, number] {
-  const f = levelFrames(plan, levels).find(q => q.id === levelId);
+export function toPicture(plan: DungeonPlan, levelId: string, [x, y]: [number, number], levels?: string[], look = LOOK): [number, number] {
+  const f = levelFrames(plan, levels, look).find(q => q.id === levelId);
   if (!f) return [50, 50];
   return [f.x + (x / 100) * f.w, f.y + (y / 100) * f.h];
 }

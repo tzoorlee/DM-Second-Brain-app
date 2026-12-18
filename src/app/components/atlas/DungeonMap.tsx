@@ -3,10 +3,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { buildDungeon, LEVEL_H, LEVEL_W } from '../../utils/dungeon/build';
 import type { Seen } from '../../utils/dungeon/check';
-import { drawDungeon, DUNGEON_HEIGHT, DUNGEON_WIDTH, levelFrames } from '../../utils/dungeon/draw';
+import { drawDungeon, DUNGEON_HEIGHT, DUNGEON_WIDTH, levelFrames, roomBoxes } from '../../utils/dungeon/draw';
 import { DungeonPlan, DungeonPlay, levelName, roomsOf } from '../../utils/dungeon/plan';
 import { findRoom, moveRoom } from './dungeon-edit';
 import { fitWidth } from './geometry';
+import { placeNames } from './names';
 
 interface DungeonMapProps {
   plan: DungeonPlan;
@@ -24,7 +25,7 @@ interface DungeonMapProps {
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-0.5, 0], ArrowRight: [0.5, 0], ArrowUp: [0, -0.5], ArrowDown: [0, 0.5] };
 const TINTS = ['#d4a017', '#3b82f6', '#7c3aed', '#16a34a', '#dc2626', '#0891b2', '#c2410c', '#db2777'];
 
-// Every level side by side, built again at every change, with a handle on each room. Sections
+// Every level, built again at every change, with a handle on each room. Sections
 // are tinted zones over the picture, for the DM only.
 export default function DungeonMap({ plan, seen, play, selected, readOnly, onSelect, onChange }: DungeonMapProps) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -33,9 +34,9 @@ export default function DungeonMap({ plan, seen, play, selected, readOnly, onSel
   const drag = useRef<{ x: number; y: number; id: string; moved: boolean } | null>(null);
   const [moving, setMoving] = useState<DungeonPlan | null>(null);
   const p = moving ?? plan;
-  // Only numbers and the app's own drawings: no text of the wiki or of the AI gets in here
-  const picture = useMemo(() => ({ __html: drawDungeon(p, { paper: !moving, seen }) }), [p, moving, seen]);
   const built = useMemo(() => buildDungeon(p), [p]);
+  // Only numbers and the app's own drawings: no text of the wiki or of the AI gets in here
+  const picture = useMemo(() => ({ __html: drawDungeon(p, { paper: !moving, seen, levels: built }) }), [p, moving, seen, built]);
   const frames = levelFrames(p, seen?.levels);
   const explored = new Set(play?.explored ?? []);
   const known = new Set(play?.known ?? []);
@@ -98,12 +99,27 @@ export default function DungeonMap({ plan, seen, play, selected, readOnly, onSel
   });
 
   const width = fitWidth({ w: box.w - 32, h: box.h - 32 }, { w: DUNGEON_WIDTH, h: DUNGEON_HEIGHT });
-  const rooms = roomsOf(p).filter(r => !seen || seen.rooms.includes(r.id));
+  const height = (width * DUNGEON_HEIGHT) / DUNGEON_WIDTH;
+  const boxes = roomBoxes(p, seen?.levels, built);
+  const rooms = roomsOf(p).flatMap(r => {
+    const box = boxes.get(r.id);
+    if (!box || (seen && !seen.rooms.includes(r.id))) return [];
+    const name = seen && !known.has(r.id) ? '' : r.name;
+    return seen && !name ? [] : [{ ...r, name, box, text: `${explored.has(r.id) ? '✓ ' : ''}${name}${r.guess && !readOnly ? ' ?' : ''}` }];
+  });
+  const names = placeNames(rooms.filter(r => r.name).map(r => ({ id: r.id, name: r.text, box: r.box })), { w: width, h: height });
+  // A click anywhere in a room chooses it
+  const roomAt = (e: React.PointerEvent): string | null => {
+    const r = sheetRef.current!.getBoundingClientRect();
+    const [x, y] = [((e.clientX - r.left) / r.width) * 100, ((e.clientY - r.top) / r.height) * 100];
+    const off = ({ box }: (typeof rooms)[number]) => Math.max(Math.abs(x - box.x) / box.w, Math.abs(y - box.y) / box.h);
+    return rooms.filter(q => off(q) <= 0.5).sort((a, b) => off(a) - off(b))[0]?.id ?? null;
+  };
   const sections = p.levels.flatMap(l => l.sections.map(s => ({ ...s, level: l.id })));
 
   return (
-    <div ref={boxRef} className="atlas-map land-box dungeon-box" onPointerDown={() => onSelect(null)}>
-      <div ref={sheetRef} className="land-sheet dungeon-sheet" style={{ width, height: (width * DUNGEON_HEIGHT) / DUNGEON_WIDTH }}>
+    <div ref={boxRef} className="atlas-map land-box dungeon-box" onPointerDown={e => onSelect(seen ? null : roomAt(e))}>
+      <div ref={sheetRef} className="land-sheet dungeon-sheet" style={{ width, height }}>
         <div className="land-picture" dangerouslySetInnerHTML={picture} />
         {!seen && (
           <svg className="land-shapes dungeon-sections" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -126,23 +142,20 @@ export default function DungeonMap({ plan, seen, play, selected, readOnly, onSel
             return <span key={s.id} className="dungeon-section-name" style={{ left: `${x}%`, top: `${y}%`, color: TINTS[i % TINTS.length] }}>{s.name}</span>;
           })}
         {rooms.map(r => {
-          const rect = built.find(l => l.id === r.level)?.rooms.find(q => q.id === r.id)?.rect;
-          if (!rect) return null;
-          const [x, y] = at(r.level, [(rect[0][0] + rect[2][0]) / 2, (rect[0][1] + rect[2][1]) / 2]);
-          const name = seen ? (known.has(r.id) ? r.name : '') : r.name || r.kind.replace('-', ' ');
-          if (seen && !name) return null;
+          const wall = names.get(r.id);
+          const kind = r.kind.replace('-', ' ');
           return (
             <button
               key={r.id}
               type="button"
-              className={`city-label room dungeon-room${known.has(r.id) || !play ? ' known' : ''}${r.secret ? ' secret' : ''}${explored.has(r.id) ? ' explored' : ''}${r.id === selected ? ' selected' : ''}`}
-              style={{ left: `${x}%`, top: `${y}%`, cursor: readOnly ? 'pointer' : undefined }}
+              className={`city-label room dungeon-room${wall ? ' on-wall' : ' nameless'}${known.has(r.id) || !play ? ' known' : ''}${r.secret ? ' secret' : ''}${explored.has(r.id) ? ' explored' : ''}${r.id === selected ? ' selected' : ''}`}
+              style={{ left: `${wall?.x ?? r.box.x}%`, top: `${wall?.y ?? r.box.y}%`, width: wall?.width, cursor: readOnly ? 'pointer' : undefined }}
               aria-pressed={r.id === selected}
-              aria-label={r.name || 'A room'}
+              aria-label={r.name || `Room with no name: ${kind}`}
               title={seen ? undefined : r.secret ? 'Secret: players see nothing of it until it is found' : explored.has(r.id) ? 'Explored' : undefined}
               {...(seen ? {} : handle(r.id))}
             >
-              {explored.has(r.id) ? '✓ ' : ''}{name}{r.guess && !readOnly ? ' ?' : ''}
+              {wall ? r.text : <span>{explored.has(r.id) ? '✓ ' : ''}{kind}{r.guess && !readOnly ? ' ?' : ''}</span>}
             </button>
           );
         })}

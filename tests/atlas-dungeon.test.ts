@@ -6,6 +6,7 @@ import { POST as postPlay } from '../src/app/api/atlas/dungeon/play/route';
 import { GET, POST } from '../src/app/api/atlas/dungeon/route';
 import { atlasView, deleteMap, dungeonKey, lockMap, readDungeon, readPlay, restoreVersion, saveDungeon, savePlayersPicture, saveVersion, setPlayOf, unlockMap } from '../src/app/utils/atlas';
 import { seenByPlayers } from '../src/app/utils/dungeon/check';
+import { roomBoxes } from '../src/app/utils/dungeon/draw';
 import { DungeonPlan, DungeonRoom, emptyPlay, Way } from '../src/app/utils/dungeon/plan';
 import { resolveInCampaign } from '../src/app/utils/studio-steps';
 import { isolateEnv, makeCampaign, makeTempDir, writePage } from './helpers';
@@ -212,6 +213,85 @@ describe('dungeon maps in the atlas', () => {
     setPlayOf(id, { what: 'explored', id: 'r5', on: true });
     show(id);
     expect(view('player').labels.filter(l => l.kind === 'floor').map(l => l.name)).toEqual(['Level 1', 'Level 2']);
+  });
+
+  it('puts names and pins on the rooms as built', () => {
+    const id = save();
+    setPlayOf(id, { what: 'explored', id: 'r1', on: true });
+    setPlayOf(id, { what: 'explored', id: 'r2', on: true });
+    setPlayOf(id, { what: 'known', id: 'r2', on: true });
+    show(id);
+    const boxes = roomBoxes(PLAN);
+    for (const l of view('dm').labels.filter(l => l.kind === 'room')) {
+      const b = boxes.get(l.id)!;
+      expect(l).toMatchObject({ x: b.x, y: b.y, box: { w: b.w, h: b.h } });
+    }
+    const tomb = view('dm').pins.find(p => p.page === 'tomba-del-priore')!;
+    expect([tomb.x, tomb.y]).toEqual([boxes.get('r3')!.x, boxes.get('r3')!.y]);
+    // Players: their levels only, and no box but of rooms known
+    const b = roomBoxes(PLAN, ['l1']).get('r2')!;
+    expect(view('player').labels.filter(l => l.box)).toEqual([{ id: 'r2', name: 'Sala', kind: 'room', x: b.x, y: b.y, box: { w: b.w, h: b.h } }]);
+  });
+
+  // As 0.27.0 left it: no look, and a picture of the old drawing
+  const makeOld = () => {
+    const data = JSON.parse(fs.readFileSync(file('atlas.json'), 'utf-8'));
+    for (const m of data.maps) {
+      delete m.dungeon.look;
+      for (const v of m.versions ?? []) delete v.dungeon.look;
+    }
+    fs.writeFileSync(file('atlas.json'), JSON.stringify(data));
+  };
+
+  it('leaves a dungeon drawn before as it is until it is redrawn', () => {
+    const id = save();
+    setPlayOf(id, { what: 'explored', id: 'r1', on: true });
+    show(id);
+    expect(view('dm').dungeon!.old).toBeUndefined();
+    makeOld();
+    expect(view('dm').dungeon!.old).toBe(true);
+    expect(view('player').id).toBe(id);
+    // Its names stay on the old picture's points, with no box
+    const label = view('dm').labels.find(l => l.id === 'r2')!;
+    expect(label.x).toBeCloseTo(23.733, 2);
+    expect(label.y).toBeCloseTo(51.5, 2);
+    expect(label.box).toBeUndefined();
+    expect(status(() => setPlayOf(id, { what: 'explored', id: 'r2', on: true }))).toBe(409);
+    expect(readPlay(id).explored).toEqual(['r1']);
+    expect(status(() => show(id))).toBe(409);
+    save(PLAN, id);
+    expect(view('dm').dungeon!.old).toBeUndefined();
+    expect(readPlay(id).explored).toEqual(['r1']);
+    expect(status(() => setPlayOf(id, { what: 'explored', id: 'r2', on: true }))).toBeUndefined();
+  });
+
+  it('gives a locked dungeon redrawn a new version, and keeps the old one', () => {
+    const id = save();
+    lockMap(id, { date: '', what: 'Pronto' });
+    makeOld();
+    const v1 = fs.readFileSync(file(`${id}@1.png`));
+    saveDungeon({ id, name: 'x', place: null, plan: PLAN, image: JPG, playersImage: JPG, playersKey: keyOf(PLAN, id), replace: false });
+    expect(view('dm').history!.map(v => [v.n, v.what])).toEqual([[1, 'Pronto'], [2, 'New look']]);
+    expect(view('dm').locked).toBe(true);
+    expect(fs.readFileSync(file(`${id}@1.png`))).toEqual(v1);
+    expect(fs.readFileSync(file(`${id}@2.jpg`))).toEqual(JPG);
+    // Drawn again with the same look: the newest version, as before
+    save(PLAN, id);
+    expect(view('dm').history).toHaveLength(2);
+    // The old version back is old again, and not on the players' screen
+    show(id);
+    restoreVersion(id, 1, { date: '', what: 'back' });
+    expect(view('dm').dungeon!.old).toBe(true);
+    expect(view('dm')).toMatchObject({ shown: false, hasPlayersImage: false });
+  });
+
+  it('corrects an old Studio map in place, while it can be corrected', () => {
+    const id = saveDungeon({ id: null, name: 'Cripta', place: null, studio: 7, plan: PLAN, image: PNG, playersImage: JPG, playersKey: keyOf(PLAN, null), replace: false });
+    lockMap(id, { date: '', what: 'Approved' });
+    makeOld();
+    save(PLAN, id);
+    expect(view('dm').history!.map(v => v.what)).toEqual(['Approved']);
+    expect(view('dm').dungeon!.old).toBeUndefined();
   });
 
   it('keeps old atlases readable, and the play out of versions', () => {
