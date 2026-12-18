@@ -721,7 +721,7 @@ export function setImage(id: string, version: ImageVersion, bytes: Uint8Array, d
   if (drawn) Object.assign(map, { playersImage: null, shown: false });
   if (map.region) map.region = version === 'dm' ? null : { pages: [], key: null };
   if (map.city) map.city = version === 'dm' ? null : { pages: [], key: null };
-  if (map.interior) map.interior = version === 'dm' ? null : { pages: [], key: null };
+  if (map.interior) map.interior = version === 'dm' ? null : { ...map.interior, pages: [], key: null };
   if (map.dungeon) map.dungeon = version === 'dm' ? null : { ...map.dungeon, pages: [], key: null };
   const next = `${id}${version === 'players' ? '-players' : ''}.${ext}`;
   // With the same file name, the map must be hidden before the picture changes
@@ -748,7 +748,7 @@ export function removePlayersImage(id: string): void {
   map.playersImage = null;
   if (map.region) map.region = { pages: [], key: null };
   if (map.city) map.city = { pages: [], key: null };
-  if (map.interior) map.interior = { pages: [], key: null };
+  if (map.interior) map.interior = { ...map.interior, pages: [], key: null };
   if (map.dungeon) map.dungeon = { ...map.dungeon, pages: [], key: null };
   map.shown = false;
   saveAtlas(atlas);

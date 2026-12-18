@@ -239,4 +239,16 @@ describe('interior maps in the atlas', () => {
     expect(only('dm').history!.map(v => v.what)).toEqual(['Approved']);
     expect(only('dm').interior!.old).toBeUndefined();
   });
+
+  it('keeps its look when the players\' picture is replaced or removed by hand', () => {
+    const id = save();
+    const before = only('dm');
+    for (const change of [() => setImage(id, 'players', JPG), () => removePlayersImage(id)]) {
+      change();
+      expect(only('dm').interior!.old).toBeUndefined();
+      expect(only('dm').labels).toEqual(before.labels);
+      expect(only('dm').pins).toEqual(before.pins);
+      expect(readInterior(id)).toEqual(PLAN);
+    }
+  });
 });

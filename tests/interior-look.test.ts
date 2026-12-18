@@ -34,6 +34,15 @@ describe('furniture', () => {
       }
   });
 
+  it('leaves out what a very narrow room has no place for', () => {
+    for (const seed of SEEDS)
+      for (const kind of ['cell', 'privy', 'chapel', 'shop-floor', 'corridor', 'hall', 'common-room'] as const) {
+        const base = generateBuilding({ what: 'building', kind: 'house', size: 'small', craft: null }, seed);
+        const floors = base.floors.slice(0, 1).map(f => ({ ...f, level: 'ground' as const, rooms: Array.from({ length: 16 }, (_, i) => ({ ...f.rooms[0], id: `r${i + 1}`, kind, x: (i * 37) % 100, y: (i * 61) % 100 })) }));
+        for (const t of buildInterior({ ...base, floors }).flatMap(f => f.things)) expect(t.size, `${kind} ${seed}: ${t.kind}`).toBeGreaterThanOrEqual(8);
+      }
+  });
+
   it('keeps tall pieces from the windows', () => {
     for (const { floors, say } of BUILT)
       for (const f of floors)

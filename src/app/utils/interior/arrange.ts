@@ -101,7 +101,7 @@ export function arrange(kind: RoomKind, craft: Craft | null, parts: Rect[], arou
       const [x, y] = [part.x0 + (part.x1 - part.x0) * t, part.y0 + (part.y1 - part.y0) * t];
       return s === 'n' ? [x, part.y0 - 2] : s === 's' ? [x, part.y1 + 2] : s === 'w' ? [part.x0 - 2, y] : [part.x1 + 2, y];
     };
-    const inset = (s: Side) => ([0.05, 0.3, 0.5, 0.7, 0.95].some(t => !around.building(past(s, t))) ? 14 : 8);
+    const inset = (s: Side) => (Array.from({ length: 24 }, (_, i) => (i + 0.5) / 24).some(t => !around.building(past(s, t))) ? 14 : 8);
     const q: Rect = { x0: part.x0 + inset('w'), y0: part.y0 + inset('n'), x1: part.x1 - inset('e'), y1: part.y1 - inset('s') };
     const [w, h] = [q.x1 - q.x0, q.y1 - q.y0];
     const wide = w >= h;
@@ -118,6 +118,8 @@ export function arrange(kind: RoomKind, craft: Craft | null, parts: Rect[], arou
 
     const thing = (id: TopSymbol, at: Point, angle: number, size = sizeOf(id)): Thing => ({ kind: id, at, size, angle });
     const fits = (t: Thing, gap = 4) => {
+      // Scaled down to nothing by a very narrow room
+      if (t.size < 8) return false;
       const b = footprint(t);
       if (b.x0 < q.x0 - 0.5 || b.y0 < q.y0 - 0.5 || b.x1 > q.x1 + 0.5 || b.y1 > q.y1 + 0.5) return false;
       const wider = { x0: b.x0 - gap, y0: b.y0 - gap, x1: b.x1 + gap, y1: b.y1 + gap };
@@ -194,6 +196,7 @@ export function arrange(kind: RoomKind, craft: Craft | null, parts: Rect[], arou
     };
     // Under a table or a desk and its seats, and nothing else: laid last, it takes no room
     const rug = (at: Point = centre, size = Math.min(55, short * 0.28), along = wide) => {
+      if (size < 8) return;
       const t = thing('rug', at, along ? 0 : Math.PI / 2, size);
       const b = footprint(t);
       if (b.x0 >= q.x0 && b.x1 <= q.x1 && b.y0 >= q.y0 && b.y1 <= q.y1 && !around.stairs.some(s => hit(b, s)) && !things.some(o => !['table', 'desk', 'chair'].includes(o.kind) && hit(b, footprint(o)))) things.unshift(t);

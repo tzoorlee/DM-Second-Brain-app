@@ -102,7 +102,7 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
           {!locked && <p className="atlas-hint">Move rooms, add floors; name the rooms players know.</p>}
           {map.interior.old ? (
             <div className="atlas-chosen">
-              <span>Drawn with an earlier look. Redraw it when you like{locked && !map.correctable ? ': the old picture stays in History' : ''}.</span>
+              <span>{map.interior.outdated ? 'The players’ picture is out of date: what they know has changed. Once redrawn, with the new look, show it to them again' : 'Drawn with an earlier look. Redraw it when you like'}{locked && !map.correctable ? ': the old picture stays in History' : ''}.</span>
               <button type="button" disabled={busy} onClick={() => onInterior('redraw')}>{busy ? 'Working…' : 'Redraw'}</button>
             </div>
           ) : map.interior.outdated && (
