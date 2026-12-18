@@ -107,7 +107,7 @@ export function sameIds(plan: DungeonPlan, current: DungeonPlan | null): Dungeon
 // asks. Reads the world bible and the places, never the atlas nor what the party found.
 // draft: Make it match the draft, for a Studio map with no page yet
 export async function proposeDungeon(
-  { place, draft, current, request }: { place: string | null; draft?: DraftSource; current: DungeonPlan | null; request: string | null; match?: boolean },
+  { place, draft, current, request, match }: { place: string | null; draft?: DraftSource; current: DungeonPlan | null; request: string | null; match?: boolean },
   model: StudioModel,
 ): Promise<DungeonProposal> {
   const all = searchEntities('', 'dm');
@@ -134,9 +134,12 @@ export async function proposeDungeon(
   const notDungeon = typeof idea === 'object' && idea !== null && 'notDungeon' in idea && typeof idea.notDungeon === 'string' && idea.notDungeon.trim() ? idea.notDungeon.trim().slice(0, 300) : null;
   if (notDungeon && !current) return { plan: null, dropped: [], notDungeon };
   const slugs = new Set(inside.map(e => slugOf(e.relativePath)));
+  // Only a request in words changes how the map is drawn, and an answer without it never does
+  const { style, theme } = idea as { style?: unknown; theme?: unknown };
+  const look = !current ? {} : match || draft ? { style: current.style, theme: current.theme } : { style: style ?? current.style, theme: theme ?? (style && style !== current.style ? undefined : current.theme) };
   let clean: ReturnType<typeof cleanDungeonPlan>;
   try {
-    clean = cleanDungeonPlan({ style: current?.style, ...(idea as object), seed: current?.seed }, slugs);
+    clean = cleanDungeonPlan({ ...(idea as object), ...look, seed: current?.seed }, slugs);
   } catch {
     throw new CampaignError('The AI’s answer can’t be drawn: try again.', 502);
   }

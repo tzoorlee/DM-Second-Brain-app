@@ -81,6 +81,17 @@ describe('dungeon proposals', () => {
     expect(prompts.at(-1)).toContain('"style":"cave"');
   });
 
+  it('keeps the style when it only matches the wiki, whatever the AI answers', async () => {
+    idea = { ...IDEA, style: 'cave', theme: 'mine' };
+    const { plan } = (await post({})).body;
+    idea = { ...IDEA, style: 'built', theme: 'crypt' };
+    expect((await post({ current: plan, match: true })).body.plan).toMatchObject({ style: 'cave', theme: 'mine' });
+    // Asked in words, it may change
+    expect((await post({ current: plan, request: 'Make it a crypt.' })).body.plan).toMatchObject({ style: 'built', theme: 'crypt' });
+    idea = { ...IDEA, style: null, theme: null };
+    expect((await post({ current: plan, request: 'A bigger hall.' })).body.plan).toMatchObject({ style: 'cave', theme: 'mine' });
+  });
+
   it('says when the page is not a dungeon', async () => {
     idea = { ...IDEA, notDungeon: 'A road, not a dungeon.' };
     const { body } = await post({ place: 'via-bianca' });

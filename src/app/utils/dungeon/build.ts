@@ -368,22 +368,35 @@ function furnishCave(kind: DungeonRoomKind, line: Point[], centre: Point, clear:
   return things;
 }
 
-// A chamber's lake and the stones on its floor
-function floorOf(kind: DungeonRoomKind, line: Point[], centre: Point, stairs: boolean, r: () => number): { water: Point[] | null; pebbles: { at: Point; r: number }[] } {
+// A chamber's lake and the stones on its floor. The lake keeps off the ways down: smaller, or
+// to the other side of the chamber.
+function floorOf(kind: DungeonRoomKind, line: Point[], centre: Point, ends: Point[], r: () => number): { water: Point[] | null; pebbles: { at: Point; r: number }[] } {
   const bend = r() * 2 * Math.PI;
-  const round = (f: number) => Array.from({ length: 24 }, (_, k): Point => {
-    const a = (k / 24) * 2 * Math.PI;
-    const d = wallAt(line, centre, a) * f * (1 + 0.12 * Math.sin(2 * a + bend) + 0.1 * Math.sin(3 * a - bend));
-    return [centre[0] + Math.cos(a) * d, centre[1] + Math.sin(a) * d];
-  });
-  // Smaller beside a way down
-  const water = kind === 'lake' ? round(stairs ? 0.3 : 0.52) : null;
+  const away = ends.length ? Math.atan2(centre[1] * ends.length - ends.reduce((s, p) => s + p[1], 0), centre[0] * ends.length - ends.reduce((s, p) => s + p[0], 0)) : 0;
+  const lake = (f: number, shift: number) => {
+    const d = wallAt(line, centre, away) * shift;
+    const [cx, cy] = [centre[0] + Math.cos(away) * d, centre[1] + Math.sin(away) * d];
+    return Array.from({ length: 24 }, (_, k): Point => {
+      const a = (k / 24) * 2 * Math.PI;
+      const w = wallAt(line, [cx, cy], a) * f * (1 + 0.12 * Math.sin(2 * a + bend) + 0.1 * Math.sin(3 * a - bend));
+      return [cx + Math.cos(a) * w, cy + Math.sin(a) * w];
+    });
+  };
+  const tries: [number, number][] = [[0.52, 0], [0.52, 0.3], [0.4, 0.3], [0.4, 0.45], [0.3, 0.45], [0.3, 0.6]];
+  const dry = (water: Point[]) => ends.every(p => !inside(p, water) && toLine(p, water) > 30);
+  const water = kind === 'lake' ? (tries.map(t => lake(...t)).find(dry) ?? lake(0.25, 0.65)) : null;
   const pebbles = Array.from({ length: 14 }, () => {
     const a = r() * 2 * Math.PI;
     const d = wallAt(line, centre, a) * (0.3 + r() * 0.58);
     return { at: [centre[0] + Math.cos(a) * d, centre[1] + Math.sin(a) * d] as Point, r: 2 + r() * 4 };
   }).filter(p => !water || !inside(p.at, water));
   return { water, pebbles };
+}
+
+// The lake as one round thing, for the furniture to keep off
+function lakeSpot(water: Point[]): { at: Point; r: number } {
+  const at: Point = [water.reduce((s, p) => s + p[0], 0) / water.length, water.reduce((s, p) => s + p[1], 0) / water.length];
+  return { at, r: Math.max(...water.map(p => Math.hypot(p[0] - at[0], p[1] - at[1]))) / 0.75 };
 }
 
 // Offsets around a point, nearest first: where a secret room looks for free rock
@@ -523,11 +536,11 @@ export function buildDungeon(plan: DungeonPlan): BuiltLevel[] {
       if (line) {
         const centre = centreOf(rectOf(c));
         const ends = near.flatMap(w => w.ends.filter(e => e.room === r.id).map(e => e.at));
-        const floor = floorOf(r.kind, line, centre, ends.length > 0, random(plan.seed, 'floor', level.id, r.id));
+        const floor = floorOf(r.kind, line, centre, ends, random(plan.seed, 'floor', level.id, r.id));
         const taken = [
           ...near.flatMap(w => w.doors.filter(d => d.room === r.id).map(d => ({ at: d.at, r: 34 }))),
           ...ends.map(at => ({ at, r: 45 })),
-          ...(floor.water ? [{ at: centre, r: Math.max(...floor.water.map(p => Math.hypot(p[0] - centre[0], p[1] - centre[1]))) / 0.75 }] : []),
+          ...(floor.water ? [lakeSpot(floor.water)] : []),
         ];
         return { id: r.id, kind: r.kind, rect: rectOf(c), secret: r.secret, things: furnishCave(r.kind, line, centre, taken, random(plan.seed, 'furniture', level.id, r.id)), cave: { line, ...floor } };
       }

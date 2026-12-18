@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildDungeon, BuiltLevel, STUB, stubSteps } from '../src/app/utils/dungeon/build';
-import { inside } from '../src/app/utils/dungeon/cave';
+import { inside, toLine } from '../src/app/utils/dungeon/cave';
 import { defaultDungeon, DungeonPlanSchema, dungeonWarnings, seenByPlayers } from '../src/app/utils/dungeon/check';
 import { drawDungeon } from '../src/app/utils/dungeon/draw';
 import { DUNGEON_SIZES, DungeonPlan, LEVELS_BY_SIZE, roomsOf, ROOMS_BY_SIZE, THEMES, THEMES_OF, WAY_KINDS, wayName } from '../src/app/utils/dungeon/plan';
@@ -89,6 +89,28 @@ describe('building a cave', () => {
         }
       }
     }
+  });
+
+  it('keeps the ways down out of the water', () => {
+    for (const size of ['small', 'medium', 'large'] as const)
+      for (let seed = 1; seed <= 60; seed++) {
+        const start = defaultDungeon('natural', seed);
+        const [first] = start.levels;
+        const lake = { ...roomsOf(start)[2], size };
+        const below = { ...roomsOf(start)[1], id: 'r9', name: 'Below' };
+        const plan: DungeonPlan = {
+          ...start,
+          levels: [{ ...first, sections: [{ ...first.sections[0], rooms: first.sections[0].rooms.map(r => (r.id === lake.id ? lake : r)) }] }, { id: 'l2', secret: false, sections: [{ id: 's9', name: '', rooms: [below] }] }],
+          ways: [...start.ways, { id: 'w9', from: lake.id, to: 'r9', kind: 'stairs', secret: false }],
+        };
+        const [level] = buildDungeon(plan);
+        const { water, line } = level.rooms.find(r => r.id === lake.id)!.cave!;
+        const [end] = level.ways.find(w => w.id === 'w9')!.ends;
+        expect(water).not.toBeNull();
+        expect(inside(end.at, water!), `${size} ${seed}`).toBe(false);
+        expect(toLine(end.at, water!), `${size} ${seed}`).toBeGreaterThan(24);
+        expect(water!.every(p => inside(p, line)), `${size} ${seed}`).toBe(true);
+      }
   });
 
   it('gives the same cave each time, and another for another seed', () => {
