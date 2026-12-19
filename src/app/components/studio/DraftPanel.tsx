@@ -46,6 +46,7 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ kind: 'ok' | 'issues' | 'error'; message: string } | null>(null);
 
+  const [approvals, setApprovals] = useState(0);
   const [copied, setCopied] = useState('');
 
   // Ask before leaving with unsaved edits
@@ -105,6 +106,7 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
     try {
       await save();
       const res = await studioApi.approve(step.n, skipCheck);
+      setApprovals(n => n + 1);
       if (base !== undefined && res.written) {
         // The file may hold ticks this text doesn't
         const fresh = await studioApi.step(step.n);
@@ -173,7 +175,7 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
         spellCheck
       />
 
-      {step.n === 4 && <NamesStock aiAvailable={aiAvailable} />}
+      {step.n === 4 && <NamesStock aiAvailable={aiAvailable} approvals={approvals} />}
 
       {step.n === 10 && (
         <div className="studio-approve">

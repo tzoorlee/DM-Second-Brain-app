@@ -3030,6 +3030,11 @@ button.city-label.dungeon-room:hover {
   text-decoration: none;
 }
 
+/* A link in the text of the side panel */
+.atlas-side .atlas-hint a {
+  color: var(--accent-gold);
+}
+
 /* Names ready to use: the box above the notes at the table, and the stock in the Studio */
 .names-box {
   padding: 12px 16px;

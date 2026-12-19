@@ -35,9 +35,26 @@ export interface NamesView {
   text: string | null;
   // The naming conventions changed since the AI read them
   older: boolean;
+  // The open vault, sent back with every change
+  vault: string;
 }
 
-const owner = () => worldOf()?.root ?? getCampaignRoot();
+// Whose names these are. Taken once, when a request begins: another campaign may be opened
+// while the AI writes, and nothing of it may come in.
+interface Place {
+  campaign: string;
+  owner: string;
+  world: string | null;
+  id: string;
+}
+// `id`: the campaign the page was showing
+function placeNow(id?: string): Place {
+  const campaign = getCampaignRoot();
+  const world = worldOf();
+  const now = crypto.createHash('sha256').update(campaign).digest('hex').slice(0, 16);
+  if (id !== undefined && id !== now) throw new CampaignError('Another campaign was opened meanwhile.', 409);
+  return { campaign, owner: world?.root ?? campaign, world: world?.id ?? null, id: now };
+}
 const readIn = (root: string, rel: string) => {
   const abs = path.join(root, rel);
   return fs.existsSync(abs) ? fs.readFileSync(abs, 'utf-8') : '';
@@ -87,41 +104,48 @@ function namesOnMaps(root: string): string[] {
 
 // Every name that is already someone's or somewhere's, hidden pages included. It never leaves
 // the server: not even the AI is told why a name was left out.
-function taken(): Set<string> {
-  const root = getCampaignRoot();
-  const roots = [...new Set([root, owner()])];
-  const names = roots.flatMap(r => [...getAllEntities(wikiFilesIn(r)).map(e => e.title), ...namesOnMaps(r)]);
-  return new Set([...names, ...readState(root).used].map(nameKey));
+function taken({ campaign, owner }: Place): Set<string> {
+  const names = [...new Set([campaign, owner])].flatMap(r => [
+    // The file's name too: a page may have no heading
+    ...getAllEntities(wikiFilesIn(r)).flatMap(e => [e.title, path.basename(e.relativePath, '.md').replace(/-/g, ' ')]),
+    ...namesOnMaps(r),
+  ]);
+  return new Set([...names, ...readState(campaign).used].map(nameKey));
 }
 
-export function namesView(): NamesView {
-  const root = owner();
+export const namesView = () => viewOf(placeNow());
+
+function viewOf(place: Place): NamesView {
+  const root = place.owner;
   const text = readIn(root, NAMES_FILE);
-  const gone = taken();
+  const gone = taken(place);
   const { rules } = readState(root);
   return {
     groups: parseNames(text).map(g => ({
       title: g.title,
       kinds: Object.fromEntries(Object.entries(g.kinds).map(([k, names]) => [k, names.filter(n => !gone.has(nameKey(n)))]).filter(([, names]) => names.length)),
     })),
-    world: worldOf()?.id ?? null,
-    text: worldOf() ? null : text,
+    world: place.world,
+    text: place.world === null ? text : null,
     older: rules !== null && rules !== rulesMark(root),
+    vault: place.id,
   };
 }
 
-function requireOwner(): string {
-  if (worldOf()) throw new CampaignError('These names are the world’s: open the world to change them.', 409);
-  return getCampaignRoot();
+function requireOwner(vault?: string): Place {
+  const place = placeNow(vault);
+  if (place.world !== null) throw new CampaignError('These names are the world’s: open the world to change them.', 409);
+  return place;
 }
 
 // `base` is the file as the DM opened it: names added meanwhile are never lost
-export function saveNames(text: string, base: string): NamesView {
-  const root = requireOwner();
+export function saveNames(text: string, base: string, vault?: string): NamesView {
+  const place = requireOwner(vault);
+  const root = place.owner;
   if (text.length > MAX_TEXT) throw new CampaignError('The list of names is too long.', 400);
   if (readIn(root, NAMES_FILE) !== base) throw new CampaignError('The names changed meanwhile: reload the page.', 409);
   writeFileAtomic(path.join(root, NAMES_FILE), text);
-  return namesView();
+  return viewOf(place);
 }
 
 // What the model answers: the kinds under shorter names
@@ -138,12 +162,16 @@ const FIELDS: Record<NameKind, keyof Omit<NamesIdea, 'title'>> = { Women: 'women
 
 const languageOf = (root: string) => getField(readIn(root, 'raw/world-bible.md'), 'Campaign', 'Output language') || 'the language of the naming conventions';
 
-const running = new Map<string, Promise<{ added: number }>>();
+type Filled = NamesView & { added: number };
+const running = new Map<string, Promise<Filled>>();
 
-async function runFill(model: StudioModel, root: string): Promise<{ added: number }> {
+async function runFill(model: StudioModel, place: Place): Promise<Filled> {
+  const root = place.owner;
   const rules = conventions(root);
   if (!rules) throw new CampaignError('Write the naming conventions first, and approve the step.', 409);
   const mark = rulesMark(root);
+  // A damaged file stops here, before the AI is paid
+  readState(root);
   const geography = getSections(readIn(root, 'raw/world-bible.md'), ['Basic Geography'])['Basic Geography'].trim();
   const stock = parseNames(readIn(root, NAMES_FILE));
   const ideas = await model.proposeNames(NAMES_SYSTEM, [
@@ -153,7 +181,7 @@ async function runFill(model: StudioModel, root: string): Promise<{ added: numbe
     `# Groups already in the stock\n${stock.map(g => g.title).join('\n') || '(none)'}`,
     `# Names already in the stock: give others\n${stock.flatMap(g => Object.values(g.kinds).flat()).join('\n') || '(none)'}`,
   ].filter(Boolean).join('\n\n'), false);
-  const gone = taken();
+  const gone = taken(place);
   const groups = ideas.map(idea => ({
     title: idea.title,
     kinds: Object.fromEntries(NAME_KINDS.map(k => [k, idea[FIELDS[k]].map(cleanName).filter(n => n && !gone.has(nameKey(n)))])),
@@ -163,30 +191,33 @@ async function runFill(model: StudioModel, root: string): Promise<{ added: numbe
   if (!added) throw new CampaignError('The AI gave no new name: try again.', 502);
   writeFileAtomic(path.join(root, NAMES_FILE), text);
   saveState(root, { ...readState(root), rules: mark });
-  return { added };
+  return { ...viewOf(place), added };
 }
 
 // Saved at once, so that nothing paid for is lost. One at a time for a vault.
-export function fillNames(model: StudioModel): Promise<{ added: number }> {
-  const root = requireOwner();
-  const fill = running.get(root) ?? runFill(model, root).finally(() => running.delete(root));
-  running.set(root, fill);
+export function fillNames(model: StudioModel, vault?: string): Promise<Filled> {
+  const place = requireOwner(vault);
+  const fill = running.get(place.owner) ?? runFill(model, place).finally(() => running.delete(place.owner));
+  running.set(place.owner, fill);
   return fill;
 }
 
-export function markUsed(name: string): void {
-  const root = getCampaignRoot();
+export function markUsed(name: string, vault?: string): void {
+  const root = placeNow(vault).campaign;
   const state = readState(root);
-  const clean = cleanName(name);
-  if (!clean) throw new CampaignError('Send the name to use.', 400);
+  // As the DM wrote it, however long
+  const clean = name.replace(/\s+/g, ' ').trim();
+  if (!nameKey(clean) || clean.length > 1000) throw new CampaignError('Send the name to use.', 400);
   if (!state.used.some(n => nameKey(n) === nameKey(clean))) saveState(root, { ...state, used: [...state.used, clean] });
 }
 
 // Names made to measure, at the table. `before`: those it just gave.
-export async function askNames(model: StudioModel, input: { request: string; group: string; kind: string; before: string[] }): Promise<string[]> {
+export async function askNames(model: StudioModel, input: { request: string; group: string; kind: string; before: string[] }, vault?: string): Promise<string[]> {
   const request = input.request.trim().slice(0, MAX_REQUEST);
   if (!request) throw new CampaignError('Say who or what the name is for.', 400);
-  const root = owner();
+  const place = placeNow(vault);
+  const root = place.owner;
+  readState(place.campaign);
   const ideas = await model.proposeNames(NAMES_ASK_SYSTEM, [
     `# Output language\n${languageOf(root)}`,
     `# Naming conventions\n${conventions(root) || '(none: choose names that fit the request)'}`,
@@ -195,7 +226,7 @@ export async function askNames(model: StudioModel, input: { request: string; gro
     input.before.length > 0 && `# Names already given: give others\n${input.before.slice(0, 60).join('\n')}`,
     `# The DM asks for\n${request}`,
   ].filter(Boolean).join('\n\n'), true);
-  const gone = new Set([...taken(), ...input.before.map(nameKey)]);
+  const gone = new Set([...taken(place), ...input.before.map(nameKey)]);
   const names: string[] = [];
   for (const name of ideas.flatMap(idea => NAME_KINDS.flatMap(k => idea[FIELDS[k]])).map(cleanName)) {
     const key = nameKey(name);

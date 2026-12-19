@@ -19,6 +19,10 @@ Versions up to 0.3.2 were released as `dashboard/` inside the
 
 - In a campaign written in Italian, the rooms the app adds to a building and the title it proposes for a session are in Italian. What is already saved stays as it is.
 
+### Fixed
+
+- The link to every symbol, in the map editors, can be read on the dark background.
+
 ## [0.37.0] - 2026-12-19
 
 ### Added

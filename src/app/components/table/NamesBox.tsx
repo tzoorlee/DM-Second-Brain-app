@@ -1,9 +1,9 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { NamesView } from '../../utils/names';
 import { NAME_KINDS, type NameKind } from '../../utils/names-format';
-import { namesApi, some } from '../names-api';
+import { namesApi, noStock, some } from '../names-api';
 import { useT } from '../../i18n/lang';
 
 const SHOWN = 3;
@@ -18,6 +18,11 @@ const lastChoice = (): { group?: string; kind?: string } => {
   }
 };
 
+// Groups with nothing left are not offered
+const readStock = async () => {
+  const view = await namesApi.read();
+  return { ...view, groups: view.groups.filter(g => Object.keys(g.kinds).length) };
+};
 const free = (v: NamesView, group: string, kind: NameKind) => v.groups.find(g => g.title === group)?.kinds[kind] ?? [];
 
 // A name for someone the DM didn't prepare: three from the stock at once, or made to measure
@@ -58,13 +63,25 @@ export default function NamesBox({ onUse }: { onUse: (name: string) => void }) {
     }
   };
 
+  // Names used, or added to the stock, in another tab
+  const vault = view?.vault;
+  useEffect(() => {
+    if (!vault) return;
+    const again = async () => {
+      const next = await readStock().catch(() => null);
+      // Another campaign was opened: this page still shows the old one, and its changes are refused
+      if (next?.vault === vault) setView(next);
+    };
+    window.addEventListener('focus', again);
+    return () => window.removeEventListener('focus', again);
+  }, [vault]);
+
   const toggle = async () => {
     setOpen(!open);
-    if (open || view) return;
+    if (open || view?.groups.length) return;
     setError('');
     try {
-      const next = await namesApi.read();
-      const full = { ...next, groups: next.groups.filter(g => Object.keys(g.kinds).length) };
+      const full = await readStock();
       setView(full);
       const last = lastChoice();
       const first = full.groups.find(g => g.title === last.group) ?? full.groups[0];
@@ -77,12 +94,12 @@ export default function NamesBox({ onUse }: { onUse: (name: string) => void }) {
   const ask = async (e: React.FormEvent) => {
     e.preventDefault();
     const wanted = request.trim();
-    if (!wanted || asking) return;
+    if (!wanted || asking || !view) return;
     if (given.current.request !== wanted) given.current = { request: wanted, names: [] };
     setAsking(true);
     setError('');
     try {
-      const { names } = await namesApi.ask(wanted, group, kind, given.current.names);
+      const { names } = await namesApi.ask(view.vault, wanted, group, kind, given.current.names);
       given.current.names.push(...names);
       setAsked(names);
     } catch (err) {
@@ -91,17 +108,23 @@ export default function NamesBox({ onUse }: { onUse: (name: string) => void }) {
     setAsking(false);
   };
 
-  const use = (name: string) => {
+  const use = (name: string, button: HTMLButtonElement) => {
+    if (!view) return;
+    // The button goes away: the keyboard stays in the list
+    const item = button.closest('li');
+    const near = item?.nextElementSibling ?? item?.previousElementSibling;
+    (near?.querySelector('button') ?? button.closest('.names-body')?.querySelector<HTMLElement>('.names-more button, input'))?.focus();
     onUse(name);
     setView(v => v && { ...v, groups: v.groups.map(g => ({ ...g, kinds: Object.fromEntries(Object.entries(g.kinds).map(([k, names]) => [k, names.filter(n => n !== name)])) })) });
     setShown(s => s.filter(n => n !== name));
     setAsked(a => a && a.filter(n => n !== name));
     // The name is in the notes whatever happens: only its mark in the stock could be missing
-    namesApi.use(name).catch(err => setError((err as Error).message));
+    namesApi.use(view.vault, name).catch(err => setError((err as Error).message));
   };
 
   const kinds = view?.groups.find(g => g.title === group)?.kinds ?? {};
-  const names = asked ?? shown;
+  const left = view ? free(view, group, kind) : [];
+  const names = asked ?? shown.filter(n => left.includes(n));
 
   return (
     <section className="names-box" aria-label={t('Names')}>
@@ -110,31 +133,30 @@ export default function NamesBox({ onUse }: { onUse: (name: string) => void }) {
         <div className="names-body">
           {view && view.groups.length > 0 && (
             <div className="names-choice">
-              <select value={group} aria-label={t('People or area')} onChange={e => choose(view, e.target.value, kind)}>
+              <select value={group} disabled={asking} aria-label={t('People or area')} onChange={e => choose(view, e.target.value, kind)}>
                 {view.groups.map(g => <option key={g.title} value={g.title}>{g.title}</option>)}
               </select>
-              <select value={kind} aria-label={t('Kind of name')} onChange={e => choose(view, group, e.target.value as NameKind)}>
-                {NAME_KINDS.filter(k => kinds[k]).map(k => <option key={k} value={k}>{t(k)}</option>)}
+              <select value={kind} disabled={asking} aria-label={t('Kind of name')} onChange={e => choose(view, group, e.target.value as NameKind)}>
+                {NAME_KINDS.filter(k => kinds[k] || k === kind).map(k => <option key={k} value={k}>{t(k)}</option>)}
               </select>
             </div>
           )}
-          {view && view.groups.length === 0 && <p className="atlas-hint">{t('No names ready yet: prepare them in the World Studio, step Naming conventions.')}</p>}
           {names.length > 0 && (
             <ul className="names-list" aria-live="polite">
               {names.map(name => (
                 <li key={name}>
                   <span>{name}</span>
-                  <button type="button" className="secondary" aria-label={t('Use {name}', { name })} onClick={() => use(name)}>{t('Use')}</button>
+                  <button type="button" className="secondary" aria-label={t('Use {name}', { name })} onClick={e => use(name, e.currentTarget)}>{t('Use')}</button>
                 </li>
               ))}
             </ul>
           )}
-          {view && view.groups.length > 0 && !asked && names.length === 0 && <p className="atlas-hint">{t('No more names of this kind: add some in the World Studio.')}</p>}
+          {view && !asked && left.length === 0 && <p className="atlas-hint">{t(noStock(view.world))}</p>}
           {view && view.groups.length > 0 && (
             <div className="names-more">
               {asked
                 ? <button type="button" className="secondary" onClick={() => draw(view, group, kind)}>{t('Back to the stock')}</button>
-                : <button type="button" className="secondary" disabled={!free(view, group, kind).length} onClick={() => draw(view, group, kind, shown)}>{t('Three more')}</button>}
+                : <button type="button" className="secondary" disabled={!left.length} onClick={() => draw(view, group, kind, shown)}>{t('Three more')}</button>}
             </div>
           )}
           {view && (

@@ -7,7 +7,7 @@ import type { NamesView } from '../../utils/names';
 import { nameKey } from '../../utils/names-format';
 import type { EntitySummary } from '../../utils/search';
 import { newSeed } from '../../utils/watabou';
-import { namesApi, some } from '../names-api';
+import { namesApi, noStock, some } from '../names-api';
 import { addAnonymousCityPlace, addCityPlace, addDistrict, addGate, addSquare, addSurrounding, giveCityPage, removeItem, setCastle, setItem, setMoat } from './city-edit';
 import { GenerateAgain } from './GeneratePanel';
 import { slugOf } from './geometry';
@@ -58,9 +58,9 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
   const [closing, setClosing] = useState(false);
   const [replacing, setReplacing] = useState(false);
   // Read when the first name is asked for
-  const stock = useRef<Pick<NamesView, 'groups'> | null>(null);
+  const stock = useRef<NamesView | null>(null);
   const [fromStock, setFromStock] = useState<ReadonlySet<string>>(new Set());
-  const [noName, setNoName] = useState('');
+  const [noName, setNoName] = useState({ id: '', why: '' });
   const p = city.history.now;
   const warnings = useMemo(() => new Map(cityWarnings(p).map(w => [w.id, w.problem === 'water' ? 'in the water' : w.problem === 'dry' ? 'no water near' : 'outside the walls'])), [p]);
   const off = city.asking || busy;
@@ -91,23 +91,27 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
     </li>
   );
 
-  // A name players hear only once the DM says so
   // A name from the stock, in place of none or of another from there
   const nameFromStock = async (item: District | Gate, kind: 'Districts' | 'Places') => {
-    setNoName('');
+    setNoName({ id: '', why: '' });
     try {
-      const { groups } = stock.current ?? await namesApi.read();
-      stock.current = { groups };
+      const { groups, world } = (stock.current ??= await namesApi.read());
       const here = new Set([...p.districts, ...p.gates].map(i => nameKey(i.name)));
-      const [name] = some(groups.flatMap(g => g.kinds[kind] ?? []).filter(n => !here.has(nameKey(n))), 1);
-      if (!name) return setNoName('No name of this kind is ready: add some in the World Studio, step Naming conventions.');
-      setFromStock(s => new Set([...s, name.slice(0, 60)]));
-      tools.update(city.key, c => ({ history: change(c.history, setItem(c.history.now, item.id, { name: name.slice(0, 60) })) }));
+      const [name] = some(groups.flatMap(g => g.kinds[kind] ?? []).filter(n => n.length <= 60 && !here.has(nameKey(n))), 1);
+      if (!name) return setNoName({ id: item.id, why: noStock(world) });
+      setFromStock(s => new Set([...s, name]));
+      tools.update(city.key, c => {
+        const now = c.history.now;
+        // The DM may have written one while the stock was read
+        if ([...now.districts, ...now.gates].find(i => i.id === item.id)?.name !== item.name) return {};
+        return { history: change(c.history, setItem(now, item.id, { name })) };
+      });
     } catch (err) {
-      setNoName((err as Error).message);
+      setNoName({ id: item.id, why: (err as Error).message });
     }
   };
 
+  // A name players hear only once the DM says so
   const named = (item: District | Gate, kind: 'Districts' | 'Places') => (
     <>
       <label>
@@ -115,7 +119,7 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
         <input value={item.name} maxLength={60} onChange={e => onChange(setItem(p, item.id, { name: e.target.value }))} />
       </label>
       {(!item.name || fromStock.has(item.name)) && <button type="button" className="secondary" onClick={() => nameFromStock(item, kind)}>{item.name ? t('Another name') : t('A name from the stock')}</button>}
-      {noName && <p className="atlas-hint" role="alert">{t(noName)}</p>}
+      {noName.id === item.id && <p className="atlas-hint" role="alert">{t(noName.why)}</p>}
       <label className="atlas-check">
         <input type="checkbox" checked={item.known} onChange={e => onChange(setItem(p, item.id, { known: e.target.checked }))} />
         {t('Known to players')}

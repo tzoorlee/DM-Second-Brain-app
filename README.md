@@ -624,7 +624,8 @@ Campaigns are named by their folder name (the *id*), never by a path.
   (`POST`) or replaces a picture (`PUT`), with the raw image as the body. The player-safe
   default is the same, and hidden maps answer like missing ones.
 - `GET /api/names?mode=dm` returns the stock of names without those taken; any other mode answers 404. `POST` with
-  `{ "mode": "dm", "action": "..." }`: `fill` and `ask` (both ask the AI), `save` and `use`.
+  `{ "mode": "dm", "action": "..." }`: `fill` and `ask` (both ask the AI), `save` and `use`, each with
+  the `vault` that `GET` returned, so that a change never lands in another campaign opened meanwhile.
 - `POST /api/studio/fronts` ticks a sign, stops a front, or answers a suggestion;
   `POST /api/studio/fronts/check` asks the AI for suggestions when there are new recaps.
 - `/api/studio/*`: the World Studio (overview, brief, steps, chat as NDJSON, approve, SRD,

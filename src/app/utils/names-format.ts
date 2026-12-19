@@ -10,9 +10,14 @@ export const MAX_NAME = 80;
 export const isNameKind = (value: unknown): value is NameKind => NAME_KINDS.includes(value as NameKind);
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[’`]/g, "'").toLowerCase().replace(/\s+/g, ' ').trim();
-// Two names are the same whatever the capitals and accents, and without what follows a comma:
-// "Nilde Sardi, detta «Crosta»" is the page "Nilde Sardi"
-export const nameKey = (name: string) => fold(name.split(',')[0]);
+// Two names are the same whatever the capitals, accents and wiki marks, and without the nickname
+// after a full name: "Nilde Sardi, detta «Crosta»" is the page "Nilde Sardi". After a first name
+// alone the nickname counts: "Nilde, la Zoppa" is not "Nilde, la Muta".
+export const nameKey = (name: string) => {
+  const whole = fold(name.replace(/\[\[|\]\]|[*_]/g, ''));
+  const bare = whole.split(',')[0].replace(/[«"“][^«"“]*$/, '').trim();
+  return bare.includes(' ') ? bare : whole;
+};
 
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
 // A name from the AI, made safe for one line of the file. '' when nothing is left.
@@ -20,24 +25,39 @@ export const cleanName = (s: string) => {
   const name = oneLine(s.replace(/\[\[|\]\]/g, '')).replace(/^(?:[-*#>]+\s+)+/, '');
   return name.length > MAX_NAME ? '' : name;
 };
-export const cleanTitle = (s: string) => oneLine(s).replace(/^#+\s*/, '').slice(0, MAX_NAME);
+export const cleanTitle = (s: string) => oneLine(s).replace(/^#+\s*/, '');
 
 type Line = { group: string; kind: NameKind | null; name: string | null };
+
+// "Women ###" is the heading "Women"
+function withoutClosing(title: string): string {
+  let end = title.length;
+  while (title[end - 1] === '#') end--;
+  return end < title.length && (end === 0 || /\s/.test(title[end - 1])) ? title.slice(0, end).trimEnd() : title;
+}
 
 // Where each line of the file is, and the name it holds
 function read(lines: string[]): Line[] {
   let group = '';
   let kind: NameKind | null = null;
-  return lines.map(line => {
-    const heading = /^(#{1,6})\s+(.*?)\s*$/.exec(line);
+  // Of the first item under a heading: a list inside it is the DM's notes on that name
+  let indent: number | null = null;
+  let code = false;
+  return lines.map((raw, i) => {
+    const line = (i ? raw : raw.replace(/^\uFEFF/, '')).trimEnd();
+    if (/^\s*(?:```|~~~)/.test(line)) code = !code;
+    const heading = code ? null : /^(#{1,6})(?:\s+(\S.*))?$/.exec(line);
     if (heading) {
       const level = heading[1].length;
-      if (level <= 2) group = level === 2 ? heading[2] : '';
-      kind = level === 3 ? (NAME_KINDS.find(k => fold(k) === fold(heading[2])) ?? null) : null;
+      const title = withoutClosing(heading[2] ?? '');
+      if (level <= 2) group = level === 2 ? title : '';
+      kind = level === 3 ? (NAME_KINDS.find(k => fold(k) === fold(title)) ?? null) : null;
+      indent = null;
       return { group, kind, name: null };
     }
-    const name = /^\s*[-*]\s+(.*?)\s*$/.exec(line)?.[1];
-    return { group, kind, name: group && kind && name ? name : null };
+    const item = code || !group || !kind || /^[-*_\s]*$/.test(line) ? null : /^(\s*)(?:[-*+]|\d+[.)])\s+(\S.*)$/.exec(line);
+    if (item) indent ??= item[1].length;
+    return { group, kind, name: item && item[1].length <= indent! ? item[2] : null };
   });
 }
 
@@ -56,12 +76,13 @@ export function parseNames(text: string): NameGroup[] {
 // moves a line, and leaves out a name the file already has.
 export function addNames(text: string, groups: NameGroup[]): { text: string; added: number } {
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
-  const lines = (text.trim() ? text.replace(/\s*$/, '') : '# Names').split(/\r?\n/);
+  const lines = (text.trim() ? text.trimEnd() : '# Names').split(/\r?\n/);
   const has = new Set(read(lines).flatMap(l => (l.name ? [nameKey(l.name)] : [])));
   let added = 0;
   for (const g of groups) {
-    const title = cleanTitle(g.title);
-    if (!title) continue;
+    const full = cleanTitle(g.title);
+    if (!full) continue;
+    const title = read(lines).some(l => fold(l.group) === fold(full)) ? full : full.slice(0, MAX_NAME).trim();
     for (const kind of NAME_KINDS) {
       const fresh = (g.kinds[kind] ?? []).map(cleanName).filter(name => {
         const key = nameKey(name);

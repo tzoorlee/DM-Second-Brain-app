@@ -96,7 +96,7 @@ export async function POST(request: Request) {
     }
 
     // Format file with a header
-    const fileTitle = title || `Session ${paddedNum}`;
+    const fileTitle = title || `${campaignLanguage() === 'it' ? 'Sessione' : 'Session'} ${paddedNum}`;
     const fileContent = `# ${fileTitle}\n\n${content.trim()}\n`;
 
     fs.writeFileSync(filePath, fileContent, 'utf-8');

@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   }
 }
 
-// { mode: "dm", action }: fill (asks the AI), save { text, base }, use { name },
+// { mode: "dm", action, vault } (vault: from GET): fill (asks the AI), save { text, base }, use { name },
 // ask { request, group, kind, before } (asks the AI)
 export async function POST(request: Request) {
   try {
@@ -25,23 +25,22 @@ export async function POST(request: Request) {
     const body = await readJson(request);
     if (body.mode !== 'dm') return notFound();
     const str = (value: unknown) => (typeof value === 'string' ? value : '');
+    // What the page was showing: another tab may have opened another campaign
+    const vault = str(body.vault);
     switch (body.action) {
       case 'save':
         if (typeof body.text !== 'string' || typeof body.base !== 'string') throw new BadRequest('Send the text of the names, and the one it started from.');
-        return NextResponse.json(saveNames(body.text, body.base));
+        return NextResponse.json(saveNames(body.text, body.base, vault));
       case 'use':
-        markUsed(str(body.name));
+        markUsed(str(body.name), vault);
         return NextResponse.json({ ok: true });
       case 'fill':
       case 'ask': {
         const model = getStudioModel('prep');
         if (!(await model.available())) return NextResponse.json({ error: NO_AI }, { status: 503 });
-        if (body.action === 'fill') {
-          const { added } = await fillNames(model);
-          return NextResponse.json({ ...namesView(), added });
-        }
+        if (body.action === 'fill') return NextResponse.json(await fillNames(model, vault));
         const before = Array.isArray(body.before) ? body.before.filter((n): n is string => typeof n === 'string') : [];
-        return NextResponse.json({ names: await askNames(model, { request: str(body.request), group: str(body.group).slice(0, 80), kind: str(body.kind), before }) });
+        return NextResponse.json({ names: await askNames(model, { request: str(body.request), group: str(body.group).slice(0, 80), kind: str(body.kind), before }, vault) });
       }
       default:
         throw new BadRequest('action is fill, save, use or ask.');

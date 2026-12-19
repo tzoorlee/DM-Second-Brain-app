@@ -1476,10 +1476,8 @@ export const IT: Record<string, string> = {
   'Men': 'Uomini',
   'Anyone': 'Chiunque',
   'Inns and shops': 'Locande e botteghe',
-  'No names ready yet: prepare them in the World Studio, step Naming conventions.': 'Ancora nessun nome pronto: preparali nel World Studio, al passo Convenzioni sui nomi.',
   'Use {name}': 'Usa {name}',
   'Use': 'Usa',
-  'No more names of this kind: add some in the World Studio.': 'Non ci sono altri nomi di questo tipo: aggiungine nel World Studio.',
   'Back to the stock': 'Torna alla scorta',
   'Three more': 'Altri tre',
   'A dwarf innkeeper, a bit shady…': 'Un oste nano, un po’ losco…',
@@ -1501,5 +1499,6 @@ export const IT: Record<string, string> = {
   'Prepare names': 'Prepara i nomi',
   'Another name': 'Un altro nome',
   'A name from the stock': 'Un nome dalla scorta',
-  'No name of this kind is ready: add some in the World Studio, step Naming conventions.': 'Nessun nome di questo tipo è pronto: aggiungine nel World Studio, al passo Convenzioni sui nomi.',
+  'No names of this kind are ready: prepare them in the World Studio, step Naming conventions.': 'Nessun nome di questo tipo è pronto: preparali nel World Studio, al passo Convenzioni sui nomi.',
+  'No names of this kind are ready: open the world and prepare them in its World Studio, step Naming conventions.': 'Nessun nome di questo tipo è pronto: apri il mondo e preparali nel suo World Studio, al passo Convenzioni sui nomi.',
 };

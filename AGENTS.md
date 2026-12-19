@@ -75,8 +75,8 @@ The app speaks English and Italian (`src/app/i18n/`): the English text in the co
 and every text on screen goes through `t` of `useT()`, with whole sentences and `{names}` for values. The server speaks English only: its messages
 are recognised in `it-messages.ts` when they are shown, and only the values listed in `APP_WORDS` (`translate.ts`) are translated with them:
 names the DM gave never are, so don't pass them alone to `t`. A key whose English has two meanings ends with a note, `secret##f`, never shown.
-World Studio, Studio, Ingest, one-shot, wiki, SRD and DM stay in English; the glossary is in `docs/superpowers/specs/2026-12-19-italian-design.md`. Nothing translated is ever saved in a campaign or told to the AI: the few words the app saves follow the campaign's language
-(`campaignLanguage()` in `campaign-language.ts`), never the app's. The tests list what lacks its Italian.
+World Studio, Studio, Ingest, one-shot, wiki, SRD and DM stay in English; the glossary is in `docs/superpowers/specs/2026-12-19-italian-design.md`. Nothing translated is ever saved in a campaign or told to the AI: the names of a building's rooms and a session's title follow
+the campaign's language (`campaignLanguage()` in `campaign-language.ts`), never the app's; the other words the app saves are in English. The tests list what lacks its Italian.
 
 `docs/superpowers/` holds the designs and plans of past releases, as they were decided: the code and this file win over them.
 

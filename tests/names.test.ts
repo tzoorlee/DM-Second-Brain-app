@@ -71,8 +71,23 @@ describe('the file of names', () => {
     expect(addNames('## Elfi\r\n### Women\r\n- A\r\n', [{ title: 'Elfi', kinds: { Women: ['B'] } }]).text).toBe('## Elfi\r\n### Women\r\n- A\r\n- B\r\n');
   });
 
+  it('takes for names only the items of the list', () => {
+    const text = '\uFEFF## Elfi ##\n### Women ###\n- Ysolde\n  - sorella di Berto\n* * *\n```\n- codice\n```\n1. Aelwyn\n+ Lia\n';
+    expect(parseNames(text)).toEqual([{ title: 'Elfi', kinds: { Women: ['Ysolde', 'Aelwyn', 'Lia'] } }]);
+    const title = 'La valle '.repeat(12).trim();
+    const added = addNames(`## ${title}\n### Women\n- A\n`, [{ title, kinds: { Women: ['B'] } }]).text;
+    expect(parseNames(added)).toEqual([{ title, kinds: { Women: ['A', 'B'] } }]);
+    const spaces = ' '.repeat(100_000);
+    const start = performance.now();
+    addNames(`## A\n### Women\n- a${spaces}b\n##${spaces}b${spaces}\n${spaces}x`, [{ title: 'A', kinds: { Women: ['c'] } }]);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   it('knows the same name again, and cleans what the AI writes', () => {
     expect(nameKey('NILDE  Sardi, detta «Crosta»')).toBe(nameKey('Nilde Sardi'));
+    expect(nameKey('Gilda Morra «la Lunga»')).toBe(nameKey('[[Gilda Morra]]'));
+    expect(nameKey('**Pia**')).toBe(nameKey('Pia'));
+    expect(nameKey('Nilde, detta «Crosta»')).not.toBe(nameKey('Nilde, detta la Zoppa'));
     expect(nameKey('l’Òste')).toBe(nameKey("L'oste"));
     expect(cleanName('- [[Nilde]]\n## Secrets')).toBe('Nilde ## Secrets');
     expect(cleanName('x'.repeat(81))).toBe('');
@@ -109,7 +124,7 @@ describe('the stock', () => {
 
   it('is filled by the AI in the world, and saved at once', async () => {
     const found = await fillNames(model([idea('Vetralba', { women: ['Nilde', 'GILDA MORRA', 'nilde'], places: ['la Vasca Muta'] })]));
-    expect(found).toEqual({ added: 2 });
+    expect(found).toMatchObject({ added: 2, world: null });
     expect(parseNames(read(at('world', 'output/names.md')))).toEqual([{ title: 'Vetralba', kinds: { Women: ['Nilde'], Places: ['la Vasca Muta'] } }]);
     expect(prompts[0]).toContain('Nomi corti.');
     // A hidden page's title is not told, nor why a name was left out
@@ -131,6 +146,36 @@ describe('the stock', () => {
     expect(parseNames(read(at('world', 'output/names.md')))[0].kinds.Women).toEqual(['Ysolde', 'Aelwyn']);
   });
 
+  it('stays of the world where the request began, when another is opened meanwhile', async () => {
+    await createWorld('Altrove', async () => makeTemplateArchive());
+    open('world');
+    const { vault } = namesView();
+    const elsewhere = () => openVault({ world: 'altrove', campaign: null });
+    const turning = { ...model([]), proposeNames: async () => (elsewhere(), [idea('V', { women: ['Gilda Morra', 'Lia'] })]) } as unknown as StudioModel;
+    const filled = await fillNames(turning, vault);
+    expect(filled).toMatchObject({ added: 1, vault, groups: [{ title: 'V', kinds: { Women: ['Lia'] } }] });
+    expect(read(at('world', 'output/names.md'))).toContain('- Lia');
+    expect(namesView()).toMatchObject({ text: '', groups: [] });
+    expect(() => saveNames('# Names\n', '', vault)).toThrow('Another campaign was opened meanwhile');
+    open('world');
+    await expect(askNames(turning, { request: 'x', group: '', kind: '', before: [] }, vault)).resolves.toEqual(['Lia']);
+  });
+
+  it('leaves out a page with no heading, and takes a name however the DM wrote it', () => {
+    put(at('world', 'wiki/characters/npcs/nilde-sardi.md'), 'Una fornaia.\n');
+    const long = `Aldo ${'x'.repeat(90)}`;
+    saveNames(`## V\n### Women\n- Nilde Sardi\n- [[Lia]]\n- ${long}\n- Rina\n`, '');
+    expect(namesView().groups[0].kinds.Women).toEqual(['[[Lia]]', long, 'Rina']);
+    for (const name of ['[[Lia]]', long]) markUsed(name);
+    expect(namesView().groups[0].kinds.Women).toEqual(['Rina']);
+  });
+
+  it('asks nothing of the AI when its notes are damaged', async () => {
+    put(at('world', '.dm-second-brain/names.json'), '{');
+    await expect(fillNames(model([idea('V', { women: ['Lia'] })]))).rejects.toThrow("can't be read");
+    expect(prompts).toEqual([]);
+  });
+
   it('is not saved over a newer one', () => {
     saveNames('# Names\n', '');
     expect(() => saveNames('# Other\n', '')).toThrow('The names changed meanwhile');
@@ -145,7 +190,7 @@ describe('the stock', () => {
     });
 
     it('is read there, without what is taken, and never written', async () => {
-      expect(namesView()).toEqual({ groups: [{ title: 'Vetralba', kinds: { Women: ['Nilde', 'Rina'], Districts: ['le Vasche', 'il Salto'] } }], world: 'valdombra', text: null, older: false });
+      expect(namesView()).toEqual({ groups: [{ title: 'Vetralba', kinds: { Women: ['Nilde', 'Rina'], Districts: ['le Vasche', 'il Salto'] } }], world: 'valdombra', text: null, older: false, vault: expect.any(String) });
       const before = read(at('world', 'output/names.md'));
       markUsed('Nilde');
       put(at('le-brume', 'output/maps/abc-city.json'), JSON.stringify({ districts: [{ name: 'Le Vasche' }], gates: [] }));
@@ -182,12 +227,15 @@ describe('the stock', () => {
       expect((await GET(new Request('http://x/api/names'))).status).toBe(404);
       expect((await GET(new Request('http://x/api/names?mode=player'))).status).toBe(404);
       expect((await GET(new Request('http://x/api/names?mode=dm'))).status).toBe(200);
-      const post = (body: object, type = 'application/json') => POST(new Request('http://x/api/names', { method: 'POST', headers: { 'content-type': type }, body: JSON.stringify(body) }));
+      const { vault } = namesView();
+      const post = (body: object, type = 'application/json') => POST(new Request('http://x/api/names', { method: 'POST', headers: { 'content-type': type }, body: JSON.stringify({ vault, ...body }) }));
       expect((await post({ action: 'use', name: 'Nilde' })).status).toBe(404);
       expect((await post({ mode: 'dm', action: 'use', name: 'Nilde' }, 'text/plain')).status).toBe(415);
       expect((await post({ mode: 'dm', action: 'use', name: '' })).status).toBe(400);
       expect((await post({ mode: 'dm', action: 'use', name: 'Nilde' })).status).toBe(200);
       setStudioModel(model([idea('V', { women: ['Lia'] })]));
+      // The page was showing another campaign
+      for (const action of ['use', 'ask']) expect((await post({ mode: 'dm', action, name: 'Rina', request: 'x', vault: 'other' })).status, action).toBe(409);
       expect(await (await post({ mode: 'dm', action: 'ask', request: 'una fornaia' })).json()).toEqual({ names: ['Lia'] });
       setStudioModel(null);
     });
