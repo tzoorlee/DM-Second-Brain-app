@@ -85,7 +85,7 @@ export default function StudioChat({ step, aiAvailable, published, questions, on
     try {
       if (action === 'other') {
         const { targetStep } = await studioApi.fix(step.n, issue.id);
-        if (targetStep === null) setError('That contradiction is in the wiki: ask the agent to fix it, or adjust this draft.');
+        if (targetStep === null) setError('The Studio can’t change that text any more, as it is in the wiki: adjust this draft, or correct it with + Prepare.');
         else onOpenStep(targetStep);
         return;
       }

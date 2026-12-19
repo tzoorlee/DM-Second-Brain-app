@@ -793,7 +793,7 @@ function Atlas() {
         <Link href={asked.table ? '/table' : '/'} className="studio-back" onClick={e => {
           if (unsaved && !window.confirm(LEAVE)) e.preventDefault();
         }}>← {asked.table ? 'Table' : 'Dashboard'}</Link>
-        {asked.step !== null && <Link href={`/studio?step=${asked.step}`} className="studio-back">← Back to step {asked.step}</Link>}
+        {asked.step !== null && <Link href={`/studio?step=${asked.step}`} className="studio-back">← Back to the Studio</Link>}
         <h1>Atlas</h1>
         <Where />
         {map && atlas && !workbench && (

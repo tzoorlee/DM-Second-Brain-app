@@ -13,7 +13,9 @@ import { createCampaign, createWorld, getCampaignsInfo, listCampaigns, listWorld
 import { startMessage } from '../src/app/utils/ingest-prompts';
 import { newIngest } from '../src/app/utils/ingest-state';
 import { runTool } from '../src/app/utils/ingest-tools';
-import { buildSystem } from '../src/app/utils/studio-ai';
+import { POST as fix } from '../src/app/api/studio/steps/[n]/fix/route';
+import { loadStep, saveStep } from '../src/app/utils/studio-state';
+import { buildContext, buildSystem } from '../src/app/utils/studio-ai';
 import { canPrepare, createItem, openSessionPlan } from '../src/app/utils/studio-items';
 import { getStep, readStepContent, stepNumber, studioSteps, writeStepContent } from '../src/app/utils/studio-steps';
 import { getCampaignRoot, getVaultStatus, isWorldOpen, readActive } from '../src/app/utils/vault';
@@ -92,6 +94,10 @@ describe('world folders', () => {
   it('VAULT_PATH on the vault of a world is still a world', () => {
     process.env.VAULT_PATH = inWorld('world');
     expect(isWorldOpen()).toBe(true);
+    const link = path.join(makeTempDir(), 'altro');
+    fs.symlinkSync(inWorld('world'), link);
+    process.env.VAULT_PATH = link;
+    expect(isWorldOpen()).toBe(true);
     process.env.VAULT_PATH = makeCampaign(makeTempDir(), 'world');
     expect(isWorldOpen()).toBe(false);
   });
@@ -151,6 +157,25 @@ describe('the Studio of a world', () => {
     expect(() => writeStepContent(7, '## Places\nx\n')).toThrow('+ Prepare');
     expect(createItem('prepare', 'Il nord', {}).n).toBe(101);
     expect(() => createItem('interlude', 'x', { dateInWorld: '812', afterSession: 'session-01' })).toThrow('no interludes');
+  });
+
+  it('sends + Prepare the wiki of the world, and a contradiction only to a step it has', async () => {
+    write('wiki/locations/mulino.md', '---\ntype: location\npg_known: false\n---\n\n# Mulino\nGira senza acqua.\n');
+    ingested();
+    const { n } = createItem('prepare', 'Il nord', {});
+    expect(buildContext(n, 'mulino')).toContain('Gira senza acqua.');
+    const target = async (file: string) => {
+      const state = loadStep(3);
+      saveStep({ ...state, inconsistencies: [{ id: 'i', file, quote: 'q', problem: 'p', proposedFix: 'f', severity: 'error', status: 'open' }] });
+      const res = await fix(new Request('http://x', { method: 'POST', body: '{"inconsistencyId":"i"}' }), { params: Promise.resolve({ n: '3' }) });
+      return [res.status, (await res.json()).targetStep, loadStep(3).inconsistencies[0].status];
+    };
+    expect(await target('raw/world-bible.md')).toEqual([200, 1, 'fixed']);
+    expect(await target('raw/worldbuilding/calendar.md')).toEqual([200, 12, 'fixed']);
+    expect(await target(createItem('prepare', 'Il sud', {}).file)).toEqual([200, n + 1, 'fixed']);
+    for (const none of ['raw/house-rules.md', 'raw/worldbuilding/places.md', 'raw/worldbuilding/starting-point.md', 'output/fronts.md']) {
+      expect(await target(none)).toEqual([200, null, 'open']);
+    }
   });
 
   it('writes the calendar, and its months in the wiki only after the ingest', () => {

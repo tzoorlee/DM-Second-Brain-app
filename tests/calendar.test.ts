@@ -18,10 +18,19 @@ describe('calendar', () => {
   });
 
   it('takes lines written by hand and drops what would break the format', () => {
-    const { entries } = parseCalendar('## Months\n1. Brumaio\n2) no\n- Nevoso: 1 day\n\ntext\n');
+    const { entries } = parseCalendar('## Months (nostri)\n1. Brumaio\n2) no\n- Nevoso – 1 day\n- In winter: nobody travels\n\ntext\n');
     expect(entries).toEqual([{ name: 'Brumaio', also: '', days: 30, every: 1 }, { name: 'Nevoso', also: '', days: 1, every: 1 }]);
     const odd = writeCalendar({ ...EMPTY_CALENDAR, entries: [{ name: 'A (b): c\nd', also: '', days: 30, every: 1 }, { name: ' ', also: '', days: 30, every: 1 }] });
     expect(parseCalendar(odd).entries.map(e => e.name)).toEqual(['A b c d']);
+  });
+
+  it('keeps what else the DM wrote in the file', () => {
+    const draft = 'Intro.\n\n## Year\n- **Era**: x\nA note.\n\n## Months (mine)\n1. Brumaio\n- In winter: nobody travels\n\n## Festivals\n- Lanterne\n';
+    const next = writeCalendar({ ...parseCalendar(draft), year: '812' }, draft);
+    for (const kept of ['Intro.', 'A note.', '- In winter: nobody travels', '## Festivals\n- Lanterne']) expect(next).toContain(kept);
+    expect(next).toContain('- **Current year**: 812\n');
+    expect(next).toContain('## Months\n1. Brumaio: 30 days\n');
+    expect(writeCalendar(parseCalendar(next), next)).toBe(next);
   });
 
   it('warns of a date the calendar does not have', () => {

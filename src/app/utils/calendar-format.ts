@@ -41,25 +41,50 @@ export const HARPTOS: Calendar = {
 // Brackets and colons separate the parts of a line
 const clean = (text: string) => text.replace(/[():\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
 
-const ENTRY = /^(?:\d+\.|-)\s+([^():]+?)\s*(?:\(([^)]*)\))?\s*:\s*(?:(\d{1,3}) days?|festival(?:, every (\d{1,3}) years)?)\s*$/;
-const LIST = /^\s*(?:\d+\.|-)\s+(.+)$/;
+const ENTRY = /^(?:\d+\.|-)\s+([^():]+?)\s*(?:\(([^)]*)\))?\s*(?::|\s[–—-]\s)\s*(?:(\d{1,3}) days?|festival(?:, every (\d{1,3}) years)?)\s*$/;
+// Written by hand, "3. Brumaio": a month of 30 days
+const BARE = /^\d+\.\s+([^():\d]+?)\s*$/;
+
+// Lines in no known form are the DM's notes: left alone, and no month
+function entryOf(line: string): CalendarEntry | null {
+  const m = ENTRY.exec(line.trim());
+  if (m) return { name: m[1], also: m[2]?.trim() ?? '', days: m[3] ? Number(m[3]) : null, every: Number(m[4] ?? 1) || 1 };
+  const name = BARE.exec(line.trim())?.[1];
+  return name ? { name, also: '', days: 30, every: 1 } : null;
+}
+
+const YEAR_LINE = /^- \*\*(Era|Current year|Weekdays)\*\*:/;
+
+// "## Months (of the valley)" is the months too
+const partsOf = (text: string) => text.replace(/\r\n/g, '\n').split(/^(?=## )/m);
+const headed = (word: string) => new RegExp(`^## ${word}\\b`, 'i');
+const bodyOf = (text: string, word: string) => (partsOf(text).find(p => headed(word).test(p)) ?? '').split('\n').slice(1);
 
 export function parseCalendar(text: string): Calendar {
-  const { Year, Months } = getSections(text, [...CALENDAR_HEADINGS]);
-  const field = (label: string) => new RegExp(`^- \\*\\*${label}\\*\\*:[ \\t]*(.*)$`, 'm').exec(Year)?.[1].trim() ?? '';
-  const entries = Months.split('\n').flatMap((line): CalendarEntry[] => {
-    const m = ENTRY.exec(line.trim());
-    if (m) return [{ name: m[1], also: m[2]?.trim() ?? '', days: m[3] ? Number(m[3]) : null, every: Number(m[4] ?? 1) || 1 }];
-    // Written by hand, "3. Brumaio": a month of 30 days
-    const name = clean(LIST.exec(line)?.[1] ?? '');
-    return name ? [{ name, also: '', days: 30, every: 1 }] : [];
-  });
+  const year = bodyOf(text, 'Year').join('\n');
+  const field = (label: string) => new RegExp(`^- \\*\\*${label}\\*\\*:[ \\t]*(.*)$`, 'm').exec(year)?.[1].trim() ?? '';
   return {
     era: field('Era'),
     year: field('Current year'),
-    weekdays: field('Weekdays').split(',').map(d => d.trim()).filter(Boolean),
-    entries,
+    weekdays: splitWeekdays(field('Weekdays')),
+    entries: bodyOf(text, 'Months').map(entryOf).filter(e => e !== null),
   };
+}
+
+export const splitWeekdays = (text: string) => text.split(',').map(d => d.trim()).filter(Boolean);
+
+// Puts `lines` in place of those `mine` finds under "## <word>", and keeps the others after them
+function fill(parts: string[], heading: RegExp, word: string, lines: string, mine: (line: string) => boolean): void {
+  const at = parts.findIndex(p => heading.test(p));
+  if (at === -1) {
+    const secrets = parts.findIndex(p => p.startsWith('## Secrets'));
+    const where = secrets === -1 ? parts.length : secrets;
+    if (where > 0) parts[where - 1] = parts[where - 1].replace(/\n*$/, '\n\n');
+    parts.splice(where, 0, `## ${word}\n${lines}${where < parts.length ? '\n' : ''}`);
+    return;
+  }
+  const kept = parts[at].split('\n').slice(1).filter(l => !mine(l)).join('\n').replace(/^\n+|\n+$/g, '');
+  parts[at] = `## ${word}\n${lines}${kept ? `\n${kept}\n` : ''}${at < parts.length - 1 ? '\n' : ''}`;
 }
 
 function monthLines(entries: CalendarEntry[]): string {
@@ -76,14 +101,16 @@ function monthLines(entries: CalendarEntry[]): string {
 
 const line = (text: string) => text.replace(/[\r\n]+/g, ' ').trim();
 
-export function writeCalendar(calendar: Calendar): string {
-  return `## Year
-- **Era**: ${line(calendar.era)}
+// The draft with this calendar in it. What else the DM wrote there stays.
+export function writeCalendar(calendar: Calendar, draft = ''): string {
+  const parts = draft.trim() ? partsOf(draft) : ['## Year\n', '## Months\n'];
+  const year = `- **Era**: ${line(calendar.era)}
 - **Current year**: ${line(calendar.year)}
 - **Weekdays**: ${calendar.weekdays.map(line).filter(Boolean).join(', ')}
-
-## Months
-${monthLines(calendar.entries)}`;
+`;
+  fill(parts, headed('Year'), 'Year', year, l => YEAR_LINE.test(l));
+  fill(parts, headed('Months'), 'Months', monthLines(calendar.entries), l => entryOf(l) !== null);
+  return parts.join('');
 }
 
 // What a field for a date offers and checks against
@@ -113,15 +140,7 @@ export function hasMonths(page: string, calendar: Calendar): boolean {
 // Puts the months in wiki/world/calendar.md, which is born with those of Harptos. The rest
 // of the page, its Secrets too, stays as it is.
 export function withMonths(page: string, calendar: Calendar): string {
-  const block = monthsBlock(calendar);
-  const parts = page.replace(/\r\n/g, '\n').split(/^(?=## )/m);
-  const at = parts.findIndex(p => /^## (Months|Mesi)\b/i.test(p));
-  if (at !== -1) parts[at] = `${block}\n`;
-  else {
-    const secrets = parts.findIndex(p => p.startsWith('## Secrets'));
-    const where = secrets === -1 ? parts.length : secrets;
-    if (where > 0) parts[where - 1] = parts[where - 1].replace(/\n*$/, '\n\n');
-    parts.splice(where, 0, `${block}\n`);
-  }
+  const parts = partsOf(page);
+  fill(parts, /^## (Months|Mesi)\b/i, 'Months', monthLines(calendar.entries), l => /^(\d+\.|-)\s/.test(l));
   return parts.join('').replace(/\n*$/, '\n');
 }

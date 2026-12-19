@@ -18,7 +18,7 @@ import { beforeFrontsSaved } from './fronts';
 import { keepFrontMarks, parseFronts } from './fronts-format';
 import { inheritedContext } from './studio-inherited';
 import { Inconsistency, listSteps, loadStep, Proposal, saveStep, StepState } from './studio-state';
-import { campaignHasSessions, FRONTS_FILE, getStep, keepsMarks, readStepContent, stepCount, stepHasMaps, stepNumber, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent } from './studio-steps';
+import { campaignHasSessions, FRONTS_FILE, getStep, isWorldbuildingClosed, keepsMarks, readStepContent, stepCount, stepHasMaps, stepNumber, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent } from './studio-steps';
 import { getCampaignRoot, isWorldOpen } from './vault';
 import { getField, getSections, replaceSections } from './worldbible';
 
@@ -265,7 +265,7 @@ export function buildContext(n: number, message: string, replacing = false): str
     parts.push(briefText(buildBrief(replacing ? message : loadStep(n).draft ?? readStepContent(n))));
     add('wiki/index.md', readIfExists('wiki/index.md'));
     for (const s of recapNumbers().slice(-2)) add(`Recap of session ${s}`, readRecap(s) ?? '');
-  } else if (campaignHasSessions()) {
+  } else if (campaignHasSessions() || isWorldbuildingClosed()) {
     add('wiki/index.md', readIfExists('wiki/index.md'));
     let hits = searchEntities(message, 'dm');
     if (hits.length === 0) {

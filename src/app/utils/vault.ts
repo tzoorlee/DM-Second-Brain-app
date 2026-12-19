@@ -205,7 +205,8 @@ export function getCampaignRoot(): string {
 // Told from the folder, so that VAULT_PATH on a world's vault works the same.
 export function isWorldOpen(): boolean {
   const root = getCampaignRoot();
-  return path.basename(root) === WORLD_VAULT && fs.existsSync(path.join(path.dirname(root), WORLD_MARKER_FILE));
+  // Its real name too: VAULT_PATH can spell it "World", or be a link to it
+  return [root, fs.realpathSync.native(root)].some(p => path.basename(p) === WORLD_VAULT && fs.existsSync(path.join(path.dirname(p), WORLD_MARKER_FILE)));
 }
 
 // Anything players could ask of a world finds nothing: it is the DM's alone
