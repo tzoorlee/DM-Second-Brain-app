@@ -12,6 +12,9 @@ export const MODE_KEY = 'dm-second-brain:mode';
 // A new tab starts in DM view; a value we don't know hides the secrets
 export const parseMode = (stored: string | null): SecretsMode => (stored === null || stored === 'dm' ? 'dm' : 'player');
 
+// A world has no players, so Player Safe shows nothing of it
+export const WORLD_PLAYER_SAFE = 'Player Safe · a world is for the DM only, so nothing is shown';
+
 const listeners = new Set<() => void>();
 // Used when the browser refuses storage
 let memory: SecretsMode | null = null;

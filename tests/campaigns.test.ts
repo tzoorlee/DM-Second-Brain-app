@@ -149,7 +149,9 @@ describe('listing and activating', () => {
     setActiveCampaign('alpha');
     expect(getCampaignsInfo()).toEqual({
       mode: 'campaigns-dir',
-      activeId: 'alpha',
+      active: { world: null, campaign: 'alpha' },
+      worldTitle: null,
+      worlds: [],
       activeTitle: 'Alpha',
       campaigns: [
         { id: 'alpha', title: 'Alpha', vaultFormat: 1, supported: true },
@@ -161,12 +163,12 @@ describe('listing and activating', () => {
   it('getCampaignsInfo without an open campaign', () => {
     const dir = setup();
     makeCampaign(dir, 'alpha');
-    expect(getCampaignsInfo()).toMatchObject({ mode: 'campaigns-dir', activeId: null, activeTitle: null });
+    expect(getCampaignsInfo()).toMatchObject({ mode: 'campaigns-dir', active: null, activeTitle: null });
   });
 
   it('getCampaignsInfo in vault-path mode', () => {
     const root = makeCampaign(makeTempDir(), 'single', { index: '# Single — Index' });
     process.env.VAULT_PATH = root;
-    expect(getCampaignsInfo()).toEqual({ mode: 'vault-path', activeId: null, activeTitle: 'Single', campaigns: [] });
+    expect(getCampaignsInfo()).toEqual({ mode: 'vault-path', active: null, activeTitle: 'Single', worldTitle: null, worlds: [], campaigns: [] });
   });
 });

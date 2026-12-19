@@ -12,7 +12,7 @@ export interface StepSummary {
   position: number;
   id: string;
   title: string;
-  kind: 'worldbible' | 'file' | 'worldbuilding' | 'srd' | 'summary' | 'inherited' | 'fronts';
+  kind: 'worldbible' | 'file' | 'worldbuilding' | 'srd' | 'summary' | 'inherited' | 'fronts' | 'calendar';
   status: StepState['status'];
   usage: StepState['usage'];
 }
@@ -39,7 +39,13 @@ export interface StudioOverview {
   inheritedFrom: { id: string; title: string } | null;
   inheritedIngestCommand: string | null;
   items: ItemSummary[];
+  // A world is open, and not a campaign
+  world: boolean;
   hasSessions: boolean;
+  canPrepare: boolean;
+  // The world's design is in its wiki: Worldbuilding can't change any more
+  worldbuildingClosed: boolean;
+  dateNames: string[];
   published: boolean;
   rulesEdition: string | null;
   ingestCommand: string;

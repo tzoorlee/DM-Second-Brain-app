@@ -359,7 +359,7 @@ describe('Studio AI', () => {
 
   it('treats the hook and truths as text the players read', async () => {
     const system = buildSystem(10).map(b => b.text).join('\n');
-    expect(system).toContain('Current step: 9 of 11');
+    expect(system).toContain('Current step: 10 of 12');
     expect(system).toContain('The players read');
     const systems: string[] = [];
     const model = new FakeModel([]);

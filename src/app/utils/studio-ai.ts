@@ -13,13 +13,13 @@ import { AREA_KINDS, GROUNDS, LINE_KINDS, MARKS } from './region/geography';
 import { lockStudioMaps } from './atlas';
 import { getEntity, searchEntities } from './search';
 import { readRecap, recapNumbers } from './session-plan';
-import { COHERENCE_SYSTEM, FRONTS_COHERENCE, FRONTS_RULE, ITEM_BRIEFS, KEPT_RULE, PLAN_COHERENCE, STEP_BRIEFS, STUDIO_ROLE, TRUTHS_COHERENCE } from './studio-prompts';
+import { briefFor, COHERENCE_SYSTEM, FRONTS_COHERENCE, FRONTS_RULE, KEPT_RULE, PLAN_COHERENCE, STUDIO_ROLE, TRUTHS_COHERENCE, WORLD_RULE } from './studio-prompts';
 import { beforeFrontsSaved } from './fronts';
 import { keepFrontMarks, parseFronts } from './fronts-format';
 import { inheritedContext } from './studio-inherited';
 import { Inconsistency, listSteps, loadStep, Proposal, saveStep, StepState } from './studio-state';
-import { campaignHasSessions, FRONTS_FILE, getStep, keepsMarks, readStepContent, stepHasMaps, stepNumber, STUDIO_STEPS, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent } from './studio-steps';
-import { getCampaignRoot } from './vault';
+import { campaignHasSessions, FRONTS_FILE, getStep, keepsMarks, readStepContent, stepCount, stepHasMaps, stepNumber, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent } from './studio-steps';
+import { getCampaignRoot, isWorldOpen } from './vault';
 import { getField, getSections, replaceSections } from './worldbible';
 
 type BetaMessage = Anthropic.Beta.Messages.BetaMessage;
@@ -135,7 +135,7 @@ export const STUDIO_TOOLS: Tool[] = [
 // any section (null) for whole-file steps. Steps without a draft own nothing.
 export function ownedSections(n: number): string[] | null {
   const step = getStep(n);
-  if (step.kind === 'worldbible' || step.kind === 'session') return step.headings!;
+  if (step.kind === 'worldbible' || step.kind === 'session' || step.kind === 'calendar') return step.headings!;
   if (step.kind === 'worldbuilding') return [...WORLDBUILDING_TOPICS];
   if (step.kind === 'file' || step.kind === 'prepare' || step.kind === 'interlude' || step.kind === 'inherited' || step.kind === 'fronts') return null;
   return [];
@@ -178,14 +178,16 @@ const ITEM_NAMES = { prepare: 'Prepare', interlude: 'Interlude', session: 'Sessi
 export function buildSystem(n: number): TextBlockParam[] {
   const step = getStep(n);
   const itemKind = step.kind === 'prepare' || step.kind === 'interlude' || step.kind === 'session' ? step.kind : null;
-  const brief = itemKind ? ITEM_BRIEFS[itemKind] : STEP_BRIEFS[n];
+  const world = isWorldOpen();
+  const brief = briefFor(n, itemKind, world);
   const owned = ownedSections(n);
   const lines = [
     itemKind
       ? `Current task: ${ITEM_NAMES[itemKind]} — "${step.title}" (${step.file}).`
       : n === 0
         ? `Current step: Inherited world (before step 1) — ${step.file}.`
-        : `Current step: ${stepNumber(n)} of ${STUDIO_STEPS.length} — ${step.title}.`,
+        : `Current step: ${stepNumber(n)} of ${stepCount()} — ${step.title}.`,
+    ...(world ? [WORLD_RULE] : []),
     `Goal: ${brief.goal}`,
     owned === null
       ? 'The draft is a whole file: you may propose any of its "## " sections.'
@@ -228,7 +230,7 @@ export function buildContext(n: number, message: string, replacing = false): str
   // Files the step itself rewrites, left out when checking its new draft
   const replaced = (rel: string) =>
     replacing &&
-    (((step.kind === 'file' || step.kind === 'prepare' || step.kind === 'interlude' || step.kind === 'inherited') && rel === step.file) ||
+    (((step.kind === 'file' || step.kind === 'prepare' || step.kind === 'interlude' || step.kind === 'inherited' || step.kind === 'calendar') && rel === step.file) ||
       (step.kind === 'worldbuilding' && WORLDBUILDING_TOPICS.some(t => rel === `raw/worldbuilding/${t.toLowerCase()}.md`)));
   if (!replaced('raw/house-rules.md')) add('raw/house-rules.md', readIfExists('raw/house-rules.md'));
   const wb = path.join(getCampaignRoot(), 'raw', 'worldbuilding');

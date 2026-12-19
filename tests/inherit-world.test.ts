@@ -91,7 +91,7 @@ describe('a new campaign from the world of another', () => {
     const { id } = await createCampaign('The Second Age', fixture, { from: 'silverbrook', copyHouseRules: false });
     process.env.CAMPAIGNS_DIR = dir;
     expect(inheritedFrom()).toEqual({ id: 'silverbrook', title: 'Silverbrook Campaign' });
-    expect(studioSteps().map(s => s.n)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 9]);
+    expect(studioSteps().map(s => s.n)).toEqual([0, 1, 2, 3, 4, 12, 5, 6, 7, 8, 10, 11, 9]);
     expect(getStep(0)).toMatchObject({ id: 'inherited', title: 'Inherited world', file: 'raw/worldbuilding/inherited-world.md' });
     expect(readStepContent(0)).toContain('## When');
     expect([1, 2, 3, 4, 5, 6, 7].map(n => loadStep(n).status)).toEqual(['todo', 'approved', 'approved', 'approved', 'todo', 'approved', 'todo']);
@@ -108,7 +108,7 @@ describe('a new campaign from the world of another', () => {
   it('a campaign made from the template has no inherited step', async () => {
     await createCampaign('Fresh', fixture);
     expect(inheritedFrom()).toBeNull();
-    expect(studioSteps().map(s => s.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 9]);
+    expect(studioSteps().map(s => s.n)).toEqual([1, 2, 3, 4, 12, 5, 6, 7, 8, 10, 11, 9]);
     expect(() => getStep(0)).toThrow();
   });
 

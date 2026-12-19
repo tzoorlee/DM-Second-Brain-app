@@ -39,12 +39,12 @@ describe('Studio state', () => {
   it('lists all steps', () => {
     saveStep({ ...loadStep(1), status: 'approved' });
     const steps = listSteps();
-    expect(steps.map(s => s.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 9]);
+    expect(steps.map(s => s.n)).toEqual([1, 2, 3, 4, 12, 5, 6, 7, 8, 10, 11, 9]);
     expect(steps[0].status).toBe('approved');
   });
 
   it('refuses a step number that does not exist', () => {
-    expect(() => loadStep(12)).toThrow();
+    expect(() => loadStep(13)).toThrow();
     expect(() => saveStep({ ...loadStep(1), n: 0 })).toThrow();
   });
 });

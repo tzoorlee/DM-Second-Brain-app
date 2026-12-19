@@ -6,7 +6,7 @@ import VaultSetup from './components/VaultSetup';
 import CampaignMenu from './components/CampaignMenu';
 import EntitySheet, { getCanonColor, ModeSwitch } from './components/EntitySheet';
 import { latestRequest } from './components/latest-request';
-import { readMode, SecretsMode } from './components/secrets-mode';
+import { readMode, SecretsMode, WORLD_PLAYER_SAFE } from './components/secrets-mode';
 import { fetchInMode, useWiki } from './components/useWiki';
 import type { EntitySummary } from './utils/search';
 import NotesPanel from './components/NotesPanel';
@@ -18,7 +18,7 @@ type PanelId = 'wiki' | 'sheet' | 'notes';
 
 // Answer of /api/vault: whether the configured campaign can be opened
 type VaultInfo =
-  | { ok: true; vaultFormat: number; warning?: string }
+  | { ok: true; vaultFormat: number; world?: boolean; warning?: string }
   | { ok: false; problem: string; message: string };
 
 // Distinct, lowercased values of a frontmatter field across the wiki.
@@ -37,9 +37,10 @@ export default function Dashboard() {
   const [vault, setVault] = useState<VaultInfo | null>(null);
   const [campaigns, setCampaigns] = useState<CampaignsInfo | null>(null);
   // "Manage campaigns…" or "+ New campaign" shows the campaign list over the dashboard
-  const [managing, setManaging] = useState<false | 'list' | 'new'>(false);
+  const [managing, setManaging] = useState<false | 'list' | 'new' | 'world'>(false);
 
   const ready = vault?.ok === true;
+  const worldOpen = vault?.ok === true && vault.world === true;
   const wiki = useWiki(ready, { onOpen: () => setActivePanel('sheet') });
   const { mode, entities: allEntities, entity: selectedEntity } = wiki;
   const dmMode = mode === 'dm';
@@ -82,7 +83,7 @@ export default function Dashboard() {
   }, [ready, searchQuery, selectedType, selectedCanon, selectedStatus, mode]);
 
   // A saved recap can come with new pages
-  const notes = useSessionNotes(ready, () => {
+  const notes = useSessionNotes(ready && !worldOpen, () => {
     wiki.reload();
     fetchResults();
   });
@@ -106,14 +107,14 @@ export default function Dashboard() {
   if (!vault) return null;
   if (!vault.ok) return <VaultSetup problem={vault.problem} message={vault.message} campaigns={campaigns} />;
   if (managing) {
-    return <VaultSetup campaigns={campaigns} focusNewCampaign={managing === 'new'} onBack={() => setManaging(false)} />;
+    return <VaultSetup campaigns={campaigns} focus={managing === 'list' ? undefined : managing} onBack={() => setManaging(false)} />;
   }
 
   return (
     <div className="dashboard-grid">
       {/* Shown only on narrow screens, where one panel fits at a time */}
       <nav className="mobile-tabs glass" aria-label="Panels">
-        {([['wiki', '📖 Wiki'], ['sheet', '🛡️ Sheet'], ['notes', '✍️ Notes']] as const).map(([id, label]) => (
+        {([['wiki', '📖 Wiki'], ['sheet', '🛡️ Sheet'], ['notes', worldOpen ? '🌍 World' : '✍️ Notes']] as const).map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -190,7 +191,7 @@ export default function Dashboard() {
           <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {results.length === 0 ? (
               <div style={{ color: 'var(--text-muted)', fontSize: '13px', textAlign: 'center', marginTop: '20px' }}>
-                {hasActiveFilters ? 'No pages match these filters.' : 'The wiki is empty so far.'}
+                {worldOpen && !dmMode ? WORLD_PLAYER_SAFE : hasActiveFilters ? 'No pages match these filters.' : 'The wiki is empty so far.'}
               </div>
             ) : (
               results.map((entity) => {
@@ -231,7 +232,7 @@ export default function Dashboard() {
           <Link href="/atlas" className="campaign-studio-link" style={{ marginLeft: 'auto' }}>Atlas</Link>
           <ModeSwitch wiki={wiki} />
         </div>
-        {!dmMode && <div className="mode-banner">Player Safe · DM secrets are hidden</div>}
+        {!dmMode && <div className="mode-banner">{worldOpen ? WORLD_PLAYER_SAFE : 'Player Safe · DM secrets are hidden'}</div>}
         <div className="panel-content" style={{ padding: '24px' }}>
           {selectedEntity ? (
             <EntitySheet wiki={wiki} from="dashboard" />
@@ -246,11 +247,23 @@ export default function Dashboard() {
       </section>
 
       {/* COLUMN 3: LIVE NOTE TAKER */}
-      <section className={panelClass('notes')} aria-label="Session note taker">
-        <NotesPanel notes={notes} entities={allEntities}>
-          <Link href="/table" className="campaign-studio-link">At the table</Link>
-        </NotesPanel>
-      </section>
+      {worldOpen ? (
+        <section className={panelClass('notes')} aria-label="The world">
+          <div className="panel-header"><h2 style={{ fontSize: '18px' }}>🌍 The world</h2></div>
+          <div className="panel-content world-panel">
+            <p>A world has no sessions and no players: it is yours alone. Its campaigns are where people play.</p>
+            <Link href="/studio" className="studio-ingest-link">Shape it in the World Studio →</Link>
+            <Link href="/atlas" className="studio-ingest-link">Draw its maps in the Atlas →</Link>
+            <Link href="/ingest" className="studio-ingest-link">Turn the design into wiki pages →</Link>
+          </div>
+        </section>
+      ) : (
+        <section className={panelClass('notes')} aria-label="Session note taker">
+          <NotesPanel notes={notes} entities={allEntities}>
+            <Link href="/table" className="campaign-studio-link">At the table</Link>
+          </NotesPanel>
+        </section>
+      )}
     </div>
   );
 }

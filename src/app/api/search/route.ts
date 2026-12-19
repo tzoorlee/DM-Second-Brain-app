@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { errorStatus } from '../../utils/vault';
+import { errorStatus, hiddenFromPlayers } from '../../utils/vault';
 import { searchEntities, SearchMode } from '../../utils/search';
 
 export async function GET(request: Request) {
@@ -8,6 +8,7 @@ export async function GET(request: Request) {
     const query = searchParams.get('q')?.trim() || '';
     // Anything other than an explicit DM request is treated as player-safe.
     const mode: SearchMode = searchParams.get('mode') === 'dm' ? 'dm' : 'player';
+    if (hiddenFromPlayers(mode)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const filter = (name: string) => searchParams.get(name)?.toLowerCase().trim() || undefined;
 
     const entities = searchEntities(query, mode, {

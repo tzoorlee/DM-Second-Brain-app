@@ -82,8 +82,8 @@ describe('Studio API', () => {
   it('GET /api/studio describes the steps and the AI', async () => {
     const body = await (await getStudio()).json();
     expect(body).toMatchObject({ aiAvailable: true, model: 'fake-model', hasSessions: false, published: true, rulesEdition: 'x' });
-    expect(body.steps).toHaveLength(11);
-    expect(body.steps.at(-1)).toMatchObject({ n: 9, id: 'summary', position: 11 });
+    expect(body.steps).toHaveLength(12);
+    expect(body.steps.at(-1)).toMatchObject({ n: 9, id: 'summary', position: 12 });
     expect(body.steps[0]).toMatchObject({ n: 1, id: 'basics', status: 'todo' });
     expect(body.ingestCommand).toBe(`cd '${root}' && claude "design ingest of raw/worldbuilding"`);
   });
@@ -202,7 +202,7 @@ describe('Studio API', () => {
   });
 
   it('rejects a bad step and answers 409 without a campaign', async () => {
-    expect((await getStepRoute(new Request('http://x'), ctx('12'))).status).toBe(400);
+    expect((await getStepRoute(new Request('http://x'), ctx('13'))).status).toBe(400);
     delete process.env.VAULT_PATH;
     expect((await getStudio()).status).toBe(409);
   });

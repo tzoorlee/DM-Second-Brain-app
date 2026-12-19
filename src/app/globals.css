@@ -2790,3 +2790,92 @@ button.city-label.dungeon-room:hover {
 .dungeon-lines .secret {
   color: #8a2b2b;
 }
+
+/* Worlds: what is open in the page headers, and campaigns listed under their world */
+.where {
+  font-size: 13px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.campaign-list.in-world {
+  max-height: none;
+  margin: 6px 0 0 18px;
+}
+
+.campaign-menu-world {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.campaign-menu-list button.in-world {
+  padding-left: 28px;
+}
+
+.world-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.date-warning {
+  color: var(--accent-gold);
+}
+
+/* The Calendar step */
+.calendar-start,
+.calendar-entries,
+.calendar-form .campaign-form-hint {
+  grid-column: 1 / -1;
+}
+
+.calendar-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.calendar-entries {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.calendar-entries li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.calendar-entries li > input {
+  flex: 1 1 110px;
+  min-width: 0;
+}
+
+.calendar-entries li.festival > input:first-child {
+  border-color: rgba(234, 179, 8, 0.45);
+}
+
+.calendar-form .calendar-number {
+  flex-direction: row;
+  align-items: center;
+}
+
+.calendar-number input {
+  width: 62px;
+}
+
+.calendar-buttons {
+  display: flex;
+  gap: 4px;
+}
+
+.calendar-buttons button {
+  padding: 4px 8px;
+}

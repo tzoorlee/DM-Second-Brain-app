@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { mapFor } from '../../utils/atlas';
-import { errorStatus } from '../../utils/vault';
+import { errorStatus, hiddenFromPlayers } from '../../utils/vault';
 import { getEntity, SearchMode } from '../../utils/search';
 
 // The map to open for the page. The page is still served when the atlas can't be read.
@@ -18,6 +18,7 @@ export async function GET(request: Request) {
     const relPath = searchParams.get('path');
     // Anything other than an explicit DM request is treated as player-safe.
     const mode: SearchMode = searchParams.get('mode') === 'dm' ? 'dm' : 'player';
+    if (hiddenFromPlayers(mode)) return NextResponse.json({ error: 'Entity not found or access denied' }, { status: 404 });
 
     if (!relPath) {
       return NextResponse.json({ error: 'Missing path parameter' }, { status: 400 });

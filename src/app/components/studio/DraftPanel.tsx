@@ -7,6 +7,7 @@ import { addClue } from '../../utils/plan-format';
 import { StepWithDraft, studioApi } from './api';
 import BasicsForm from './BasicsForm';
 import BriefPanel from './BriefPanel';
+import CalendarForm from './CalendarForm';
 import { playersText } from './pitch';
 import RulesChecklist from './RulesChecklist';
 
@@ -21,13 +22,15 @@ interface DraftPanelProps {
   // For session plans: what is on disk
   plan?: 'draft' | 'written' | 'played';
   aiAvailable: boolean;
+  isWorld: boolean;
+  dateNames: string[];
   onOpenItem: (n: number) => void;
   onChanged: () => void;
 }
 
 // The page remounts this panel (key) when the step changes; within a step the
 // panel keeps its own text and takes the server's draft after an accepted proposal
-export default function DraftPanel({ step, title, fileLabel, readOnly = false, ingestCommand, plan, aiAvailable, onOpenItem, onChanged }: DraftPanelProps) {
+export default function DraftPanel({ step, title, fileLabel, readOnly = false, ingestCommand, plan, aiAvailable, isWorld, dateNames, onOpenItem, onChanged }: DraftPanelProps) {
   // Written preparations and interludes can be ingested in the app
   const ingestId = idForItemFile(fileLabel);
   const [text, setText] = useState(step.draft);
@@ -136,7 +139,8 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
         <span className="studio-draft-file">{fileLabel}</span>
       </header>
 
-      {step.n === 1 && <div onBlur={saveOnBlur}><BasicsForm draft={text} onChange={edit} /></div>}
+      {step.n === 1 && <div onBlur={saveOnBlur}><BasicsForm draft={text} isWorld={isWorld} dateNames={dateNames} onChange={edit} /></div>}
+      {step.n === 12 && <div onBlur={saveOnBlur}><CalendarForm draft={text} onChange={edit} /></div>}
       {step.n === 5 && <div onBlur={saveOnBlur}><RulesChecklist draft={text} onChange={edit} /></div>}
 
       {plan && !readOnly && <BriefPanel draft={text} aiAvailable={aiAvailable} onReuse={reuse} onOpenItem={onOpenItem} onChanged={onChanged} />}

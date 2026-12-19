@@ -52,8 +52,15 @@ Rules for this interlude ingest:
 In the discussion: the pages you will create or touch, which facts the PCs know and which stay hidden, contradictions with the wiki, then your questions.`;
 }
 
-// `plan` is what planForIngest() lets through of the session's plan
-export function startMessage(source: SourceInfo, plan?: string | null): string {
+const CAMPAIGN_KNOWN = `- Every new page says pg_known: true or false (the app refuses it otherwise). Use true only for the PCs and for what any ordinary person of the starting area knows, such as the campaign hook and truths in the world-bible; when in doubt, false. Events, adventures and quests are always false. A page becomes public when the PCs meet it in a session.
+- A page with pg_known: true never links to a hidden page outside its Secrets.`;
+
+const WORLD_INGEST = 'This wiki is a WORLD, not a campaign: campaigns with different groups of players will be set in it later. It has no player characters, quests, adventures or sessions: do not create such pages, and do not write "the party" or "the PCs" in any page.';
+const WORLD_KNOWN = `- Every page you write says pg_known: false (the app refuses it otherwise): a world has no players, and each campaign decides what its own know.
+- What the people of the world don't know goes under "## Secrets (DM only)", as in a campaign.`;
+
+// `world`: what is open is a world. `plan` is what planForIngest() lets through of the session's plan
+export function startMessage(source: SourceInfo, plan?: string | null, world = false): string {
   if (source.kind === 'session') {
     const file = source.files[0];
     return `Ingest ${file}. Start with the discussion: who appeared, what changed, which threads moved.
@@ -70,18 +77,17 @@ A place's or a person's name is one of the things they may not have learned. Whe
   }
   if (source.kind === 'interlude') return interludeMessage(source);
   const where = source.kind === 'design' ? source.files[0] : 'raw/worldbuilding/';
-  return `Design ingest of ${source.files.join(', ')}. Start with the discussion.
+  return `Design ingest of ${source.files.join(', ')}. Start with the discussion.${world ? `\n\n${WORLD_INGEST}` : ''}
 
 Rules for this design ingest:
 - Every page you create is born with canon_status: prepared and first_seen: design (the app refuses new pages without them).
-- Every new page says pg_known: true or false (the app refuses it otherwise). Use true only for the PCs and for what any ordinary person of the starting area knows, such as the campaign hook and truths in the world-bible; when in doubt, false. Events, adventures and quests are always false. A page becomes public when the PCs meet it in a session.
-- A page with pg_known: true never links to a hidden page outside its Secrets.
+${world ? WORLD_KNOWN : CAMPAIGN_KNOWN}
 - Do not date events as having happened: this is design, not history.
-- world/calendar.md: when the world-bible or the design describes the world's own calendar, write that one there instead of the template's. Otherwise leave it as it is.
+- world/calendar.md: when raw/worldbuilding/calendar.md lists months, or the world-bible or the design describes the world's own calendar, write that one there instead of the template's, with its festivals and weekdays. Otherwise leave it as it is.
 - Do not write any part that contradicts an established page: list it in the discussion and again in the finish summary.
 - The log entry is exactly "## [design] design — <title> (${where})".
 
-In the discussion: the pages you will create or touch, which new ones the players will see, the contradictions with established pages, then your questions.`;
+In the discussion: the pages you will create or touch, ${world ? '' : 'which new ones the players will see, '}the contradictions with established pages, then your questions.`;
 }
 export const PROCEED_MESSAGE = 'Proceed: make all the changes now, then call finish.';
 export const CONTINUE_MESSAGE = 'Continue where you left off.';

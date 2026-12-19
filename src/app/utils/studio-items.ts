@@ -4,7 +4,8 @@ import { CampaignError } from './campaign-error';
 import { campaignIdFromName } from './campaigns';
 import { nextSessionNumber, planFile, readRecap } from './session-plan';
 import { campaignHasSessions, isIngested, ITEMS_FILE, readItems, resolveInCampaign, StudioItem, writeFileAtomic } from './studio-steps';
-import { getCampaignRoot } from './vault';
+import { isSourceIngested } from './ingest-sources';
+import { getCampaignRoot, isWorldOpen } from './vault';
 
 export type ItemStatus = 'draft' | 'written' | 'ingested' | 'played';
 
@@ -36,6 +37,7 @@ const saveItems = (items: StudioItem[]) => writeFileAtomic(resolveInCampaign(ITE
 
 // "+ Session": the next session's plan, one per session, before the first one too
 export function openSessionPlan(): StudioItem {
+  if (isWorldOpen()) throw new CampaignError('A world has no sessions: open one of its campaigns.', 409);
   const session = nextSessionNumber();
   const items = readItems();
   const existing = items.find(i => i.kind === 'session' && i.session === session);
@@ -45,15 +47,21 @@ export function openSessionPlan(): StudioItem {
   return item;
 }
 
+// A campaign prepares more once it is played, a world once its first design is in the wiki
+export const canPrepare = () => (isWorldOpen() ? isSourceIngested('design-initial') : campaignHasSessions());
+
 // A new preparation (raw/worldbuilding/<date>-<slug>.md) or interlude
-// (raw/interludes/<date>-<slug>.md). Both exist only once play has started.
+// (raw/interludes/<date>-<slug>.md, never in a world).
 export function createItem(
   kind: 'prepare' | 'interlude',
   title: string,
   extras: { dateInWorld?: string; afterSession?: string },
   today = new Date(),
 ): StudioItem {
-  if (!campaignHasSessions()) throw new CampaignError('Preparations and interludes start after your first session.', 409);
+  if (kind === 'interlude' && isWorldOpen()) throw new CampaignError('A world has no interludes: open one of its campaigns.', 409);
+  if (!canPrepare()) {
+    throw new CampaignError(isWorldOpen() ? 'Ingest the design of the world first: until then, its steps hold it.' : 'Preparations and interludes start after your first session.', 409);
+  }
   const name = title.replace(/\s+/g, ' ').trim();
   const slug = campaignIdFromName(name);
   if (!slug) throw new CampaignError('Give it a title with some letters or numbers.', 400);
