@@ -68,6 +68,20 @@ ${WORLD_KNOWN}
 
 In the discussion: for each fact, the pages you will create or touch; the contradictions; then your questions.`;
 
+const newsMessage = (file: string, latest: number) => `Ingest ${file}: dated facts that happened in the world this campaign is set in, because of another group of players, and that the DM accepted as true here. Read it with read_source. Start with the discussion.
+
+Rules for this ingest:
+- The player characters were elsewhere and know nothing of them yet. Every fact is hidden:
+  - on a page the players know, write it only under "## Secrets (DM only)", the last section, with its date. All the rest of that page, title and frontmatter too, stays word for word as it is (the app refuses it otherwise). When the fact changes the page's state or its status, say so in the Secrets;
+  - on a page they don't know, update its current state and its History / Chronology, with the date as written, in the order of the world's calendar. It stays pg_known: false.
+- "Pages" names the pages each fact is about, by file name. Where this campaign has no page with that name, create it with exactly that file name, in the folder of its type, with canon_status: established and pg_known: false. Create other pages only for someone or something a fact names and the DM will need.
+- Write only what the facts say. What this campaign's own wiki says stays true: where a fact disagrees with it, list it first, with both texts and dates, and ask. Until the DM answers, this campaign's text stays.
+- Some pages the players don't know may hold a fact already: they came with the world's own text. Leave those as they are, and don't ask about them. A chronology entry has the date alone, with no session.
+- The people who did it are "a group of adventurers", or what the fact calls them: never this campaign's player characters.${latest ? `\n- last_updated on the hidden pages you touch is session-${String(latest).padStart(2, '0')}, the last session.` : ''}
+- In index.md add only lines for new pages. The log entry is exactly "## [world] facts — <title> (${file})".
+
+In the discussion: for each fact, the pages you will create or touch and whether the players know them; the contradictions; then your questions.`;
+
 const CAMPAIGN_KNOWN = `- Every new page says pg_known: true or false (the app refuses it otherwise). Use true only for the PCs and for what any ordinary person of the starting area knows, such as the campaign hook and truths in the world-bible; when in doubt, false. Events, adventures and quests are always false. A page becomes public when the PCs meet it in a session.
 - A page with pg_known: true never links to a hidden page outside its Secrets.`;
 
@@ -99,7 +113,7 @@ A place's or a person's name is one of the things they may not have learned. Whe
 - public text anywhere else, index.md too, calls it what the PCs call it: [[file-name|what they call it]].${plan ? `\n\n${PLAN_REFERENCE}\n\n<session_plan>\n${plan}\n</session_plan>` : ''}`;
   }
   if (source.kind === 'interlude') return interludeMessage(source);
-  if (source.kind === 'facts') return factsMessage(source.files[0]);
+  if (source.kind === 'facts') return world ? factsMessage(source.files[0]) : newsMessage(source.files[0], latestIngestedSession());
   const where = source.kind === 'design' ? source.files[0] : 'raw/worldbuilding/';
   return `Design ingest of ${source.files.join(', ')}. Start with the discussion.${world ? `\n\n${WORLD_INGEST}` : inWorld && source.kind === 'design-initial' ? inWorldRules(inWorld.when) : ''}
 

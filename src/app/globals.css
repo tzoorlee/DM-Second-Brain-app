@@ -3006,3 +3006,7 @@ button.city-label.dungeon-room:hover {
   opacity: 0.5;
   cursor: default;
 }
+
+.world-changes section + h2 {
+  margin-top: 28px;
+}

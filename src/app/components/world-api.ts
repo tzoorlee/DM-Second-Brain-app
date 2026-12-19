@@ -1,13 +1,20 @@
 import type { WorldNews } from '../api/world/route';
 import type { FactInput, FactsView, FactView } from '../utils/world-facts';
 import type { WorldChange } from '../utils/world-link';
+import type { NewsAnswer, NewsFact } from '../utils/world-news';
 
-export type { FactsView, FactView, WorldChange, WorldNews };
+export type { FactsView, FactView, NewsAnswer, NewsFact, WorldChange, WorldNews };
 
 // Asks what the world changed, or answers one change. Only from DM view.
 export async function worldNews(answer?: { kind: 'page' | 'map'; id: string; stamp: string; choice: 'mine' | 'world' | 'text'; text?: string }): Promise<WorldNews> {
   return post('/api/world', { ...answer });
 }
+
+// The answer to a fact another group brought
+export const answerFact = (campaign: string | null, fact: string, answer: NewsAnswer) => post<WorldNews>('/api/world', { campaign, fact, answer });
+
+// Writes the accepted facts for an ingest of this campaign
+export const writeFacts = (campaign: string | null) => post<{ source: string }>('/api/world', { campaign, write: true });
 
 async function post<T>(url: string, what: object): Promise<T> {
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'dm', ...what }) });

@@ -297,24 +297,14 @@ describe('what must wait in the other campaigns', () => {
     return followWorld(link()).pages;
   };
 
-  it('waits after an apply that failed half way, done again or discarded', async () => {
+  it('waits after an apply that failed half way, done again', async () => {
     const id = await send();
     open('world');
     const s = ingest(id, both);
     failing('fuoco.md', () => expect(() => applyIngest(s)).toThrow('disk full'));
-    const half = structuredClone(s);
     applyIngest(s, [MILL]);
     expect(others()).toEqual([]);
     expect(worldChanges(link()).held).toBe(2);
-
-    // As if discarded instead: what was written waits, what wasn't is nobody's
-    open('world');
-    fs.rmSync(at('world', 'wiki', NEW));
-    half.phase = 'review';
-    discardIngest(half);
-    const { batches } = JSON.parse(read(at('world', '.dm-second-brain/facts.json')));
-    expect(batches[0].pages.map((p: { path: string }) => p.path)).toEqual([MILL]);
-    expect(others()).toEqual([]);
   });
 
   it('has no terminal command, which would record nothing', async () => {

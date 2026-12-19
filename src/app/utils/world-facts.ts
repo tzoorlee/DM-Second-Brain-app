@@ -12,7 +12,7 @@ import { writeFileAtomic } from './studio-steps';
 import { getCampaignRoot } from './vault';
 import { wikiFilesIn } from './wiki';
 import { factsFileOf, factsFilesOf, isFactsIdTaken, readBatches, SentFact, writeFactsFile } from './world-batches';
-import { checkWorld, openWorld, readGiven, WorldLink } from './world-link';
+import { checkWorld, newsOf, openWorld, readGiven, WorldLink } from './world-link';
 import { MapToBring, mapsToBring } from './world-maps';
 
 // "Bring to the world": what was played becomes dated facts, of which the DM chooses the ones
@@ -175,7 +175,7 @@ function lookPrompt(l: WorldLink, state: State, sources: ReturnType<typeof dueIn
     `### The world's index (${l.title})\n${read(l.world, 'wiki/index.md')}`,
     `### The world's calendar\n${read(l.world, 'raw/worldbuilding/calendar.md') || '(none)'}`,
     `### Player characters, never to be named\n${pcs.length ? pcs.map(n => `- ${n}`).join('\n') : '(none)'}`,
-    `### Facts the DM already has, not to be proposed again\n${state.facts.map(f => `- ${f.date}: ${f.text}`).join('\n') || '(none)'}`,
+    `### Facts the DM already has, not to be proposed again\n${[...state.facts, ...newsOf(l).facts].map(f => `- ${f.date}: ${f.text}`).join('\n') || '(none)'}`,
     `### The log, with the dates of these sessions\n${log.join('\n') || '(none)'}`,
     ...playedPages(l, ids),
     ...sources.map(s => `### NEW: ${s.title} (${s.files[0]})\n${read(l.campaign, s.files[0])}`),

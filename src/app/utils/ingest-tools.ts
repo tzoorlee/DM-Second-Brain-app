@@ -11,6 +11,7 @@ import { searchEntities } from './search';
 import { isDmSecretsHeading } from './secrets';
 import { getCampaignRoot, isWorldOpen } from './vault';
 import { listWikiFiles } from './wiki';
+import { pageKey } from './world-link';
 
 // The tools the ingest agent works with. Reads see the staged pages over the real
 // wiki; writes only ever reach staging, after the checks below.
@@ -198,12 +199,24 @@ function interludeFieldsMissing(content: string): string | null {
 
 // An interlude adds hidden facts to a public page's Secrets; it never hides the page
 function hidesPublicPage(s: IngestState, from: string, to: string, content: string | null): string | null {
-  if (kindOf(s.id) !== 'interlude') return null;
+  if (kindOf(s.id) !== 'interlude' && kindOf(s.id) !== 'facts') return null;
   const before = originalOf(s, from);
   // Players never get a page that can't be parsed: repairing it may keep it hidden
   if (before.content !== null && !isReadable(before.content)) return null;
   if (playerView(before.path, before.content) === null || playerView(to, content) !== null) return null;
-  return `The players can already see ${before.path}: an interlude never hides it. Leave it public and write hidden facts under "## Secrets (DM only)".`;
+  return `The players can already see ${before.path}: this ingest never hides it. Leave it public and write hidden facts under "## Secrets (DM only)".`;
+}
+
+// The facts a campaign takes from its world happened out of its players' sight: what they read
+// stays word for word as it is
+function newsProblem(s: IngestState, from: string, to: string, content: string | null): string | null {
+  if (kindOf(s.id) !== 'facts' || isWorldOpen()) return null;
+  const before = originalOf(s, from);
+  const [was, now] = [playerView(before.path, before.content), playerView(to, content)];
+  if (now === null || (was !== null && pageKey(was) === pageKey(now))) return null;
+  return was === null
+    ? `The players don't know ${to}, and a fact from the world doesn't tell them: it needs pg_known: false.`
+    : `The players read ${to}, and they don't know of this yet: change only its "## Secrets (DM only)", and leave the rest, title and frontmatter too, word for word as it was.`;
 }
 
 const INTERLUDE_LOG = /^## \[[^\]]*\]\s*interlude\s*[—–-]/;
@@ -255,6 +268,8 @@ export function runTool(s: IngestState, name: string, input: Record<string, stri
         }
         const hides = isPage && hidesPublicPage(s, input.path, input.path, input.content);
         if (hides) return error(hides);
+        const tells = isPage && newsProblem(s, input.path, input.path, input.content);
+        if (tells) return error(tells);
         const months = calendarProblem(input.path, input.content);
         if (months) return error(months);
         const worldly = isPage && isWorldOpen() && worldPageProblem(input.content);
@@ -275,6 +290,7 @@ export function runTool(s: IngestState, name: string, input: Record<string, stri
       case 'move_page': {
         const hides = isWikiPath(input.from) && isWikiPath(input.to) && hidesPublicPage(s, input.from, input.to, readWikiPage(s, input.from));
         if (hides) return error(hides);
+        if (kindOf(s.id) === 'facts' && !isWorldOpen()) return error('Facts from the world move no page.');
         const moved = stageMove(s, input.from, input.to);
         if (!moved) return { content: `${input.to} is back where it was: no move left to apply.` };
         return { content: `Staged the move ${input.from} → ${input.to}.`, staged: moved };

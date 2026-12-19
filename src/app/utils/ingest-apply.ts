@@ -91,7 +91,7 @@ export function applyIngest(
   }
   for (const c of s.changes) if (keepTheirs.includes(c.path)) c.review = 'rejected';
 
-  const facts = kindOf(s.id) === 'facts';
+  const facts = kindOf(s.id) === 'facts' && isWorldOpen();
   if (facts) {
     if (!fs.existsSync(path.join(getCampaignRoot(), sourceFiles(s.id)[0]))) throw new CampaignError('The file of these facts is gone: discard this ingest.', 409);
     beforeFactsApplied(s.id, s.changes.filter(c => c.review === 'approved').flatMap(c => {
@@ -102,7 +102,9 @@ export function applyIngest(
   if (isWorldOpen()) movePages(s.changes.flatMap(c => (c.review === 'approved' && c.kind === 'moved' ? [{ from: c.from!, to: c.path }] : [])));
   const written: string[] = [];
   const moved: { from: string; to: string }[] = [];
-  for (const c of s.changes.filter(c => c.review === 'approved')) {
+  // The log last: its line says that all the rest is in
+  const approved = s.changes.filter(c => c.review === 'approved');
+  for (const c of [...approved.filter(c => c.path !== 'log.md'), ...approved.filter(c => c.path === 'log.md')]) {
     const content = readStaged(s, c.path);
     if (content === null) continue;
     writeFileAtomic(realFile(c.path), content);

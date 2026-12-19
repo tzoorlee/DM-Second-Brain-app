@@ -34,10 +34,11 @@ export default function WorldNotice({ onFollowed }: { onFollowed: () => void }) 
   if (!news) return null;
   const { pages, maps } = news.followed;
   const arrived = [pages.length ? countOf(pages.length, 'page') : '', maps.length ? countOf(maps.length, 'map') : ''].filter(Boolean).join(' and ');
-  if (!arrived && !news.changes.length && !news.problems.length && !news.toBring) return null;
+  if (!arrived && !news.changes.length && !news.problems.length && !news.toBring && !news.newsToLook) return null;
   return (
     <div className="vault-warning world-notice" role="status">
       {arrived && <span>{arrived} arrived from 🌍 {news.world}, hidden from the players.</span>}
+      {news.newsToLook > 0 && <Link href="/world">News from the world: {countOf(news.newsToLook, 'thing')} to look at →</Link>}
       {(news.changes.length > 0 || news.problems.length > 0) && (
         <Link href="/world">The world has changed: {countOf(news.changes.length + news.problems.length, 'thing')} to look at →</Link>
       )}
