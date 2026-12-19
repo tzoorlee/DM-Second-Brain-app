@@ -7,6 +7,8 @@ import { AROUND, drawInterior, floorFrames, INTERIOR_HEIGHT, INTERIOR_WIDTH, roo
 import { InteriorPlan, LEVEL_NAMES } from '../../utils/interior/plan';
 import { findRoom, moveRoom } from './interior-edit';
 import { fitWidth } from './geometry';
+import { fixedLabel, labelStyle, pinLabel, placeLabels } from './labels';
+import Leads from './Leads';
 import { placeNames } from './names';
 
 interface InteriorMapProps {
@@ -110,6 +112,9 @@ export default function InteriorMap({ plan, floor, selected, titleOf, isHidden, 
     return [{ ...r, box: onScreen, pin: onView([r.x, r.y]), text: `${r.name}${r.guess && !readOnly ? ' ?' : ''}` }];
   });
   const names = placeNames(rooms.filter(r => r.name && !r.page).map(r => ({ id: r.id, name: r.text, box: r.box })), { w: width, h: height });
+  const pinText = (r: (typeof rooms)[number]) => `${titleOf(r.page!)}${r.guess && !readOnly ? ' ?' : ''}`;
+  const pins = rooms.filter(r => r.page).map(r => ({ id: r.id, x: r.pin[0], y: r.pin[1], text: pinText(r) }));
+  const placed = placeLabels([...[...names].map(([id, n]) => fixedLabel(id, n, n.width, n.height)), ...pins.map(q => pinLabel(q.id, q, q.text, true, width))], { w: width, h: height });
   // A click anywhere in a room chooses it
   const roomAt = (e: React.PointerEvent): string | null => {
     const floor = built.find(f => f.id === frame?.id);
@@ -138,19 +143,20 @@ export default function InteriorMap({ plan, floor, selected, titleOf, isHidden, 
               style={{ width: whole, height: (whole * INTERIOR_HEIGHT) / INTERIOR_WIDTH, left: -(whole * view.x) / 100, top: -((whole * INTERIOR_HEIGHT) / INTERIOR_WIDTH) * (view.y / 100) }}
               dangerouslySetInnerHTML={picture}
             />
+            <Leads places={pins} placed={placed} sheet={{ w: width, h: height }} />
             {rooms.map(r =>
               r.page ? (
                 <button
                   key={r.id}
                   type="button"
-                  className={`atlas-pin above${isHidden(r.page) ? ' hidden-pin' : ''}${r.id === selected ? ' selected' : ''}${r.x > 85 ? ' flip' : ''}`}
-                  style={{ left: `${r.pin[0]}%`, top: `${r.pin[1]}%` }}
+                  className={`atlas-pin above${isHidden(r.page) ? ' hidden-pin' : ''}${r.id === selected ? ' selected' : ''}`}
+                  style={{ left: `${r.pin[0]}%`, top: `${r.pin[1]}%`, ...labelStyle(placed.get(r.id)) }}
                   aria-pressed={r.id === selected}
                   title={isHidden(r.page) ? 'Hidden from players' : undefined}
                   {...handle(r.id)}
                 >
                   <i aria-hidden="true" />
-                  <span>{titleOf(r.page)}{r.guess && !readOnly ? ' ?' : ''}</span>
+                  <span>{pinText(r)}</span>
                 </button>
               ) : (r.name || !readOnly) && (
                 <button

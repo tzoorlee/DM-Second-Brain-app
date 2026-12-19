@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { drawRegion, HEIGHT, outlines, WIDTH } from '../../utils/region/draw';
 import { Geography, linePoints, placeKey, Point } from '../../utils/region/geography';
 import { fitWidth } from './geometry';
+import { labelStyle, pinLabel, placeLabels } from './labels';
+import Leads from './Leads';
 import { insertPoint, moveArea, movePlace, movePoint, noPage, pointsOf, removePoint } from './region-edit';
 
 interface RegionMapProps {
@@ -85,6 +87,10 @@ export default function RegionMap({ geography, selected, titleOf, isHidden, read
   };
 
   const width = fitWidth(box, { w: WIDTH, h: HEIGHT });
+  const height = (width * HEIGHT) / WIDTH;
+  const textOf = (p: Geography['places'][number]) => `${p.page ? titleOf(p.page) : noPage(p.mark)}${p.guess && !readOnly ? ' ?' : ''}`;
+  // No name over another: they settle once what moves is let go
+  const placed = placeLabels(geography.places.map(p => pinLabel(placeKey(p), p, textOf(p), true, width)), { w: width, h: height });
   const area = g.areas.find(a => a.id === selected);
   const line = g.lines.find(l => l.id === selected);
   const points = selected && !readOnly ? pointsOf(g, selected) : [];
@@ -97,7 +103,7 @@ export default function RegionMap({ geography, selected, titleOf, isHidden, read
 
   return (
     <div ref={boxRef} className="atlas-map land-box" onPointerDown={() => onSelect(null)}>
-      <div ref={sheetRef} className="land-sheet" style={{ width, height: (width * HEIGHT) / WIDTH }}>
+      <div ref={sheetRef} className="land-sheet" style={{ width, height }}>
         <div className="land-picture" dangerouslySetInnerHTML={picture} />
         {!readOnly && (
           <svg className="land-shapes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -122,6 +128,7 @@ export default function RegionMap({ geography, selected, titleOf, isHidden, read
             {area && <path d={path(shapes[area.id], true)} className="land-chosen" />}
           </svg>
         )}
+        <Leads places={g.places.map(p => ({ id: placeKey(p), x: p.x, y: p.y }))} placed={placed} sheet={{ w: width, h: height }} />
         {g.places.map(p => {
           const key = placeKey(p);
           const hidden = p.page !== null && isHidden(p.page);
@@ -133,8 +140,8 @@ export default function RegionMap({ geography, selected, titleOf, isHidden, read
             <button
               key={key}
               type="button"
-              className={`atlas-pin above${hidden ? ' hidden-pin' : ''}${key === selected ? ' selected' : ''}${p.x > 85 ? ' flip' : ''}`}
-              style={{ left: `${p.x}%`, top: `${p.y}%` }}
+              className={`atlas-pin above${hidden ? ' hidden-pin' : ''}${key === selected ? ' selected' : ''}`}
+              style={{ left: `${p.x}%`, top: `${p.y}%`, ...labelStyle(placed.get(key)) }}
               aria-pressed={key === selected}
               title={hidden ? 'Hidden from players' : undefined}
               onPointerDown={e => {
@@ -147,7 +154,7 @@ export default function RegionMap({ geography, selected, titleOf, isHidden, read
               onKeyDown={arrows(move)}
             >
               <i aria-hidden="true" />
-              <span>{p.page ? titleOf(p.page) : noPage(p.mark)}{p.guess && !readOnly ? ' ?' : ''}</span>
+              <span>{textOf(p)}</span>
             </button>
           );
         })}

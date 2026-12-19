@@ -5,7 +5,7 @@ import { isDmSecretsHeading, splitDmSecrets } from '../utils/secrets';
 // use (headings, lists, quotes, rules, bold/italic/code, [[wikilinks]]) and
 // nothing more, so no markdown dependency is needed.
 
-interface LinkProps {
+export interface LinkProps {
   // Returns the page path for a [[target]], or undefined if no visible page matches
   resolveLink: (target: string) => string | undefined;
   onOpenLink: (relativePath: string) => void;

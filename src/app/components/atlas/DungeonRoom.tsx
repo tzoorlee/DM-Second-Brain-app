@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import type { PageLine } from '../../utils/dungeon/lines';
 import { DungeonPlan, DungeonPlay, roomsOf } from '../../utils/dungeon/plan';
-import type { PlayChange } from '../../utils/dungeon/play';
+import { isApart, PlayChange } from '../../utils/dungeon/play';
+import { LinkProps, WikiInline } from '../WikiMarkdown';
 import { atlasApi } from './api';
 
 interface DungeonRoomProps {
@@ -14,16 +15,21 @@ interface DungeonRoomProps {
   play: DungeonPlay;
   room: string;
   busy: boolean;
+  // For the links in the page's lines
+  links: LinkProps;
   titleOf: (page: string) => string;
   onPlay: (change: PlayChange, show: boolean) => void;
   onOpenPage: (page: string) => void;
   onClose: () => void;
 }
 
+// A list item without its bullet, on one line: the page wraps where it likes
+const lineText = (text: string) => text.replace(/^\s*[-*+]\s+/, '').replace(/\s*\n\s*/g, ' ');
+
 const word = (kind: string) => kind.replace(/-/g, ' ');
 
 // At the table: what the dungeon's page says about the room clicked, and what the party did
-export default function DungeonRoom({ mapId, page, plan, play, room, busy, titleOf, onPlay, onOpenPage, onClose }: DungeonRoomProps) {
+export default function DungeonRoom({ mapId, page, plan, play, room, busy, links, titleOf, onPlay, onOpenPage, onClose }: DungeonRoomProps) {
   const [lines, setLines] = useState<{ room: string; lines: PageLine[]; page: string | null; error: string } | null>(null);
   const r = roomsOf(plan).find(q => q.id === room);
 
@@ -43,6 +49,7 @@ export default function DungeonRoom({ mapId, page, plan, play, room, busy, title
   const known = play.known.includes(r.id);
   const found = play.found.includes(r.id);
   const secretWays = plan.ways.filter(w => w.secret && (w.from === r.id || w.to === r.id));
+  const apart = isApart(play, plan, r.id);
   const nameOf = (id: string) => {
     const q = roomsOf(plan).find(x => x.id === id);
     return q ? q.name || word(q.kind) : id;
@@ -98,6 +105,7 @@ export default function DungeonRoom({ mapId, page, plan, play, room, busy, title
               </li>
             ))}
           </ul>
+          {apart && <p className="atlas-hint">Players see this room apart from the others: tick the way the party came by.</p>}
         </>
       )}
 
@@ -112,7 +120,7 @@ export default function DungeonRoom({ mapId, page, plan, play, room, busy, title
             <section key={i}>
               {g.heading && <h4>{g.heading}</h4>}
               {g.lines.map((line, k) => (
-                <p key={k} className={line.secret ? 'secret' : undefined}>{line.text}</p>
+                <p key={k} className={line.secret ? 'secret' : undefined}><WikiInline text={lineText(line.text)} {...links} /></p>
               ))}
             </section>
           ))}

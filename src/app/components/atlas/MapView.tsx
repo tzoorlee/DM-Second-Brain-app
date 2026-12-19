@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { AtlasView, MapView as MapData, PinView } from '../../utils/atlas';
 import type { SecretsMode } from '../secrets-mode';
 import { imageUrl } from './api';
+import { districtLabel, fixedLabel, labelStyle, pinLabel, placeLabels } from './labels';
+import Leads from './Leads';
 import { placeNames } from './names';
 import { clampZoom, fitWidth, nudge, scrollAfterZoom, toPercent } from './geometry';
 
@@ -41,12 +43,17 @@ const pointIn = (sheet: HTMLElement, e: { clientX: number; clientY: number }): P
   return { x: toPercent(e.clientX, r.left, r.width), y: toPercent(e.clientY, r.top, r.height) };
 };
 
+const pinText = (pin: PinView) => (pin.relativePath === null ? `${pin.title} (missing)` : pin.title);
+const pick = ({ x, y }: Point) => ({ x, y });
+
 interface SpotProps {
   at: Point;
   editing: boolean;
   selected: boolean;
   className: string;
   title?: string;
+  // Where it goes from its point, when not where its class puts it
+  shift?: React.CSSProperties;
   children: React.ReactNode;
   // While it moves; null when the move is cancelled
   onMoving: (to: Point | null) => void;
@@ -55,7 +62,7 @@ interface SpotProps {
 }
 
 // A pin or the flag. While editing it moves with the mouse or with the arrow keys.
-function Spot({ at, editing, selected, className, title, children, onMoving, onDrop, onSelect }: SpotProps) {
+function Spot({ at, editing, selected, className, title, shift, children, onMoving, onDrop, onSelect }: SpotProps) {
   // dx and dy: from the point on the map to where the mouse took the label
   const drag = useRef<{ x: number; y: number; dx: number; dy: number; moved: boolean } | null>(null);
   const nudged = useRef(false);
@@ -67,8 +74,8 @@ function Spot({ at, editing, selected, className, title, children, onMoving, onD
   return (
     <button
       type="button"
-      className={`${className}${selected ? ' selected' : ''}${at.x > 80 ? ' flip' : ''}`}
-      style={{ left: `${at.x}%`, top: `${at.y}%` }}
+      className={`${className}${selected ? ' selected' : ''}`}
+      style={{ left: `${at.x}%`, top: `${at.y}%`, ...shift }}
       aria-pressed={selected}
       title={title}
       onPointerDown={e => {
@@ -208,10 +215,34 @@ export default function MapView({ map, mode, party, selected, editing, point, on
   });
 
   const width = fitWidth(box, image) * zoom;
+  const height = image.w ? (width * image.h) / image.w : 0;
   // A region map has a drawing at each place: the name goes over it
   const above = map.above;
   // Names of a dungeon's rooms go on their walls
-  const names = placeNames(map.labels.flatMap(l => (l.box ? [{ id: l.id, name: l.name, box: { x: l.x, y: l.y, ...l.box } }] : [])), { w: width, h: image.w ? (width * image.h) / image.w : 0 });
+  const names = useMemo(
+    () => placeNames(map.labels.flatMap(l => (l.box ? [{ id: l.id, name: l.name, box: { x: l.x, y: l.y, ...l.box } }] : [])), { w: width, h: height }),
+    [map.labels, width, height],
+  );
+  const flag = party?.map === map.id ? party : null;
+  // No name over another. A pin being moved keeps its name where it was: they settle once it is saved.
+  const placed = useMemo(
+    () =>
+      placeLabels(
+        [
+          ...map.labels.map(l => {
+            const wall = names.get(l.id);
+            if (wall) return fixedLabel(`label:${l.id}`, wall, wall.width, wall.height);
+            if (l.kind === 'floor') return fixedLabel(`label:${l.id}`, l, l.name.length * 11 + 14, 24);
+            return districtLabel(`label:${l.id}`, l, l.name, l.kind === 'gate');
+          }),
+          ...(flag ? [fixedLabel(PARTY, flag, 64, 22)] : []),
+          ...map.pins.map(p => pinLabel(p.page, p, pinText(p), above, width)),
+        ],
+        { w: width, h: height },
+      ),
+    [map.labels, map.pins, names, flag, above, width, height],
+  );
+  const pinAt = (pin: PinView) => (moving?.key === pin.page ? moving.at : pin);
   return (
     <div className="atlas-map">
       <div
@@ -225,7 +256,7 @@ export default function MapView({ map, mode, party, selected, editing, point, on
         onPointerCancel={() => (pan.current = null)}
         onClick={clickMap}
       >
-        <div ref={sheetRef} className="atlas-sheet" style={{ width, height: image.w ? (width * image.h) / image.w : 0 }}>
+        <div ref={sheetRef} className="atlas-sheet" style={{ width, height }}>
           {/* A local picture, different for DM and players: not for the image optimizer, which keeps copies */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -245,27 +276,29 @@ export default function MapView({ map, mode, party, selected, editing, point, on
               <span
                 key={label.id}
                 className={`city-label${label.kind === 'gate' || label.kind === 'floor' ? ` ${label.kind}` : ''}${wall ? ' room on-wall' : ''}${label.known === false ? ' unknown' : ' known'}`}
-                style={{ left: `${wall?.x ?? label.x}%`, top: `${wall?.y ?? label.y}%`, width: wall?.width }}
+                style={{ left: `${wall?.x ?? label.x}%`, top: `${wall?.y ?? label.y}%`, width: wall?.width, ...(wall || label.kind === 'floor' ? null : labelStyle(placed.get(`label:${label.id}`))) }}
                 title={label.known === false ? 'Only you see this name' : undefined}
               >
                 {label.name}
               </span>
             );
           })}
+          {image.w > 0 && version === null && <Leads places={map.pins.map(p => ({ id: p.page, ...pick(pinAt(p)) }))} placed={placed} sheet={{ w: width, h: height }} />}
           {image.w > 0 && version === null && map.pins.map(pin => (
             <Spot
               key={pin.page}
               {...spot(pin.page, pin)}
-              className={`atlas-pin${above ? ' above' : ''}${pin.map ? ' has-map' : ''}${pin.hidden ? ' hidden-pin' : ''}`}
+              shift={above || placed.get(pin.page)?.spot === -1 ? labelStyle(placed.get(pin.page)) : undefined}
+              className={`atlas-pin${above ? ' above' : placed.get(pin.page)?.spot === 1 ? ' flip' : ''}${pin.map ? ' has-map' : ''}${pin.hidden ? ' hidden-pin' : ''}`}
               title={pin.relativePath === null ? 'This page is no longer in the wiki' : pin.hidden ? 'Hidden from players' : undefined}
               onSelect={() => onSelect(pin)}
             >
               <i aria-hidden="true" />
-              <span>{pin.relativePath === null ? `${pin.title} (missing)` : pin.title}</span>
+              <span>{pinText(pin)}</span>
             </Spot>
           ))}
-          {image.w > 0 && version === null && party?.map === map.id && (
-            <Spot {...spot(PARTY, party)} className="atlas-party" onSelect={onSelectParty}>⚑ Party</Spot>
+          {image.w > 0 && version === null && flag && (
+            <Spot {...spot(PARTY, flag)} className="atlas-party" onSelect={onSelectParty}>⚑ Party</Spot>
           )}
           {editing && version === null && point && <span className="atlas-point" style={{ left: `${point.x}%`, top: `${point.y}%` }} aria-hidden="true" />}
         </div>

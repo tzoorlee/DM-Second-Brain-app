@@ -20,7 +20,7 @@ import { forPlayers, GeographySchema } from './region/check';
 import { LOOK as REGION_LOOK } from './region/draw';
 import type { Geography } from './region/geography';
 import { EntitySummary, getEntity, searchEntities, SearchMode } from './search';
-import { placesIn } from './places';
+import { linksTo, placesIn } from './places';
 import { latestSession } from './studio-items';
 import { resolveInCampaign, writeFileAtomic } from './studio-steps';
 import { getCampaignRoot } from './vault';
@@ -167,6 +167,8 @@ export interface PinView {
   type?: string;
   // The map of this place, if there is one
   map: string | null;
+  // Maps of places in this one that have no pin on any map: the crypt of an abbey
+  inside?: { id: string; name: string }[];
   // DM view only: players don't get this pin
   hidden?: boolean;
 }
@@ -177,8 +179,10 @@ export interface MapView {
   place: { page: string; title: string; relativePath: string | null } | null;
   // Changes with the picture, so that a replaced one is loaded again
   v: number;
-  // A map with a pin for this map's place
+  // A map with a pin for this map's place or for the place it is in, or the map of the latter
   up: string | null;
+  // Maps of places in this map's own place that have no pin on any map
+  inside?: { id: string; name: string }[];
   pins: PinView[];
   // The picture has a drawing at each pin, from the land: names go over it
   above: boolean;
@@ -581,6 +585,29 @@ export function atlasView(mode: SearchMode): AtlasView {
     const found = wiki.find(slug);
     return { page: slug, title: found?.title ?? slug, relativePath: found?.relativePath ?? null };
   };
+  const pinned = (map: StoredMap, on: (page: string) => boolean) => {
+    for (const m of maps) {
+      const pin = m.id === map.id ? undefined : seen.get(m.id)!.find(p => on(p.page));
+      if (pin) return { map: m.id, page: pin.page };
+    }
+    return null;
+  };
+  const mapOf = (map: StoredMap, on: (page: string) => boolean) => {
+    const own = maps.find(m => m.id !== map.id && m.place !== null && on(m.place));
+    return own ? { map: own.id, page: own.place! } : null;
+  };
+  // Where each map is reached from: the pin of its place, else that of the place its page is in,
+  // else the map of the latter.
+  // Only pins this reader sees, so a hidden abbey stays hidden.
+  const above = new Map(maps.map(map => {
+    const place = map.place;
+    if (place === null) return [map.id, null];
+    const { location, region } = wiki.find(place)?.frontmatter ?? {};
+    const holds = (value: unknown) => (p: string) => p !== place && linksTo(value, p);
+    return [map.id, pinned(map, p => p === place) ?? pinned(map, holds(location)) ?? mapOf(map, holds(location)) ?? pinned(map, holds(region)) ?? mapOf(map, holds(region))];
+  }));
+  const insideOf = (on: string, slug: string) =>
+    maps.filter(m => m.place !== slug && above.get(m.id)?.map === on && above.get(m.id)?.page === slug).map(({ id, name }) => ({ id, name }));
   return {
     maps: maps.map(map => {
       const city = cityParts(map, mode, wiki.isPublic);
@@ -594,12 +621,14 @@ export function atlasView(mode: SearchMode): AtlasView {
       v: fs.statSync(imagePath(imageFor(map, mode)!), { throwIfNoEntry: false })?.mtimeMs ?? 0,
       above: drawnFrom(map) !== null,
       labels: [...city.labels, ...inside.labels, ...under.labels],
-      up: maps.find(m => m.id !== map.id && map.place !== null && seen.get(m.id)!.some(p => p.page === map.place))?.id ?? null,
+      up: above.get(map.id)?.map ?? null,
+      ...((inside => (inside.length ? { inside } : {}))(map.place === null ? [] : insideOf(map.id, map.place))),
       pins: seen.get(map.id)!.map(p => ({
         ...page(p.page),
         ...at(p),
         type: wiki.find(p.page)?.frontmatter.type,
         map: maps.find(m => m.id !== map.id && m.place === p.page)?.id ?? null,
+        ...((inside => (inside.length ? { inside } : {}))(insideOf(map.id, p.page))),
         ...(mode === 'dm' ? { hidden: !wiki.isPublic(p.page) } : {}),
       })),
       ...(mode === 'dm'

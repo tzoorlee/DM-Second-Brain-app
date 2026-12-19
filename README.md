@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.26.0-blue)
+![version](https://img.shields.io/badge/version-0.31.1-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -90,19 +90,9 @@ the dev server after changing them.
 A campaign declares its format in `dm-second-brain.json` at its root, for example
 `{ "vaultFormat": 1 }`. The template's README describes each format.
 
-| App version | Vault formats |
-| ----------- | ------------- |
-| 0.4.x       | 1             |
-| 0.5.x       | 1             |
-| 0.6.x       | 1             |
-| 0.7.x       | 1             |
-| 0.8.x       | 1             |
-| 0.9.x       | 1             |
-| 0.10.x      | 1             |
-| 0.11.x      | 1             |
-| 0.12.x      | 1             |
-| 0.13.x      | 1             |
-| 0.14.x      | 1             |
+| App version     | Vault formats |
+| --------------- | ------------- |
+| 0.4.0 and later | 1             |
 
 If a campaign has no `dm-second-brain.json` (made before template 0.4.0), the app assumes
 format 1 and shows a small notice. It refuses formats it doesn't know rather than guess,
@@ -393,6 +383,8 @@ temple or a city's sewers are a dungeon page of their own, located in the temple
   DM-only ones in red. A line goes to the most specific name in it ("Cripta inferiore" before
   "Cripta"); case, accents and a leading article don't count.
 - **Explore and show** marks the room explored and shows players the new picture, in one click.
+  A secret room brings the secret way to it when there is only one the party can have come by;
+  otherwise tick that way yourself.
   **Explored**, **Name known** and **Found** (for a secret room or way) change what the party found
   without showing it; the map then offers to draw it again.
 - Players see only the rooms explored, and the start of each way out of them, the same length for

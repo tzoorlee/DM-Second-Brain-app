@@ -10,11 +10,13 @@ export type SrdEdition = '5.1' | '5.2.1';
 
 // Markdown conversions of the SRD, CC-BY-4.0, pinned to a commit so the content
 // never changes under the DM.
-export const SRD_SOURCES: Record<SrdEdition, { repo: string; tag: string; commit: string; label: string; attribution: string }> = {
+export const SRD_SOURCES: Record<SrdEdition, { repo: string; tag: string; commit: string; folders: RegExp; label: string; attribution: string }> = {
   '5.1': {
     repo: 'oldmanumby/dnd.srd.5.1',
     tag: 'v0.5.2',
     commit: '7c343e598583f92bc74f80b197e40bdb20b165f1',
+    // Not the "(Alt)" ones: the same text, split another way
+    folders: /^(?:Characterizations|Classes|Equipment|Gamemastering|Gameplay|Monsters|Races|Spells|Treasure)$/,
     label: 'SRD 5.1',
     attribution:
       'This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.',
@@ -23,6 +25,7 @@ export const SRD_SOURCES: Record<SrdEdition, { repo: string; tag: string; commit
     repo: 'oldmanumby/dnd.srd.5.2.1',
     tag: 'v26.05.12.14',
     commit: 'e1d005dfbb15e3db966037431abdba4ee4c2b692',
+    folders: /^\d\d_[^/]+$/,
     label: 'SRD 5.2.1',
     attribution:
       'This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.',
@@ -31,14 +34,14 @@ export const SRD_SOURCES: Record<SrdEdition, { repo: string; tag: string; commit
 
 const MAX_SRD_BYTES = 50 * 1024 * 1024;
 
-// The conversions keep each part of the SRD in a numbered folder ("01_Races", "07_Spells")
-export function isAllowedSrdPath(relativePath: string, isDirectory: boolean): boolean {
+// Each part of the SRD has its folder ("Spells" in 5.1, "07_Spells" in 5.2.1)
+export function isAllowedSrdPath(edition: SrdEdition, relativePath: string, isDirectory: boolean): boolean {
   const rel = relativePath.replace(/\/$/, '');
   const parts = rel.split('/');
   if (!rel || rel.startsWith('/') || rel.includes('\\') || parts.some(p => p === '' || p === '.' || p === '..')) return false;
   if (rel === 'Legal.md') return !isDirectory;
-  if (!/^\d\d_[^/]+$/.test(parts[0])) return false;
-  return isDirectory || rel.endsWith('.md');
+  if (!SRD_SOURCES[edition].folders.test(parts[0])) return false;
+  return isDirectory || (parts.length > 1 && rel.endsWith('.md'));
 }
 
 function countFiles(dir: string): number {
@@ -71,12 +74,13 @@ export async function downloadSrd(
   fs.mkdirSync(incoming, { recursive: true });
   try {
     try {
-      await extractArchive(archive, incoming, isAllowedSrdPath);
+      await extractArchive(archive, incoming, (p, isDirectory) => isAllowedSrdPath(edition, p, isDirectory));
     } catch {
       throw new CampaignError('The downloaded SRD is not a valid archive.', 502);
     }
     const files = countFiles(incoming);
-    if (files === 0) throw new CampaignError('The downloaded SRD has no files.', 502);
+    // The license alone is not the rules
+    if (!fs.readdirSync(incoming).some(name => SRD_SOURCES[edition].folders.test(name))) throw new CampaignError('The downloaded SRD has no rules in it.', 502);
     fs.writeFileSync(
       path.join(incoming, 'ATTRIBUTION.md'),
       `# Attribution\n\n${source.attribution}\n\nMarkdown conversion: https://github.com/${source.repo} (tag ${source.tag}, commit ${source.commit}).\n`,
