@@ -88,7 +88,7 @@ function Atlas() {
   const cities = useCity();
   const [playersCity, setPlayersCity] = useState<CityPlan | null>(null);
   // The same for a building
-  const interiors = useInterior();
+  const interiors = useInterior(answer?.atlas.language);
   const [playersInterior, setPlayersInterior] = useState<InteriorPlan | null>(null);
   // The same for a dungeon; and, at the table, the open dungeon map's plan, what the party
   // found, and the room clicked
@@ -454,12 +454,12 @@ function Atlas() {
   const openGenerated = (map: { id: string | null; name: string; place: string | null; replaces: boolean }, choice: Choice, empty = false) => {
     if (empty) {
       if (choice.what === 'region') openLand({ id: map.id, name: map.name, place: map.place });
-      else if (choice.what === 'building') openInterior(map, null, defaultInterior(choice.kind, newSeed()));
+      else if (choice.what === 'building') openInterior(map, null, defaultInterior(choice.kind, newSeed(), interiors.language));
       else if (choice.what === 'dungeon') openDungeon(map, null, defaultDungeon(choice.theme === 'any' ? THEMES_OF[choice.style][0] : choice.theme, newSeed(), choice.style));
       else openCity(map, null, choice.what === 'castle' ? 'castle' : 'medium');
       return;
     }
-    const made = generate(choice, newSeed());
+    const made = generate(choice, newSeed(), interiors.language);
     if (made.map === 'region') openLand({ id: map.id, name: map.name, place: map.place }, undefined, made.geography);
     else if (made.map === 'city') openCity(map, null, made.plan.size, made.plan);
     else if (made.map === 'building') openInterior(map, null, made.plan);

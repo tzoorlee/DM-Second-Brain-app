@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.37.0-blue)
+![version](https://img.shields.io/badge/version-0.38.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -47,8 +47,9 @@ menu, or on the first page. It is the language of the app only: each campaign ke
 its World Studio, and the AI writes in that one.
 
 The files of a campaign are the same with either language, so what the app itself writes in them stays
-in English: a session's first title (`Session 02 — Untitled`), the names of the rooms in a generated
-building, the headings the app reads. This README uses the English names of buttons and pages.
+in the language of the campaign, if that is Italian, or in English: a session's first title (`Sessione 02 — Senza
+titolo`) and the names of the rooms in a building (`Cucina`). The headings the app reads are always in English.
+This README uses the English names of buttons and pages.
 
 ### Campaigns folder
 
@@ -237,6 +238,12 @@ months also replace those of `wiki/world/calendar.md`. The fields for a date (`8
 `812-Midwinter` for a festival) then offer its months and warn of one it doesn't have. Dates already
 written never change.
 
+**Naming conventions** has a stock of **names ready to use** under it: **Prepare names** has the AI read the
+conventions and write about 20 names for each kind (women, men, places, districts, inns and shops) of each people
+or area. They are in `output/names.md`, for your eyes only: remove what doesn't fit, write your own, ask for
+**More names**. The stock belongs to the world, and all its campaigns use it, [at the table](#session-plan-and-the-table)
+and for the districts and gates of a drawn city.
+
 Two steps are optional, and belong to the campaign rather than to its world:
 
 - **Hook and truths**: one sentence on what the campaign is about and six facts that set it
@@ -388,6 +395,13 @@ at hand (press `/`). Tick a clue when the players learn it: it goes into your no
 into the recap. The session ingest also receives the revealed clues, locations, NPCs,
 monsters and rewards of the plan as reference, never the clues still hidden. In Player
 Safe the plan is not shown at all. Your notes stay visible.
+
+**Names**, above the notes in DM view, is for someone you didn't prepare: choose a people and a kind, and three
+names of the [stock](#world-studio) are there at once, with no AI. **Use** puts one in your notes, on its own line.
+For a name made to measure, write who it is for ("a dwarf innkeeper, a bit shady") and **Ask the AI**: in a few
+seconds its names take the place of those shown, and **Back to the stock** brings the others back. The AI gets your
+request and the naming conventions, not the plan nor the wiki. A name you used, or that a page or a map already
+has, is not offered again.
 
 ### Fronts between sessions
 
@@ -609,6 +623,8 @@ Campaigns are named by their folder name (the *id*), never by a path.
   `/api/atlas/image` reads a map's picture (`GET` with `id`, `mode` and `for`), adds a map
   (`POST`) or replaces a picture (`PUT`), with the raw image as the body. The player-safe
   default is the same, and hidden maps answer like missing ones.
+- `GET /api/names?mode=dm` returns the stock of names without those taken; any other mode answers 404. `POST` with
+  `{ "mode": "dm", "action": "..." }`: `fill` and `ask` (both ask the AI), `save` and `use`.
 - `POST /api/studio/fronts` ticks a sign, stops a front, or answers a suggestion;
   `POST /api/studio/fronts/check` asks the AI for suggestions when there are new recaps.
 - `/api/studio/*`: the World Studio (overview, brief, steps, chat as NDJSON, approve, SRD,
@@ -653,6 +669,7 @@ This is a Next.js project.
   - `world-facts.ts` and `world-batches.ts` bring what was played to the world, `world-news.ts` brings it to the
     other campaigns;
   - `calendar-format.ts` reads and writes the calendar;
+  - `names-format.ts` and `names.ts` read and fill the stock of names;
   - `template.ts` downloads and unpacks the template;
   - `wiki.ts` reads it;
   - `search.ts` builds the index;

@@ -151,7 +151,7 @@ export default function InteriorPanel({ inside, tools, places, titleOf, isHidden
           <button type="button" className="secondary" disabled={!inside.history.future.length} onClick={() => step(redo)}>{t('Redo')}</button>
           <button type="button" className="secondary" title={t('Same rooms, other furniture and shapes')} onClick={() => onChange(setBuilding(p, { seed: newSeed() }))}>{t('Other details')}</button>
         </div>
-        <GenerateAgain current={{ map: 'building', plan: p }} changed={isInteriorChanged(inside) && inside.history.past.length > 0} whats={['building']} onGenerated={m => m.map === 'building' && onChange(m.plan)} />
+        <GenerateAgain current={{ map: 'building', plan: p }} changed={isInteriorChanged(inside) && inside.history.past.length > 0} whats={['building']} language={tools.language} onGenerated={m => m.map === 'building' && onChange(m.plan)} />
 
         {inside.place !== null ? (
           <>
@@ -181,7 +181,7 @@ export default function InteriorPanel({ inside, tools, places, titleOf, isHidden
           <label>
             {t('Add a room')}
             <select value="" onChange={e => {
-              const next = addRoom(p, floor.id, e.target.value as Room['kind']);
+              const next = addRoom(p, floor.id, e.target.value as Room['kind'], tools.language);
               onChange(next);
               onSelect(next.floors.find(f => f.id === floor.id)!.rooms.at(-1)!.id);
             }}>
@@ -213,7 +213,7 @@ export default function InteriorPanel({ inside, tools, places, titleOf, isHidden
             {t('Add a floor')}
             <select value="" onChange={e => {
               const level = e.target.value as Level;
-              const next = addFloor(p, level);
+              const next = addFloor(p, level, tools.language);
               onChange(next);
               const added = next.floors.find(f => f.level === level);
               if (added) toFloor(added.id);

@@ -1,3 +1,4 @@
+import type { CampaignLanguage } from '../campaign-language';
 import { z } from 'zod';
 import { MAX_SEED, newSeed } from '../watabou';
 import { stairsInPassage } from './build';
@@ -94,25 +95,49 @@ const USUAL: Record<Building, Partial<Record<Level, Spot[]>>> = {
 };
 
 const NAMES: Partial<Record<RoomKind, string>> = { 'common-room': 'Common room', 'shop-floor': 'Shop', 'guard-room': 'Guard room' };
-export const roomName = (kind: RoomKind) => NAMES[kind] ?? kind[0].toUpperCase() + kind.slice(1);
+// A campaign written in Italian: the names are saved with the map
+const NOMI: Record<RoomKind, string> = {
+  'common-room': 'Sala comune',
+  kitchen: 'Cucina',
+  bedroom: 'Camera da letto',
+  cellar: 'Cantina',
+  storeroom: 'Dispensa',
+  workshop: 'Laboratorio',
+  'shop-floor': 'Bottega',
+  hall: 'Sala',
+  study: 'Studio',
+  library: 'Biblioteca',
+  chapel: 'Cappella',
+  nave: 'Navata',
+  stable: 'Stalla',
+  privy: 'Latrina',
+  corridor: 'Corridoio',
+  stairs: 'Scale',
+  yard: 'Cortile',
+  'guard-room': 'Corpo di guardia',
+  armoury: 'Armeria',
+  cell: 'Cella',
+  barracks: 'Caserma',
+};
+export const roomName = (kind: RoomKind, language: CampaignLanguage = 'en') => (language === 'it' ? NOMI[kind] : (NAMES[kind] ?? kind[0].toUpperCase() + kind.slice(1)));
 
-const usualRooms = (kind: Building, level: Level, taken: { id: string }[], guess: boolean): Room[] =>
+const usualRooms = (kind: Building, level: Level, taken: { id: string }[], guess: boolean, language: CampaignLanguage): Room[] =>
   (USUAL[kind][level] ?? [['storeroom', 50, 50, 'medium'] as Spot]).map(([k, x, y, size]) => {
-    const room: Room = { id: freeInteriorId('r', taken), kind: k, name: roomName(k), x, y, size, known: false, secret: false, page: null, guess, reason: '' };
+    const room: Room = { id: freeInteriorId('r', taken), kind: k, name: roomName(k, language), x, y, size, known: false, secret: false, page: null, guess, reason: '' };
     taken.push(room);
     return room;
   });
 
 // For the DM who starts by hand: the kind's usual rooms
-export function defaultInterior(kind: Building, seed: number): InteriorPlan {
+export function defaultInterior(kind: Building, seed: number, language: CampaignLanguage = 'en'): InteriorPlan {
   const taken: Room[] = [];
-  const floors = LEVELS.filter(l => USUAL[kind][l]).map((level, i): Floor => ({ id: `f${i + 1}`, level, secret: false, rooms: usualRooms(kind, level, taken, true) }));
+  const floors = LEVELS.filter(l => USUAL[kind][l]).map((level, i): Floor => ({ id: `f${i + 1}`, level, secret: false, rooms: usualRooms(kind, level, taken, true, language) }));
   return stairsInPassage({ version: 1, seed, kind, craft: kind === 'workshop' ? 'smith' : null, size: 'medium', floors });
 }
 
 // Keeps what can be built from an AI answer, with only pages of the wiki. Throws when there
 // is no plan in it.
-export function cleanInteriorPlan(idea: unknown, pages: Set<string>): { plan: InteriorPlan; dropped: string[] } {
+export function cleanInteriorPlan(idea: unknown, pages: Set<string>, language: CampaignLanguage = 'en'): { plan: InteriorPlan; dropped: string[] } {
   const { seed, kind, craft, size, floors: rawFloors } = Idea.parse(idea);
   const dropped: string[] = [];
   const taken: Room[] = [];
@@ -158,7 +183,7 @@ export function cleanInteriorPlan(idea: unknown, pages: Set<string>): { plan: In
     }
     floors.push({ id: '', level: floor.level, secret, rooms });
   }
-  if (!floors.some(f => f.level === 'ground')) floors.push({ id: '', level: 'ground', secret: false, rooms: usualRooms(kind, 'ground', taken, true) });
+  if (!floors.some(f => f.level === 'ground')) floors.push({ id: '', level: 'ground', secret: false, rooms: usualRooms(kind, 'ground', taken, true, language) });
   floors.sort((a, b) => order(a.level) - order(b.level));
   return {
     plan: { version: 1, seed: seed ?? newSeed(), kind, craft: kind === 'workshop' ? (craft ?? 'other') : null, size, floors: floors.map((f, i) => ({ ...f, id: `f${i + 1}` })) },

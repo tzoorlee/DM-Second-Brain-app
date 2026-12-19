@@ -349,4 +349,16 @@ export const MESSAGES: Record<string, string> = {
   '{id}: into a secret room': '{id}: porta in una stanza segreta',
   '{id}: into a secret level': '{id}: porta in un livello segreto',
   'a place: too many places': 'un luogo: troppi luoghi',
+
+  // names ready to use
+  'These names are the world’s: open the world to change them.': 'Questi nomi sono del mondo: apri il mondo per cambiarli.',
+  'The list of names is too long.': 'L’elenco dei nomi è troppo lungo.',
+  'The names changed meanwhile: reload the page.': 'Nel frattempo i nomi sono cambiati: ricarica la pagina.',
+  'Write the naming conventions first, and approve the step.': 'Prima scrivi le convenzioni sui nomi e approva il passo.',
+  'The AI gave no new name: try again.': 'L’AI non ha dato nessun nome nuovo: riprova.',
+  'Send the name to use.': 'Invia il nome da usare.',
+  'Say who or what the name is for.': 'Scrivi per chi o che cosa serve il nome.',
+  'Send the text of the names, and the one it started from.': 'Invia il testo dei nomi e quello da cui è partito.',
+  'action is fill, save, use or ask.': 'action è fill, save, use o ask.',
+  'The model gave no names ({reason}).': 'Il modello non ha dato nomi ({reason}).',
 };

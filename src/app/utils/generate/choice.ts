@@ -1,6 +1,7 @@
 import type { CityPlan, Size, WATER } from '../city/plan';
 import type { Building, BuildingSize, Craft, InteriorPlan } from '../interior/plan';
 import type { Geography, GROUNDS } from '../region/geography';
+import type { CampaignLanguage } from '../campaign-language';
 import { generateBuilding } from './building';
 import { generateCastle } from './castle';
 import { generateCity } from './city';
@@ -23,7 +24,7 @@ export type Choice =
 
 export type Generated = { map: 'region'; geography: Geography } | { map: 'city'; plan: CityPlan } | { map: 'building'; plan: InteriorPlan } | { map: 'dungeon'; plan: DungeonPlan };
 
-export function generate(choice: Choice, seed: number): Generated {
+export function generate(choice: Choice, seed: number, language: CampaignLanguage = 'en'): Generated {
   switch (choice.what) {
     case 'region':
       return { map: 'region', geography: generateRegion(choice, seed) };
@@ -32,7 +33,7 @@ export function generate(choice: Choice, seed: number): Generated {
     case 'castle':
       return { map: 'city', plan: generateCastle(choice, seed) };
     case 'building':
-      return { map: 'building', plan: generateBuilding(choice, seed) };
+      return { map: 'building', plan: generateBuilding(choice, seed, language) };
     case 'dungeon':
       return { map: 'dungeon', plan: generateDungeon(choice, seed) };
   }

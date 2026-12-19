@@ -37,7 +37,7 @@ export function useSessionNotes(ready: boolean, onSaved?: () => void) {
       const data = await (await fetch('/api/session')).json();
       if (!data.nextSessionNum) return;
       setSessionNum(data.nextSessionNum);
-      setDraft(d => ({ ...d, title: keepTitle || `Session ${String(data.nextSessionNum).padStart(2, '0')} — Untitled` }));
+      setDraft(d => ({ ...d, title: keepTitle || data.title }));
     } catch (e: unknown) {
       console.error('Failed to load next session number', e);
     }

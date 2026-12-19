@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import type { CampaignLanguage } from '../../utils/campaign-language';
 import { defaultInterior } from '../../utils/interior/check';
 import type { InteriorPlan } from '../../utils/interior/plan';
 import { newSeed } from '../../utils/watabou';
@@ -37,14 +38,15 @@ const groundOf = (plan: InteriorPlan) => plan.floors.find(f => f.level === 'grou
 
 // Kept apart from the editor, like a city: Player Safe closes the editor at once, and the DM
 // finds the work again after. An answer for a building closed meanwhile is dropped.
-export function useInterior() {
+// language: the campaign's, for the names of new rooms
+export function useInterior(language: CampaignLanguage = 'en') {
   const [inside, setInside] = useState<OpenInterior | null>(null);
   const keys = useRef(0);
   const shown = useRef(0);
 
   // first: a generated building, not saved yet
   const open = (map: { id: string | null; name: string; place: string | null; replaces: boolean }, plan: InteriorPlan | null = null, first?: InteriorPlan) => {
-    const now = plan ?? first ?? defaultInterior('house', newSeed());
+    const now = plan ?? first ?? defaultInterior('house', newSeed(), language);
     const next: OpenInterior = { ...map, key: ++keys.current, history: start(now), saved: plan, floor: groundOf(now), asking: false, notes: [], notBuilding: null, error: '' };
     setInside(next);
     shown.current = next.key;
@@ -94,7 +96,7 @@ export function useInterior() {
     setInside(null);
   };
 
-  return { inside, open, ask, update, close };
+  return { inside, open, ask, update, close, language };
 }
 
 export type InteriorTools = ReturnType<typeof useInterior>;

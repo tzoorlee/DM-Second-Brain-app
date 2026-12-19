@@ -50,6 +50,9 @@ const fake: StudioModel = {
   async findFacts() {
     return [];
   },
+  async proposeNames() {
+    return [];
+  },
   async findMissing() {
     return [];
   },

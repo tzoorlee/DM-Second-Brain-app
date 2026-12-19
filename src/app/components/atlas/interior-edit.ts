@@ -1,3 +1,4 @@
+import type { CampaignLanguage } from '../../utils/campaign-language';
 import { roomName } from '../../utils/interior/check';
 import { Floor, freeInteriorId, InteriorPlan, Level, LEVELS, MAX_INTERIOR, Room, RoomKind } from '../../utils/interior/plan';
 
@@ -23,10 +24,10 @@ export const setRoom = (plan: InteriorPlan, id: string, change: RoomChange) =>
 
 export const moveRoom = (plan: InteriorPlan, id: string, [x, y]: [number, number]) => editRoom(plan, id, r => ({ ...r, x: round(x), y: round(y), guess: false }));
 
-const newRoom = (plan: InteriorPlan, kind: RoomKind): Room => ({
+const newRoom = (plan: InteriorPlan, kind: RoomKind, language: CampaignLanguage): Room => ({
   id: freeInteriorId('r', allRooms(plan)),
   kind,
-  name: roomName(kind),
+  name: roomName(kind, language),
   x: 50,
   y: 50,
   size: 'medium',
@@ -36,10 +37,10 @@ const newRoom = (plan: InteriorPlan, kind: RoomKind): Room => ({
   ...added,
 });
 
-export function addRoom(plan: InteriorPlan, floorId: string, kind: RoomKind): InteriorPlan {
+export function addRoom(plan: InteriorPlan, floorId: string, kind: RoomKind, language: CampaignLanguage = 'en'): InteriorPlan {
   const floor = plan.floors.find(f => f.id === floorId);
   if (!floor || floor.rooms.length >= MAX_INTERIOR.rooms) return plan;
-  return { ...plan, floors: plan.floors.map(f => (f === floor ? { ...f, rooms: [...f.rooms, newRoom(plan, kind)] } : f)) };
+  return { ...plan, floors: plan.floors.map(f => (f === floor ? { ...f, rooms: [...f.rooms, newRoom(plan, kind, language)] } : f)) };
 }
 
 // A floor keeps at least one room
@@ -50,9 +51,9 @@ export function removeRoom(plan: InteriorPlan, id: string): InteriorPlan {
 }
 
 // In its place among the levels, once a level
-export function addFloor(plan: InteriorPlan, level: Level): InteriorPlan {
+export function addFloor(plan: InteriorPlan, level: Level, language: CampaignLanguage = 'en'): InteriorPlan {
   if (plan.floors.some(f => f.level === level) || plan.floors.length >= MAX_INTERIOR.floors) return plan;
-  const floor: Floor = { id: freeInteriorId('f', plan.floors), level, secret: false, rooms: [newRoom(plan, FIRST[level])] };
+  const floor: Floor = { id: freeInteriorId('f', plan.floors), level, secret: false, rooms: [newRoom(plan, FIRST[level], language)] };
   return { ...plan, floors: [...plan.floors, floor].sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level)) };
 }
 

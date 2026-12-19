@@ -40,6 +40,10 @@ ingest, and only the DM's answer moves one. Their `**Goal**` and `**Stopped**` l
 file format. A Studio step's `n` is the id of its saved draft: never renumber steps, give a
 new one the next free number.
 
+The stock of names (`output/names.md`, `names.ts`) is DM-only, in the world or in a campaign with no world: a campaign reads its world's and never
+writes there (names used stay in its `.dm-second-brain/names.json`). Its kinds (`NAME_KINDS` in `names-format.ts`) are a file format. No ingest and no
+other AI conversation reads it, and the AI that makes names is never told the titles of the wiki: the app leaves out those taken.
+
 Maps (`output/maps/`) are read only by the Atlas, never by the AI or an ingest:
 map suggestions read the place's wiki page only. Exceptions: the region editor sends the AI
 the land on screen (`<id>-land.json`), the city editor the city's plan (`<id>-city.json`), the
@@ -71,7 +75,8 @@ The app speaks English and Italian (`src/app/i18n/`): the English text in the co
 and every text on screen goes through `t` of `useT()`, with whole sentences and `{names}` for values. The server speaks English only: its messages
 are recognised in `it-messages.ts` when they are shown, and only the values listed in `APP_WORDS` (`translate.ts`) are translated with them:
 names the DM gave never are, so don't pass them alone to `t`. A key whose English has two meanings ends with a note, `secret##f`, never shown.
-World Studio, Studio, Ingest, one-shot, wiki, SRD and DM stay in English; the glossary is in `docs/superpowers/specs/2026-12-19-italian-design.md`. Nothing translated is ever saved in a campaign or told to the AI. The tests list what lacks its Italian.
+World Studio, Studio, Ingest, one-shot, wiki, SRD and DM stay in English; the glossary is in `docs/superpowers/specs/2026-12-19-italian-design.md`. Nothing translated is ever saved in a campaign or told to the AI: the few words the app saves follow the campaign's language
+(`campaignLanguage()` in `campaign-language.ts`), never the app's. The tests list what lacks its Italian.
 
 `docs/superpowers/` holds the designs and plans of past releases, as they were decided: the code and this file win over them.
 

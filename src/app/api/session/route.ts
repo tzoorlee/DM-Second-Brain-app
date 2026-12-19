@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { campaignLanguage } from '../../utils/campaign-language';
 import { errorStatus, isWorldOpen } from '../../utils/vault';
 import fs from 'fs';
 import path from 'path';
@@ -38,7 +39,9 @@ export async function GET() {
       nextSessionNum = maxSessionNum + 1;
     }
 
-    return NextResponse.json({ nextSessionNum });
+    // Saved with the recap, so in the campaign's language
+    const number = String(nextSessionNum).padStart(2, '0');
+    return NextResponse.json({ nextSessionNum, title: campaignLanguage() === 'it' ? `Sessione ${number} — Senza titolo` : `Session ${number} — Untitled` });
   } catch (error: unknown) {
     return NextResponse.json({ error: (error as Error).message || 'Failed to detect next session' }, { status: errorStatus(error) });
   }

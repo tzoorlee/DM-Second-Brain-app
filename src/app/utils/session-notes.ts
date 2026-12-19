@@ -19,6 +19,9 @@ export function removeRevealed(notes: string, text: string): string {
   return at === -1 ? notes : lines.filter((_, i) => i !== at).join('\n');
 }
 
+// A name taken from the stock goes on a line of its own, for the DM to say who it is
+export const addName = (notes: string, name: string) => `${notes}${notes && !notes.endsWith('\n') ? '\n' : ''}${name} — \n`;
+
 export function readDraft(json: string | null): { title: string; notes: string } {
   let saved: unknown = null;
   try {

@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { z } from 'zod';
 import { CampaignError } from './campaign-error';
+import { campaignLanguage, type CampaignLanguage } from './campaign-language';
 import { ImageExt, imageType } from './image-type';
 import { LOOK as CITY_LOOK } from './city/draw';
 import { cityForPlayers, CityPlanSchema, cityPicture } from './city/check';
@@ -237,6 +238,8 @@ export interface LabelView {
 export interface AtlasView {
   maps: MapView[];
   party: { map: string; x: number; y: number } | null;
+  // DM only: the language of the campaign, for the names the editors give
+  language?: CampaignLanguage;
 }
 
 function readAtlas(): Atlas {
@@ -665,6 +668,7 @@ export function atlasView(mode: SearchMode): AtlasView {
       };
     }),
     party: maps.some(m => m.id === atlas.party?.map) ? atlas.party : null,
+    ...(mode === 'dm' ? { language: campaignLanguage() } : {}),
   };
 }
 

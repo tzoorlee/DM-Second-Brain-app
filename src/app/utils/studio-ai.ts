@@ -16,6 +16,7 @@ import { readRecap, recapNumbers } from './session-plan';
 import { briefFor, COHERENCE_SYSTEM, FRONTS_COHERENCE, FRONTS_RULE, IN_WORLD_RULE, KEPT_RULE, PLAN_COHERENCE, STUDIO_ROLE, TRUTHS_COHERENCE, WORLD_RULE } from './studio-prompts';
 import { beforeFrontsSaved } from './fronts';
 import { keepFrontMarks, parseFronts } from './fronts-format';
+import type { NamesIdea } from './names';
 import { inheritedContext } from './studio-inherited';
 import { Inconsistency, listSteps, loadStep, Proposal, saveStep, StepState } from './studio-state';
 import { calendarText, campaignHasSessions, FRONTS_FILE, getStep, isWorldbuildingClosed, keepsMarks, readStepContent, stepCount, stepHasMaps, stepNumber, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent } from './studio-steps';
@@ -86,6 +87,8 @@ export interface StudioModel {
   findMissing(system: string, prompt: string): Promise<{ name: string; quote: string; why: string }[]>;
   // What happened in play that can go to the world, to be checked: see world-facts.ts
   findFacts(system: string, prompt: string): Promise<{ date: string; text: string; pages: string[] }[]>;
+  // Names for the stock, or for a request at the table (quick), to be cleaned: see names.ts
+  proposeNames(system: string, prompt: string, quick: boolean): Promise<NamesIdea[]>;
   available(): Promise<boolean>;
 }
 
@@ -527,6 +530,11 @@ const DrawingSchema = z.object({ generator: z.string(), people: z.number().nulla
 
 const MissingSchema = z.object({ missing: z.array(z.object({ name: z.string(), quote: z.string(), why: z.string() })) });
 
+const namesList = z.array(z.string());
+const NamesSchema = z.object({
+  groups: z.array(z.object({ title: z.string(), women: namesList, men: namesList, anyone: namesList, places: namesList, districts: namesList, shops: namesList })),
+});
+
 const FactsSchema = z.object({ facts: z.array(z.object({ date: z.string(), text: z.string(), pages: z.array(z.string()) })) });
 
 const point = z.object({ x: z.number(), y: z.number() });
@@ -705,6 +713,22 @@ export function createAnthropicModel(mode: StudioMode = 'setup'): StudioModel {
       // Not an empty list: the sessions would count as read
       if (!response.parsed_output) throw new Error(`The model gave no answer about the facts (${response.stop_reason}).`);
       return response.parsed_output.facts;
+    },
+    async proposeNames(system, prompt, quick) {
+      const response = await api().beta.messages.parse({
+        model: name,
+        // Over about 21000 the SDK wants a stream
+        max_tokens: quick ? 4000 : 20000,
+        betas: [FALLBACK_BETA],
+        fallbacks: 'default',
+        thinking: { type: 'adaptive' },
+        system,
+        messages: [{ role: 'user', content: prompt }],
+        // At the table the DM is waiting
+        output_config: { format: betaZodOutputFormat(NamesSchema), ...(quick ? { effort: 'low' as const } : {}) },
+      });
+      if (!response.parsed_output) throw new Error(`The model gave no names (${response.stop_reason}).`);
+      return response.parsed_output.groups;
     },
     async proposeGeography(system, prompt) {
       // Streamed: a whole region is a long answer

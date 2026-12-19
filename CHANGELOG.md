@@ -7,6 +7,18 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.38.0] - 2026-12-19
+
+### Added
+
+- **Names ready to use**: under the naming conventions, in the World Studio, the AI prepares a stock of names for each people and area, which you correct. All the campaigns of a world use it.
+- **Names** at the table: three names from the stock at once, with no AI, or made to measure when you say who they are for. **Use** puts one in your notes. A name already used, or already on a page or a map, is not offered again.
+- A name from the stock for the districts and gates of a drawn city.
+
+### Changed
+
+- In a campaign written in Italian, the rooms the app adds to a building and the title it proposes for a session are in Italian. What is already saved stays as it is.
+
 ## [0.37.0] - 2026-12-19
 
 ### Added

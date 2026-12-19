@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { CampaignError } from './campaign-error';
 import { stairsInPassage } from './interior/build';
+import { campaignLanguage } from './campaign-language';
 import { cleanInteriorPlan } from './interior/check';
 import { BUILDINGS, BUILDING_SIZES, CRAFTS, freeInteriorId, InteriorPlan, LEVELS, ROOM_KINDS, Room } from './interior/plan';
 import { draftBlock, DraftSource } from './match-wiki';
@@ -123,7 +124,7 @@ export async function proposeInterior(
   const slugs = new Set(inside.map(e => slugOf(e.relativePath)));
   let clean: ReturnType<typeof cleanInteriorPlan>;
   try {
-    clean = cleanInteriorPlan({ ...(idea as object), seed: current?.seed }, slugs);
+    clean = cleanInteriorPlan({ ...(idea as object), seed: current?.seed }, slugs, campaignLanguage());
   } catch {
     throw new CampaignError('The AI’s answer can’t be drawn: try again.', 502);
   }

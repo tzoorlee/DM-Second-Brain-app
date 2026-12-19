@@ -1,14 +1,17 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { cityWarnings } from '../../utils/city/draw';
 import { CityPlace, CityPlan, District, DISTRICT_KINDS, Gate, LANDMARKS, SIZES, Surrounding, SURROUNDINGS, WATER } from '../../utils/city/plan';
+import type { NamesView } from '../../utils/names';
+import { nameKey } from '../../utils/names-format';
 import type { EntitySummary } from '../../utils/search';
 import { newSeed } from '../../utils/watabou';
+import { namesApi, some } from '../names-api';
 import { addAnonymousCityPlace, addCityPlace, addDistrict, addGate, addSquare, addSurrounding, giveCityPage, removeItem, setCastle, setItem, setMoat } from './city-edit';
 import { GenerateAgain } from './GeneratePanel';
 import { slugOf } from './geometry';
-import { noPage, redo, undo } from './region-edit';
+import { change, noPage, redo, undo } from './region-edit';
 import { placeKey } from '../../utils/region/geography';
 import { CityTools, isCityChanged, OpenCity } from './useCity';
 import { useT } from '../../i18n/lang';
@@ -54,6 +57,10 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
   const [wish, setWish] = useState('');
   const [closing, setClosing] = useState(false);
   const [replacing, setReplacing] = useState(false);
+  // Read when the first name is asked for
+  const stock = useRef<Pick<NamesView, 'groups'> | null>(null);
+  const [fromStock, setFromStock] = useState<ReadonlySet<string>>(new Set());
+  const [noName, setNoName] = useState('');
   const p = city.history.now;
   const warnings = useMemo(() => new Map(cityWarnings(p).map(w => [w.id, w.problem === 'water' ? 'in the water' : w.problem === 'dry' ? 'no water near' : 'outside the walls'])), [p]);
   const off = city.asking || busy;
@@ -85,12 +92,30 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
   );
 
   // A name players hear only once the DM says so
-  const named = (item: District | Gate) => (
+  // A name from the stock, in place of none or of another from there
+  const nameFromStock = async (item: District | Gate, kind: 'Districts' | 'Places') => {
+    setNoName('');
+    try {
+      const { groups } = stock.current ?? await namesApi.read();
+      stock.current = { groups };
+      const here = new Set([...p.districts, ...p.gates].map(i => nameKey(i.name)));
+      const [name] = some(groups.flatMap(g => g.kinds[kind] ?? []).filter(n => !here.has(nameKey(n))), 1);
+      if (!name) return setNoName('No name of this kind is ready: add some in the World Studio, step Naming conventions.');
+      setFromStock(s => new Set([...s, name.slice(0, 60)]));
+      tools.update(city.key, c => ({ history: change(c.history, setItem(c.history.now, item.id, { name: name.slice(0, 60) })) }));
+    } catch (err) {
+      setNoName((err as Error).message);
+    }
+  };
+
+  const named = (item: District | Gate, kind: 'Districts' | 'Places') => (
     <>
       <label>
         {t('Name')}
         <input value={item.name} maxLength={60} onChange={e => onChange(setItem(p, item.id, { name: e.target.value }))} />
       </label>
+      {(!item.name || fromStock.has(item.name)) && <button type="button" className="secondary" onClick={() => nameFromStock(item, kind)}>{item.name ? t('Another name') : t('A name from the stock')}</button>}
+      {noName && <p className="atlas-hint" role="alert">{t(noName)}</p>}
       <label className="atlas-check">
         <input type="checkbox" checked={item.known} onChange={e => onChange(setItem(p, item.id, { known: e.target.checked }))} />
         {t('Known to players')}
@@ -256,7 +281,7 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
         <ul className="atlas-pages land-list">
           {p.districts.map(d => row(d.id, d.name || t('A district'), d.outside ? `${t(word(d.kind))}, ${t('outside')}` : t(word(d.kind)), d, (
             <>
-              {named(d)}
+              {named(d, 'Districts')}
               <Choice label={t('Kind')} value={d.kind} options={DISTRICT_KINDS} onChange={kind => onChange(setItem(p, d.id, { kind: kind as District['kind'] }))} />
               <label className="atlas-check">
                 <input type="checkbox" checked={d.outside} onChange={e => onChange(setItem(p, d.id, { outside: e.target.checked }))} />
@@ -276,7 +301,7 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
         <ul className="atlas-pages land-list">
           {p.gates.map(g => row(g.id, g.name || (village ? t('A road in') : t('A gate')), village ? t('road in') : t('gate'), g, (
             <>
-              {named(g)}
+              {named(g, 'Places')}
               {g.road && <p className="atlas-hint">{t.x('On the road of {title}.', { title: titleOf(g.road) })}</p>}
             </>
           )))}

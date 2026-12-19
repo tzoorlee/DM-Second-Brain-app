@@ -1,6 +1,6 @@
 # Names ready to use (0.38.0)
 
-Status: waiting for Fabio's approval.
+Status: approved by Fabio on 2026-12-19.
 
 **Why.** The players talk to someone the DM didn't prepare, and that person needs a name that sounds
 like the world, now. The World Studio already has the rules for names (*Naming conventions*), but only the AI
@@ -45,9 +45,9 @@ area of the naming conventions, and inside it the kinds that make sense there:
 - For the DM only. No ingest reads it: a name is not a fact until it is in a recap.
 
 **Filling it.** In the Studio's *Naming conventions* step, once approved: **Prepare names**. The AI reads the naming
-conventions, the geography and the names already in the wiki, and proposes about 20 names for each kind of each
-group. The DM sees the list, removes what doesn't fit, and saves. **More names** adds to the stock and never
-removes. When the conventions change, the step says that the stock is older; it changes nothing by itself.
+conventions, the geography and the names already in the stock, and adds about 20 names for each kind of each
+group. They are saved at once, so that nothing paid for is lost; the DM then removes what doesn't fit. **More names**
+adds to the stock and never removes. When the conventions change, the step says that the stock is older; it changes nothing by itself.
 
 Without AI, or before it is filled, the DM writes the list by hand in the same place.
 
@@ -69,7 +69,7 @@ Names   [Vetralba ▾]  [Woman ▾]
   reaches the recap, and the wiki through the ingest.
 - **Ask the AI**: the DM says who it is for, and three names made to measure **take the place** of the three shown, with
   the stock names one click away (**Back to the stock**). The AI gets the request, the naming conventions, the
-  group and the names to avoid, never the plan or secrets. If it fails or is slow, the stock stays there to use.
+  group and the names it just gave, never the plan, the wiki or its titles: the app itself leaves out those already taken. If it fails or is slow, the stock stays there to use.
 - In Player Safe the box is not on the page, and the server answers 404.
 
 **Never twice.** The app leaves out a name already used here, one that is the title of a page in the open campaign or in its
@@ -104,7 +104,7 @@ It follows the campaign, never the language of the app. Other languages keep Eng
 ## Anti-goals
 
 - A wait at the table to see the first names.
-- A name that gives away a secret: the names to avoid include titles of hidden pages, so the AI never says why it left one out.
+- A name that gives away a secret: titles of hidden pages are compared here and never sent to the AI.
 
 ## Checks
 
