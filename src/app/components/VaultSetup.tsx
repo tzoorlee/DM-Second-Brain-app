@@ -15,11 +15,11 @@ interface VaultSetupProps {
   campaigns: CampaignsInfo | null;
   // Set when opened from the dashboard
   onBack?: () => void;
-  // Opened with "+ New campaign": put the cursor in the name field
-  focusNewCampaign?: boolean;
+  // Opened with "+ New campaign" or "+ New world": put the cursor in that name field
+  focus?: 'new' | 'world';
 }
 
-export default function VaultSetup({ problem, message, campaigns, onBack, focusNewCampaign }: VaultSetupProps) {
+export default function VaultSetup({ problem, message, campaigns, onBack, focus }: VaultSetupProps) {
   const needsAppUpdate = problem === 'unsupported-format';
   const templateLink = <a href={TEMPLATE_URL} target="_blank" rel="noreferrer">DM-Second-Brain template</a>;
   const updateText = (
@@ -35,7 +35,7 @@ export default function VaultSetup({ problem, message, campaigns, onBack, focusN
       <main className="setup-screen">
         <div className="setup-card glass animate-fade-in">
           <div className="setup-heading">
-            <h1>Campaigns</h1>
+            <h1>Worlds and campaigns</h1>
             {onBack && (
               <button type="button" className="secondary" onClick={onBack}>
                 Back to the dashboard
@@ -47,7 +47,7 @@ export default function VaultSetup({ problem, message, campaigns, onBack, focusN
           {problem === 'campaigns-dir-not-found' || problem === 'campaigns-dir-unreadable' ? (
             <p>Create or fix that folder, or change <code>CAMPAIGNS_DIR</code> in <code>.env.local</code>, then reload this page.</p>
           ) : (
-            <CampaignPicker info={campaigns} focusNewCampaign={focusNewCampaign} />
+            <CampaignPicker info={campaigns} focus={focus} />
           )}
         </div>
       </main>

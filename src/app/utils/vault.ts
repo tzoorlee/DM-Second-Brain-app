@@ -14,7 +14,14 @@ export const VAULT_MARKER_FILE = 'dm-second-brain.json';
 export const TEMPLATE_REPO = 'tzoorlee/DM-Second-Brain';
 export const TEMPLATE_RELEASE = 'v0.6.0'; // vault format 1
 
-// In CAMPAIGNS_DIR, remembers which campaign is open for the whole app
+// A world is a folder in CAMPAIGNS_DIR with this marker, its own vault in world/ and its
+// campaigns, whole vaults too, in campaigns/<id>/
+export const WORLD_MARKER_FILE = 'dm-second-brain-world.json';
+export const SUPPORTED_WORLD_FORMATS = [1];
+export const WORLD_VAULT = 'world';
+export const WORLD_CAMPAIGNS = 'campaigns';
+
+// In CAMPAIGNS_DIR, remembers which campaign or world is open for the whole app
 export const ACTIVE_CAMPAIGN_FILE = '.active-campaign.json';
 
 export type VaultMode = 'vault-path' | 'campaigns-dir' | 'unconfigured';
@@ -57,21 +64,33 @@ export function getCampaignsDir(): string | null {
   return value ? resolveSetting(value) : null;
 }
 
-// A campaign id is the name of a folder directly inside CAMPAIGNS_DIR. Only ids
-// cross the API, never paths, so this pattern is what keeps requests inside it.
+// The id of a campaign or a world is the name of its folder. Only ids cross the API,
+// never paths, so this pattern is what keeps requests inside CAMPAIGNS_DIR.
 export function isValidCampaignId(id: unknown): id is string {
   return typeof id === 'string' && id.length <= 64 && /^[a-z0-9][a-z0-9-]*$/.test(id);
 }
 
-export function readActiveCampaignId(): string | null {
+// What is open: a campaign with no world, a campaign of a world, or the world itself
+export type ActiveVault = { world: null; campaign: string } | { world: string; campaign: string | null };
+
+export function readActive(): ActiveVault | null {
   const dir = getCampaignsDir();
   if (!dir) return null;
   try {
-    const id: unknown = JSON.parse(fs.readFileSync(path.join(dir, ACTIVE_CAMPAIGN_FILE), 'utf-8')).id;
-    return isValidCampaignId(id) ? id : null;
+    const saved = JSON.parse(fs.readFileSync(path.join(dir, ACTIVE_CAMPAIGN_FILE), 'utf-8'));
+    // { "id": ... } is a campaign with no world, as before worlds
+    if (saved.world === undefined) return isValidCampaignId(saved.id) ? { world: null, campaign: saved.id } : null;
+    if (!isValidCampaignId(saved.world)) return null;
+    const campaign = saved.campaign ?? null;
+    return campaign === null || isValidCampaignId(campaign) ? { world: saved.world, campaign } : null;
   } catch {
     return null;
   }
+}
+
+export function vaultRootOf(dir: string, { world, campaign }: ActiveVault): string {
+  if (world === null) return path.join(dir, campaign);
+  return campaign === null ? path.join(dir, world, WORLD_VAULT) : path.join(dir, world, WORLD_CAMPAIGNS, campaign);
 }
 
 const isDirectory = (p: string) => fs.existsSync(p) && fs.statSync(p).isDirectory();
@@ -101,6 +120,24 @@ export function readVaultFormat(root: string): VaultFormatCheck {
     };
   }
   return { ok: true, vaultFormat };
+}
+
+// Like a vault's format: an unknown one is refused rather than guessed
+export function readWorldFormat(worldDir: string): VaultFormatCheck {
+  let worldFormat: unknown;
+  try {
+    worldFormat = JSON.parse(fs.readFileSync(path.join(worldDir, WORLD_MARKER_FILE), 'utf-8')).worldFormat;
+  } catch {
+    return { ok: false, problem: 'bad-marker', message: `${WORLD_MARKER_FILE} is missing or is not valid JSON.` };
+  }
+  if (typeof worldFormat !== 'number' || !SUPPORTED_WORLD_FORMATS.includes(worldFormat)) {
+    return {
+      ok: false,
+      problem: 'unsupported-format',
+      message: `This world uses format ${JSON.stringify(worldFormat)}, but this app supports format ${SUPPORTED_WORLD_FORMATS.join(', ')}. Update the app.`,
+    };
+  }
+  return { ok: true, vaultFormat: worldFormat };
 }
 
 // label names the folder in messages: the VAULT_PATH value or the campaign id
@@ -143,12 +180,16 @@ export function getVaultStatus(): VaultStatus {
     };
   }
 
-  const id = readActiveCampaignId();
-  const root = id && path.join(campaignsDir, id);
+  const active = readActive();
+  const root = active && vaultRootOf(campaignsDir, active);
   if (!root || !fs.existsSync(path.join(root, 'wiki'))) {
     return { ok: false, problem: 'no-active-campaign', message: 'No campaign is open. Pick one or create a new one.' };
   }
-  return checkVaultFolder(root, id);
+  if (active.world !== null) {
+    const format = readWorldFormat(path.join(campaignsDir, active.world));
+    if (!format.ok) return format;
+  }
+  return checkVaultFolder(root, active.campaign ?? active.world!);
 }
 
 // Thrown when an API route needs the vault and it isn't usable; routes answer 503.
@@ -159,5 +200,16 @@ export function getCampaignRoot(): string {
   if (!status.ok) throw new VaultUnavailableError(status.message);
   return status.root;
 }
+
+// Whether what is open is a world and not a campaign: it has no players, sessions or table.
+// Told from the folder, so that VAULT_PATH on a world's vault works the same.
+export function isWorldOpen(): boolean {
+  const root = getCampaignRoot();
+  // Its real name too: VAULT_PATH can spell it "World", or be a link to it
+  return [root, fs.realpathSync.native(root)].some(p => path.basename(p) === WORLD_VAULT && fs.existsSync(path.join(path.dirname(p), WORLD_MARKER_FILE)));
+}
+
+// Anything players could ask of a world finds nothing: it is the DM's alone
+export const hiddenFromPlayers = (mode: 'dm' | 'player') => mode === 'player' && isWorldOpen();
 
 export const errorStatus = (error: unknown) => (error instanceof VaultUnavailableError ? 503 : 500);

@@ -50,11 +50,10 @@ export const STEP_BRIEFS: Record<number, StepBrief> = {
     published: 'Start from the published setting: capture the tone the DM wants for their version and the pillars they keep, and turn every change into an explicit choice.',
   },
   3: {
-    goal: 'Sketch the geography (continents, main regions, seas, the area play starts in) and the cosmology (planes, gods in broad strokes, afterlife, calendar).',
+    goal: 'Sketch the geography (continents, main regions, seas, the area play starts in) and the cosmology (planes, gods in broad strokes, afterlife). The calendar has its own step.',
     questions: [
       'Where does the campaign take place, and what lies around it?',
       'Which gods or powers matter here, and do they act in the world?',
-      'Which calendar do you use?',
     ],
     published: 'Help the DM choose which part of the published map and cosmology they use and note what they change.',
   },
@@ -63,13 +62,28 @@ export const STEP_BRIEFS: Record<number, StepBrief> = {
     questions: ['Which peoples or cultures appear early in play?', 'What should their names sound like? Any real-world inspiration?'],
     published: 'Summarise the published naming styles the DM will use and any they adapt.',
   },
+  12: {
+    goal: `Help the DM with the calendar of this world: the era, the current year, the months in order, festivals, weekdays. The DM can also fill it in a form; you propose names that follow the naming conventions, when asked.
+Keep this exact format, in English whatever the campaign's language, because the app reads it:
+## Year
+- **Era**: its name, or the letters after a year
+- **Current year**: a number
+- **Weekdays**: names separated by commas
+## Months
+1. Name (another name): 30 days
+- Name: festival
+- Name: festival, every 4 years
+One line each, in the order of the year, and nothing else. A festival is a single day between two months; a feast inside a month doesn't go here. The other name in brackets is optional. Names have no brackets and no colons.`,
+    questions: ['Do you use a published calendar, or one of your own?', 'What do people name the months after: seasons, saints, stars, work in the fields?'],
+    published: 'Use the calendar of the published setting unless the DM wants another.',
+  },
   5: {
     goal: "Collect the table's house rules: combat, rest, magic, character creation, death and resurrection, anything else.",
     questions: ['Which rules from the checklist do you use?', 'Anything your table does differently from the books?'],
   },
   6: { goal: 'Choose the rules reference (SRD 5.1, SRD 5.2.1 or none). The app downloads it; no chat is needed.', questions: [] },
   7: {
-    goal: 'Prepare the world before play: regions, cities, factions, key NPCs, deities, lore. Everything here is design (prepared), not history.',
+    goal: 'Prepare the world before play: regions, cities, places, dungeons, factions, key NPCs, deities, lore. Places are single buildings and sites (an inn, a temple, a tower, a mill); Dungeons are caves, crypts and ruins to explore. Everything here is design (prepared), not history.',
     questions: [
       'Which factions pull the strings, and what do they want?',
       'Which NPCs will the party meet first?',
@@ -101,6 +115,32 @@ Keep "**Goal**" in English and this exact line format, with no other lines: the 
     goal: 'Review everything: check the approved files for contradictions and tell the DM what is ready for the design ingest.',
     questions: [],
   },
+};
+
+// A world exists on its own, and campaigns are set in it later
+export const WORLD_RULE = `You are working on a WORLD, not on a campaign. Campaigns, with different groups of players, will be set in it later, perhaps in different years. So write what is true for all of them: never player characters, sessions, "the party", hooks, first adventures or starting points. When the DM brings up one of these, say that it belongs in a campaign. In "## Campaign" the Name is the name of the world; leave the starting level and the start date as they are.`;
+
+const WORLD_BRIEFS: Record<number, StepBrief> = {
+  1: {
+    goal: 'Set the basics of the world: its name, the output language, and the kind of world (homebrew, published, or a published setting with homebrew additions) with its sources.',
+    questions: ['Is this a world of your own, a published setting, or a mix?', 'If published: which setting, which region and era, which books do you use?'],
+  },
+  3: {
+    goal: STEP_BRIEFS[3].goal.replace(', the area play starts in', ''),
+    questions: ['Which lands matter most, and what lies around them?', 'Which gods or powers matter here, and do they act in the world?'],
+    published: STEP_BRIEFS[3].published,
+  },
+  4: { ...STEP_BRIEFS[4], questions: ['Which peoples or cultures live here?', 'What should their names sound like? Any real-world inspiration?'] },
+  7: {
+    goal: STEP_BRIEFS[7].goal.replace('before play', 'for any campaign'),
+    questions: ['Which factions pull the strings, and what do they want?', 'Who holds power, and who would like to?', 'Which places does everyone know, and which does nobody visit any more?'],
+    published: STEP_BRIEFS[7].published,
+  },
+};
+
+const WORLD_PREPARE: StepBrief = {
+  goal: 'Add to the world or correct it: places, factions, NPCs, lore. What the wiki already says is the strongest constraint: flag anything that contradicts it, unless the DM is correcting it on purpose, and then write clearly what replaces what.',
+  questions: ['What do you want to add or correct?', 'Who or what in the world does it touch?'],
 };
 
 // Preparations, interludes and session plans (items numbered from 101)
@@ -184,3 +224,7 @@ For each move give:
 - interlude: only for "off-screen", otherwise an empty string. Two or three plain sentences telling what happened, ready for the DM to edit, then a last line saying that the player characters don't know. Do not reveal later signs or contradict the files.
 
 Write reason, title and interlude in the campaign's output language (## Campaign in the world bible; if unset, the language of the recaps). Keep names as written.`;
+
+// The brief of a step, or of an item when `item` says its kind
+export const briefFor = (n: number, item: 'prepare' | 'interlude' | 'session' | null, world: boolean): StepBrief =>
+  item ? (world && item === 'prepare' ? WORLD_PREPARE : ITEM_BRIEFS[item]) : (world && WORLD_BRIEFS[n]) || STEP_BRIEFS[n];

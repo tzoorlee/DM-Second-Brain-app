@@ -18,6 +18,12 @@ handles every change in the new format, above all how DM secrets are marked.
 `TEMPLATE_RELEASE`, next to it, is the template release new campaigns are made from:
 its vault format must be in that list, so raise them together.
 
+A world is a folder in `CAMPAIGNS_DIR` with `dm-second-brain-world.json` (`SUPPORTED_WORLD_FORMATS`), its
+own vault in `world/` and its campaigns, whole vaults, in `campaigns/<id>/`. A world has no players:
+every route that answers in player mode asks `hiddenFromPlayers()` first, and its ingest writes only
+`pg_known: false`. `calendar.md` (`calendar-format.ts`) is a file format, in English whatever the
+campaign's language; the order of its months is what lets two dates be compared.
+
 Session plans (`output/session-NN-plan.md`) are DM-only and not canon: `/api/plan` answers
 only with `mode=dm`, and unrevealed clues never reach the session ingest. Their English
 headings (`PLAN_HEADINGS` in `src/app/utils/plan-format.ts`) are a file format: renaming

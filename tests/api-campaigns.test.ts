@@ -24,7 +24,7 @@ describe('campaigns API', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.mode).toBe('campaigns-dir');
-    expect(body.activeId).toBe('alpha');
+    expect(body.active).toEqual({ world: null, campaign: 'alpha' });
     expect(body.campaigns).toHaveLength(2);
   });
 
@@ -44,7 +44,7 @@ describe('campaigns API', () => {
     setup();
     const res = await activePost(post('{"id":"beta"}'));
     expect(res.status).toBe(200);
-    expect((await (await GET()).json()).activeId).toBe('beta');
+    expect((await (await GET()).json()).active).toEqual({ world: null, campaign: 'beta' });
   });
 
   it('POST active with a path → 400', async () => {

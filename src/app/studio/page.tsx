@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import Where from '../components/Where';
 import DraftPanel from '../components/studio/DraftPanel';
 import SrdStep from '../components/studio/SrdStep';
 import StudioMap from '../components/studio/StudioMap';
@@ -10,12 +11,13 @@ import StudioChat from '../components/studio/StudioChat';
 import SummaryStep from '../components/studio/SummaryStep';
 import type { MapView } from '../utils/atlas';
 import { hasMaps } from '../utils/map-steps';
-import { ITEM_BRIEFS, STEP_BRIEFS } from '../utils/studio-prompts';
+import { briefFor } from '../utils/studio-prompts';
 import { StepWithDraft, StudioOverview, studioApi } from '../components/studio/api';
 
 type Tab = 'steps' | 'chat' | 'draft';
 
 const FILE_LABELS: Record<string, string> = {
+  calendar: 'raw/worldbuilding/calendar.md',
   fronts: 'output/fronts.md',
   inherited: 'raw/worldbuilding/inherited-world.md',
   worldbible: 'raw/world-bible.md',
@@ -113,7 +115,8 @@ export default function StudioPage() {
     : info.kind === 'file'
       ? (current === 5 ? 'raw/house-rules.md' : 'raw/worldbuilding/starting-point.md')
       : FILE_LABELS[info.kind] ?? '';
-  const readOnly = item?.status === 'ingested' || item?.status === 'played';
+  const closed = info.kind === 'worldbuilding' && overview.worldbuildingClosed;
+  const readOnly = closed || item?.status === 'ingested' || item?.status === 'played';
   const withMaps = !readOnly && hasMaps(current, item?.kind);
 
   let right: ReactNode = null;
@@ -128,6 +131,8 @@ export default function StudioPage() {
         fileLabel={fileLabel}
         readOnly={readOnly}
         aiAvailable={overview.aiAvailable}
+        isWorld={overview.world}
+        dateNames={overview.dateNames}
         onOpenItem={select}
         ingestCommand={item && item.status !== 'draft' ? item.ingestCommand ?? undefined : undefined}
         plan={item?.kind === 'session' && item.status !== 'ingested' ? item.status : undefined}
@@ -141,6 +146,7 @@ export default function StudioPage() {
       <header className="studio-header glass">
         <Link href="/" className="studio-back">← Dashboard</Link>
         <h1>World Studio</h1>
+        <Where />
         <span className="studio-model">
           {overview.aiAvailable ? `AI: ${item ? overview.prepModel : overview.model}` : 'AI not available'}
         </span>
@@ -157,7 +163,9 @@ export default function StudioPage() {
           steps={overview.steps}
           items={overview.items}
           current={current}
-          hasSessions={overview.hasSessions}
+          isWorld={overview.world}
+          canPrepare={overview.canPrepare}
+          dateNames={overview.dateNames}
           latestSession={overview.latestSession}
           onSelect={select}
         />
@@ -187,9 +195,9 @@ export default function StudioPage() {
         {withMaps && column === 'map' ? (
           <StudioMap step={current} aiAvailable={overview.aiAvailable} stamp={refreshes} selected={mapId} onSelect={setMapId} onMaps={onMaps} />
         ) : readOnly ? (
-          <p className="studio-nochat">{item?.status === 'played' ? 'This session has been played, so its plan is read-only.' : 'The agent already ingested this file, so it is read-only here. To add more, start a new preparation or interlude.'}</p>
+          <p className="studio-nochat">{closed ? 'This world is already in its wiki. To add to it or correct it, use + Prepare.' : item?.status === 'played' ? 'This session has been played, so its plan is read-only.' : 'The agent already ingested this file, so it is read-only here. To add more, start a new preparation or interlude.'}</p>
         ) : step && info.kind !== 'srd' ? (
-          <StudioChat step={step} aiAvailable={overview.aiAvailable} published={overview.published} questions={(item ? ITEM_BRIEFS[item.kind] : STEP_BRIEFS[info.n])?.questions ?? []} onChanged={() => refresh()} onOpenStep={select} />
+          <StudioChat step={step} aiAvailable={overview.aiAvailable} published={overview.published} questions={briefFor(info.n, item?.kind ?? null, overview.world)?.questions ?? []} onChanged={() => refresh()} onOpenStep={select} />
         ) : (
           <p className="studio-nochat">{info.kind === 'srd' ? 'This step needs no chat: choose on the right.' : ''}</p>
         )}

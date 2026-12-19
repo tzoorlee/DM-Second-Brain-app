@@ -7,6 +7,21 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.33.0] - 2026-12-19
+
+### Added
+
+- **Worlds**: a world exists on its own, with its wiki, its Atlas and its World Studio, and holds its campaigns. **New world** makes one. It has no players: in Player Safe, nothing of it is shown. Making a campaign inside a world comes next.
+- **Calendar**, a new step of the World Studio: era, year, weekdays, months in order and festivals, from Harptos or of your own. The fields for a date offer its months and warn of one it doesn't have, and the wiki's calendar no longer keeps the months of Harptos.
+- **Places** and **Dungeons** among the topics of Worldbuilding.
+- Every page says at the top which world and campaign are open.
+
+### Changed
+
+- The Geography step no longer asks about the calendar, which has its own step.
+
+Campaigns made before stay as they are.
+
 ## [0.32.1] - 2026-12-19
 
 ### Added

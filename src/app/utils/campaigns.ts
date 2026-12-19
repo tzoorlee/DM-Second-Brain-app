@@ -2,14 +2,21 @@ import fs from 'fs';
 import path from 'path';
 import {
   ACTIVE_CAMPAIGN_FILE,
+  ActiveVault,
   getCampaignsDir,
   getVaultMode,
   getVaultStatus,
   isValidCampaignId,
-  readActiveCampaignId,
+  readActive,
   readVaultFormat,
+  readWorldFormat,
+  SUPPORTED_WORLD_FORMATS,
   TEMPLATE_RELEASE,
+  VaultFormatCheck,
   VaultMode,
+  WORLD_CAMPAIGNS,
+  WORLD_MARKER_FILE,
+  WORLD_VAULT,
 } from './vault';
 import { setField } from './worldbible';
 import { copyWorld } from './studio-inherited';
@@ -28,11 +35,23 @@ export interface CampaignSummary {
   problem?: 'unsupported-format' | 'bad-marker';
 }
 
+export interface WorldSummary {
+  id: string;
+  title: string;
+  supported: boolean;
+  problem?: 'unsupported-format' | 'bad-marker';
+  campaigns: CampaignSummary[];
+}
+
 // Answer of GET /api/campaigns
 export interface CampaignsInfo {
   mode: VaultMode;
-  activeId: string | null;
+  // What is open, and its title; `worldTitle` is of the world it is or belongs to
+  active: ActiveVault | null;
   activeTitle: string | null;
+  worldTitle: string | null;
+  worlds: WorldSummary[];
+  // The campaigns with no world
   campaigns: CampaignSummary[];
 }
 
@@ -52,7 +71,7 @@ const TEMPLATE_INDEX_TITLE = 'Campaign Index';
 
 // The first heading of wiki/index.md, without " — Index"; the folder name when the
 // index is missing or still has the template's heading
-export function getCampaignTitle(root: string): string {
+export function getCampaignTitle(root: string, fallback = path.basename(root)): string {
   let heading: string | undefined;
   try {
     heading = fs.readFileSync(path.join(root, 'wiki', 'index.md'), 'utf-8').match(/^# (.+)$/m)?.[1];
@@ -60,28 +79,28 @@ export function getCampaignTitle(root: string): string {
     heading = undefined;
   }
   const title = heading?.replace(/\s+—\s+Index\s*$/, '').trim();
-  return title && title !== TEMPLATE_INDEX_TITLE ? title : path.basename(root);
+  return title && title !== TEMPLATE_INDEX_TITLE ? title : fallback;
 }
 
-export function listCampaigns(): CampaignSummary[] {
-  const dir = getCampaignsDir();
-  if (getVaultMode() !== 'campaigns-dir' || !dir || !fs.existsSync(dir)) return [];
-
-  let entries: fs.Dirent[];
+// The folders in `dir` whose names can be ids. Dot folders (like .creating-*) are not.
+// statSync follows symlinks, so a campaign linked in from elsewhere is listed too.
+function idFolders(dir: string): string[] {
   try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
+    return fs.readdirSync(dir).filter(name => isValidCampaignId(name) && isDirectoryPath(path.join(dir, name)));
   } catch {
-    // An unreadable folder is reported by getVaultStatus()
+    // An unreadable CAMPAIGNS_DIR is reported by getVaultStatus()
     return [];
   }
+}
 
+const byTitle = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title);
+const support = (format: VaultFormatCheck) => (format.ok ? { supported: true } : { supported: false, problem: format.problem });
+
+function campaignsIn(dir: string): CampaignSummary[] {
   const campaigns: CampaignSummary[] = [];
-  for (const entry of entries) {
-    // Dot folders (like .creating-*) and names that can't be ids are not campaigns
-    if (!isValidCampaignId(entry.name)) continue;
-    const root = path.join(dir, entry.name);
-    // statSync follows symlinks, so a campaign linked in from elsewhere is listed too
-    if (!isDirectoryPath(root) || !fs.existsSync(path.join(root, 'wiki'))) continue;
+  for (const id of idFolders(dir)) {
+    const root = path.join(dir, id);
+    if (!fs.existsSync(path.join(root, 'wiki'))) continue;
 
     const format = readVaultFormat(root);
     let vaultFormat: number | null = null;
@@ -91,15 +110,36 @@ export function listCampaigns(): CampaignSummary[] {
       const declared: unknown = JSON.parse(fs.readFileSync(path.join(root, 'dm-second-brain.json'), 'utf-8')).vaultFormat;
       vaultFormat = typeof declared === 'number' ? declared : null;
     }
-    campaigns.push({
-      id: entry.name,
-      title: getCampaignTitle(root),
-      vaultFormat,
-      supported: format.ok,
-      ...(format.ok ? {} : { problem: format.problem }),
-    });
+    campaigns.push({ id, title: getCampaignTitle(root), vaultFormat, ...support(format) });
   }
-  return campaigns.sort((a, b) => a.title.localeCompare(b.title));
+  return campaigns.sort(byTitle);
+}
+
+const managedDir = () => (getVaultMode() === 'campaigns-dir' ? getCampaignsDir() : null);
+
+// The campaigns with no world
+export function listCampaigns(): CampaignSummary[] {
+  const dir = managedDir();
+  return dir ? campaignsIn(dir) : [];
+}
+
+export function listWorlds(): WorldSummary[] {
+  const dir = managedDir();
+  if (!dir) return [];
+  return idFolders(dir)
+    .filter(id => fs.existsSync(path.join(dir, id, WORLD_MARKER_FILE)))
+    .map(id => {
+      const root = path.join(dir, id, WORLD_VAULT);
+      const format = readWorldFormat(path.join(dir, id));
+      const vault: VaultFormatCheck = fs.existsSync(path.join(root, 'wiki')) ? readVaultFormat(root) : { ok: false, problem: 'bad-marker', message: '' };
+      return {
+        id,
+        title: getCampaignTitle(root, id),
+        ...support(format.ok ? vault : format),
+        campaigns: campaignsIn(path.join(dir, id, WORLD_CAMPAIGNS)),
+      };
+    })
+    .sort(byTitle);
 }
 
 function isDirectoryPath(p: string): boolean {
@@ -111,9 +151,9 @@ function isDirectoryPath(p: string): boolean {
 }
 
 // Written to a temporary file and renamed, so a reader never sees it half-written
-function writeActiveCampaign(dir: string, id: string) {
+function writeActive(dir: string, active: ActiveVault) {
   const tmp = path.join(dir, `${ACTIVE_CAMPAIGN_FILE}.${process.pid}-${Date.now()}.tmp`);
-  fs.writeFileSync(tmp, JSON.stringify({ id }) + '\n');
+  fs.writeFileSync(tmp, JSON.stringify(active.world === null ? { id: active.campaign } : active) + '\n');
   fs.renameSync(tmp, path.join(dir, ACTIVE_CAMPAIGN_FILE));
 }
 
@@ -125,91 +165,79 @@ export function requireCampaignsDir(): string {
   return dir;
 }
 
-export function setActiveCampaign(id: string): void {
+// Opens a campaign or a world, for the whole app
+export function openVault(active: ActiveVault): void {
   const dir = requireCampaignsDir();
-  if (!isValidCampaignId(id)) throw new CampaignError(`"${id}" is not a campaign id.`, 400);
-  const campaign = listCampaigns().find(c => c.id === id);
-  if (!campaign) throw new CampaignError(`There is no campaign "${id}".`, 404);
-  if (campaign.problem === 'bad-marker') {
-    throw new CampaignError(`"${campaign.title}" can't be opened: its dm-second-brain.json is broken.`, 400);
+  for (const id of [active.world, active.campaign]) {
+    if (id !== null && !isValidCampaignId(id)) throw new CampaignError(`"${id}" is not a campaign id.`, 400);
   }
-  if (!campaign.supported) throw new CampaignError(`"${campaign.title}" needs a newer version of the app.`, 400);
-  writeActiveCampaign(dir, id);
+  const openable = (found: CampaignSummary | WorldSummary | undefined, missing: string, marker: string) => {
+    if (!found) throw new CampaignError(missing, 404);
+    if (found.problem === 'bad-marker') throw new CampaignError(`"${found.title}" can't be opened: its ${marker} is broken.`, 400);
+    if (!found.supported) throw new CampaignError(`"${found.title}" needs a newer version of the app.`, 400);
+  };
+  const world = active.world === null ? null : listWorlds().find(w => w.id === active.world);
+  if (world !== null) openable(world, `There is no world "${active.world}".`, WORLD_MARKER_FILE);
+  if (active.campaign !== null) {
+    openable((world?.campaigns ?? listCampaigns()).find(c => c.id === active.campaign), `There is no campaign "${active.campaign}".`, 'dm-second-brain.json');
+  }
+  writeActive(dir, active);
 }
+
+export const setActiveCampaign = (id: string): void => openVault({ world: null, campaign: id });
 
 export function getCampaignsInfo(): CampaignsInfo {
   const mode = getVaultMode();
   const status = getVaultStatus();
+  const active = mode === 'campaigns-dir' && status.ok ? readActive() : null;
+  const worlds = listWorlds();
+  const world = worlds.find(w => w.id === active?.world);
   return {
     mode,
-    activeId: mode === 'campaigns-dir' && status.ok ? readActiveCampaignId() : null,
-    activeTitle: status.ok ? getCampaignTitle(status.root) : null,
+    active,
+    activeTitle: !status.ok ? null : active?.campaign === null ? world!.title : getCampaignTitle(status.root),
+    worldTitle: world?.title ?? null,
+    worlds,
     campaigns: listCampaigns(),
   };
 }
 
 // For names in scripts the id can't spell ("Дракон"): campaign, campaign-2, ...
 // '' when the name has no letters or numbers at all.
-function genericCampaignId(dir: string, name: string): string {
+function genericId(dir: string, name: string, word: 'campaign' | 'world'): string {
   if (!/[\p{L}\p{N}]/u.test(name)) return '';
   for (let n = 1; ; n++) {
-    const id = n === 1 ? 'campaign' : `campaign-${n}`;
+    const id = n === 1 ? word : `${word}-${n}`;
     if (!fs.existsSync(path.join(dir, id))) return id;
   }
 }
 
-// Downloads the pinned template release into a new campaign folder and opens it.
-// The campaign is built in a .creating-* folder and renamed into place at the end,
-// so a failure never leaves a half-made campaign behind.
 export interface CreateOptions {
   // Id of a campaign whose world the new one starts from
   from?: string;
   copyHouseRules?: boolean;
 }
 
-export async function createCampaign(
-  name: string,
-  download: () => Promise<Buffer> = downloadTemplateArchive,
-  options: CreateOptions = {},
-): Promise<{ id: string }> {
-  const dir = requireCampaignsDir();
+// The name as typed, tidied, and the id of its folder in `dir`
+function nameAndId(dir: string, name: string, word: 'campaign' | 'world'): { name: string; id: string } {
   // Line breaks would split the index heading
   const trimmed = name.replace(/\s+/g, ' ').trim();
-  if (!trimmed) throw new CampaignError('Give the campaign a name.', 400);
+  if (!trimmed) throw new CampaignError(`Give the ${word} a name.`, 400);
   if (trimmed.length > 80) throw new CampaignError('Keep the name under 80 characters.', 400);
-  const id = campaignIdFromName(trimmed) || genericCampaignId(dir, trimmed);
+  const id = campaignIdFromName(trimmed) || genericId(dir, trimmed, word);
   if (!id) throw new CampaignError('Use some letters or numbers in the name.', 400);
-  const target = path.join(dir, id);
-  const source = options.from === undefined ? null : listCampaigns().find(c => c.id === options.from);
-  if (options.from !== undefined && !source) throw new CampaignError(`There is no campaign "${options.from}" to start from.`, 400);
-  if (source && !source.supported) throw new CampaignError(`"${source.title}" needs a newer version of the app.`, 400);
-  const taken = () => new CampaignError(`There is already a campaign folder named "${id}".`, 409);
-  if (fs.existsSync(target)) throw taken();
+  return { name: trimmed, id };
+}
 
-  const archive = await download();
+// Fills a .creating-* folder and renames it into place at the end, so a failure never
+// leaves half a campaign or world behind
+async function createFolder(dir: string, id: string, fill: (tmp: string) => Promise<void>): Promise<void> {
+  const target = path.join(dir, id);
+  const taken = () => new CampaignError(`There is already a folder named "${id}" in your campaigns.`, 409);
+  if (fs.existsSync(target)) throw taken();
   const tmp = fs.mkdtempSync(path.join(dir, `.creating-${id}-`));
   try {
-    try {
-      await extractTemplate(archive, tmp);
-    } catch {
-      throw new CampaignError('The downloaded template is not a valid archive.', 502);
-    }
-    const format = readVaultFormat(tmp);
-    if (!format.ok || !fs.existsSync(path.join(tmp, 'dm-second-brain.json'))) {
-      throw new CampaignError(`The template release ${TEMPLATE_RELEASE} uses an unsupported vault format.`, 500);
-    }
-
-    if (source) copyWorld(tmp, { id: source.id, root: path.join(dir, source.id), title: source.title }, trimmed, options.copyHouseRules !== false);
-    const biblePath = path.join(tmp, 'raw', 'world-bible.md');
-    // A copied world already has the new name
-    if (!source && fs.existsSync(biblePath)) fs.writeFileSync(biblePath, setField(fs.readFileSync(biblePath, 'utf-8'), 'Campaign', 'Name', trimmed));
-
-    const indexPath = path.join(tmp, 'wiki', 'index.md');
-    if (fs.existsSync(indexPath)) {
-      const index = fs.readFileSync(indexPath, 'utf-8');
-      fs.writeFileSync(indexPath, index.replace(/^# .*$/m, () => `# ${trimmed} — Index`));
-    }
-
+    await fill(tmp);
     // Checked again: another request may have created it during the download.
     // On Linux a rename onto an empty folder would silently replace it.
     if (fs.existsSync(target)) throw taken();
@@ -222,7 +250,62 @@ export async function createCampaign(
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+}
 
-  writeActiveCampaign(dir, id);
+async function unpackTemplate(archive: Buffer, root: string): Promise<void> {
+  try {
+    await extractTemplate(archive, root);
+  } catch {
+    throw new CampaignError('The downloaded template is not a valid archive.', 502);
+  }
+  if (!readVaultFormat(root).ok || !fs.existsSync(path.join(root, 'dm-second-brain.json'))) {
+    throw new CampaignError(`The template release ${TEMPLATE_RELEASE} uses an unsupported vault format.`, 500);
+  }
+}
+
+function nameVault(root: string, name: string, bibleToo: boolean): void {
+  const biblePath = path.join(root, 'raw', 'world-bible.md');
+  if (bibleToo && fs.existsSync(biblePath)) fs.writeFileSync(biblePath, setField(fs.readFileSync(biblePath, 'utf-8'), 'Campaign', 'Name', name));
+  const indexPath = path.join(root, 'wiki', 'index.md');
+  if (fs.existsSync(indexPath)) {
+    fs.writeFileSync(indexPath, fs.readFileSync(indexPath, 'utf-8').replace(/^# .*$/m, () => `# ${name} — Index`));
+  }
+}
+
+// Downloads the pinned template release into a new campaign folder and opens it
+export async function createCampaign(
+  name: string,
+  download: () => Promise<Buffer> = downloadTemplateArchive,
+  options: CreateOptions = {},
+): Promise<{ id: string }> {
+  const dir = requireCampaignsDir();
+  const { name: title, id } = nameAndId(dir, name, 'campaign');
+  const source = options.from === undefined ? null : listCampaigns().find(c => c.id === options.from);
+  if (options.from !== undefined && !source) throw new CampaignError(`There is no campaign "${options.from}" to start from.`, 400);
+  if (source && !source.supported) throw new CampaignError(`"${source.title}" needs a newer version of the app.`, 400);
+
+  await createFolder(dir, id, async tmp => {
+    await unpackTemplate(await download(), tmp);
+    if (source) copyWorld(tmp, { id: source.id, root: path.join(dir, source.id), title: source.title }, title, options.copyHouseRules !== false);
+    // A copied world already has the new name
+    nameVault(tmp, title, !source);
+  });
+  writeActive(dir, { world: null, campaign: id });
+  return { id };
+}
+
+// A new world: the template in world/, an empty campaigns/ beside it. Opens it.
+export async function createWorld(name: string, download: () => Promise<Buffer> = downloadTemplateArchive): Promise<{ id: string }> {
+  const dir = requireCampaignsDir();
+  const { name: title, id } = nameAndId(dir, name, 'world');
+  await createFolder(dir, id, async tmp => {
+    const root = path.join(tmp, WORLD_VAULT);
+    fs.mkdirSync(root);
+    await unpackTemplate(await download(), root);
+    nameVault(root, title, true);
+    fs.mkdirSync(path.join(tmp, WORLD_CAMPAIGNS));
+    fs.writeFileSync(path.join(tmp, WORLD_MARKER_FILE), JSON.stringify({ worldFormat: SUPPORTED_WORLD_FORMATS.at(-1) }) + '\n');
+  });
+  writeActive(dir, { world: id, campaign: null });
   return { id };
 }

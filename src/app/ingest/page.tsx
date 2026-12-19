@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import IngestChat, { Bubble, LiveExchange } from '../components/ingest/IngestChat';
+import Where from '../components/Where';
 import ReviewPanel from '../components/ingest/ReviewPanel';
 import SourceList from '../components/ingest/SourceList';
 import { IngestEvent, IngestOverview, IngestView, ingestApi, pickSource } from '../components/ingest/api';
@@ -108,6 +109,7 @@ export default function IngestPage() {
       <header className="studio-header glass">
         <Link href="/" className="studio-back">← Dashboard</Link>
         <h1>Ingest</h1>
+        <Where />
         <span className="studio-model">{overview.aiAvailable ? `AI: ${overview.model}` : 'AI not available'}</span>
       </header>
       <nav className="studio-tabs glass" aria-label="Panels">

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import DateInput from './DateInput';
 import { ItemSummary, StepSummary, studioApi } from './api';
 
 const MARK = { todo: '○', 'in-progress': '●', approved: '✓' } as const;
@@ -12,7 +13,9 @@ interface StepListProps {
   steps: StepSummary[];
   items: ItemSummary[];
   current: number;
-  hasSessions: boolean;
+  isWorld: boolean;
+  canPrepare: boolean;
+  dateNames: string[];
   latestSession: string | null;
   onSelect: (n: number) => void;
 }
@@ -20,7 +23,7 @@ interface StepListProps {
 const tokens = (usage: StepSummary['usage']) =>
   usage.input + usage.output > 0 ? `${usage.input.toLocaleString()} in · ${usage.output.toLocaleString()} out tokens` : '';
 
-export default function StepList({ steps, items, current, hasSessions, latestSession, onSelect }: StepListProps) {
+export default function StepList({ steps, items, current, isWorld, canPrepare, dateNames, latestSession, onSelect }: StepListProps) {
   const [form, setForm] = useState<'prepare' | 'interlude' | null>(null);
   const [title, setTitle] = useState('');
   const [dateInWorld, setDateInWorld] = useState('');
@@ -81,11 +84,11 @@ export default function StepList({ steps, items, current, hasSessions, latestSes
 
       <div className="studio-later">
         <div className="studio-later-buttons">
-          <button type="button" onClick={openSession}>+ Session</button>
-          <button type="button" disabled={!hasSessions} aria-expanded={form === 'prepare'} onClick={() => open('prepare')}>+ Prepare</button>
-          <button type="button" disabled={!hasSessions} aria-expanded={form === 'interlude'} onClick={() => open('interlude')}>+ Interlude</button>
+          {!isWorld && <button type="button" onClick={openSession}>+ Session</button>}
+          <button type="button" disabled={!canPrepare} aria-expanded={form === 'prepare'} onClick={() => open('prepare')}>+ Prepare</button>
+          {!isWorld && <button type="button" disabled={!canPrepare} aria-expanded={form === 'interlude'} onClick={() => open('interlude')}>+ Interlude</button>}
         </div>
-        {!hasSessions && <p>+ Prepare and + Interlude are available after your first session.</p>}
+        {!canPrepare && <p>{isWorld ? '+ Prepare adds to the world once its design has been ingested.' : '+ Prepare and + Interlude are available after your first session.'}</p>}
         {error && !form && <p className="studio-error" role="alert">{error}</p>}
         {form && (
           <form className="studio-item-form" onSubmit={create}>
@@ -97,7 +100,7 @@ export default function StepList({ steps, items, current, hasSessions, latestSes
               <>
                 <label>
                   When, in the world
-                  <input value={dateInWorld} onChange={e => setDateInWorld(e.target.value)} placeholder="1492-Flamerule-03" />
+                  <DateInput value={dateInWorld} names={dateNames} onChange={setDateInWorld} />
                 </label>
                 <label>
                   After session

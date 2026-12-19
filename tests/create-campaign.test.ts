@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
 import { CampaignError, createCampaign } from '../src/app/utils/campaigns';
-import { readActiveCampaignId } from '../src/app/utils/vault';
+import { readActive } from '../src/app/utils/vault';
 import { isolateEnv, makeCampaign, makeTempDir, makeTemplateArchive } from './helpers';
 
 describe('createCampaign', () => {
@@ -34,7 +34,7 @@ describe('createCampaign', () => {
     expect(index).toContain('body');
     expect(fs.readFileSync(path.join(dir, 'la-valle', 'raw', 'world-bible.md'), 'utf-8')).toContain('- **Name**: La Valle\n');
     expect(fs.existsSync(path.join(dir, 'la-valle', 'README.md'))).toBe(false);
-    expect(readActiveCampaignId()).toBe('la-valle');
+    expect(readActive()).toEqual({ world: null, campaign: 'la-valle' });
     expect(leftovers(dir)).toEqual([]);
   });
 

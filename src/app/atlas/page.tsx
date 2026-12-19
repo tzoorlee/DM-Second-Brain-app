@@ -33,8 +33,9 @@ import { isChanged, Land, useRegion } from '../components/atlas/useRegion';
 import { placesIn, slugOf } from '../components/atlas/geometry';
 import { ModeSwitch } from '../components/EntitySheet';
 import { latestRequest } from '../components/latest-request';
-import { readMode, SecretsMode } from '../components/secrets-mode';
+import { readMode, SecretsMode, WORLD_PLAYER_SAFE } from '../components/secrets-mode';
 import { useWiki } from '../components/useWiki';
+import Where from '../components/Where';
 import VaultSetup from '../components/VaultSetup';
 import type { AtlasView, ImageVersion, PinView } from '../utils/atlas';
 import type { CampaignsInfo } from '../utils/campaigns';
@@ -52,7 +53,7 @@ import { newSeed, type Drawing } from '../utils/watabou';
 
 const LEAVE = 'Leave the Atlas? A map you are working on is not saved.';
 
-type VaultInfo = { ok: true } | { ok: false; problem: string; message: string };
+type VaultInfo = { ok: true; world?: boolean } | { ok: false; problem: string; message: string };
 
 export default function AtlasPage() {
   return (
@@ -105,6 +106,7 @@ function Atlas() {
   const edits = useRef<{ last: Promise<unknown>; waiting: number }>({ last: Promise.resolve(), waiting: 0 });
 
   const ready = vault?.ok === true;
+  const worldOpen = vault?.ok === true && vault.world === true;
   const wiki = useWiki(ready);
   const { mode, entity } = wiki;
   const dmMode = mode === 'dm';
@@ -175,12 +177,13 @@ function Atlas() {
   };
 
   useEffect(() => {
-    if (!ready) return;
+    // A world has nothing for players: the banner says so
+    if (!ready || (worldOpen && mode !== 'dm')) return;
     const init = async () => {
       await read();
     };
     init();
-  }, [ready, mode]);
+  }, [ready, worldOpen, mode]);
 
   // Reload, close and Back ask first. Back needs an entry of its own to stop at.
   const unsaved =
@@ -790,8 +793,9 @@ function Atlas() {
         <Link href={asked.table ? '/table' : '/'} className="studio-back" onClick={e => {
           if (unsaved && !window.confirm(LEAVE)) e.preventDefault();
         }}>← {asked.table ? 'Table' : 'Dashboard'}</Link>
-        {asked.step !== null && <Link href={`/studio?step=${asked.step}`} className="studio-back">← Back to step {asked.step}</Link>}
+        {asked.step !== null && <Link href={`/studio?step=${asked.step}`} className="studio-back">← Back to the Studio</Link>}
         <h1>Atlas</h1>
+        <Where />
         {map && atlas && !workbench && (
           <select value={map.id} onChange={e => openMap(e.target.value)} aria-label="Map">
             {atlas.maps.map(m => <option key={m.id} value={m.id}>{m.name}{noPageYet(m) ? ' · no page yet' : ''}{m.locked ? ' 🔒' : ''}{m.shown === false ? ' · DM only' : ''}</option>)}
@@ -809,7 +813,7 @@ function Atlas() {
       </header>
 
       <main className="panel glass atlas-main" aria-label="Map">
-        {!dmMode && <div className="mode-banner">Player Safe · DM secrets are hidden</div>}
+        {!dmMode && <div className="mode-banner">{worldOpen ? WORLD_PLAYER_SAFE : 'Player Safe · DM secrets are hidden'}</div>}
         {error && <p className="studio-error atlas-error" role="alert">{error}</p>}
         {dmMode && map?.tie && !workbench && (
           <p className="studio-map-tie atlas-tie" role="status">

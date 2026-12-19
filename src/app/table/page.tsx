@@ -9,6 +9,7 @@ import PlanView from '../components/table/PlanView';
 import { takesText } from '../components/table/takes-text';
 import { fetchInMode, useWiki } from '../components/useWiki';
 import { useSessionNotes } from '../components/useSessionNotes';
+import Where from '../components/Where';
 import VaultSetup from '../components/VaultSetup';
 import type { CampaignsInfo } from '../utils/campaigns';
 import { ClueMark, parsePlan, setClueMark } from '../utils/plan-format';
@@ -16,7 +17,7 @@ import type { EntitySummary } from '../utils/search';
 import { addRevealed, removeRevealed } from '../utils/session-notes';
 import { getTypeColor } from '../utils/types';
 
-type VaultInfo = { ok: true } | { ok: false; problem: string; message: string };
+type VaultInfo = { ok: true; world?: boolean } | { ok: false; problem: string; message: string };
 
 interface PlanAnswer {
   session: number;
@@ -40,7 +41,8 @@ export default function TablePage() {
   const searchRequests = useRef(latestRequest());
   const planRequests = useRef(latestRequest());
 
-  const ready = vault?.ok === true;
+  const worldOpen = vault?.ok === true && vault.world === true;
+  const ready = vault?.ok === true && !worldOpen;
   const wiki = useWiki(ready, { onOpen: () => setTab('plan') });
   const notes = useSessionNotes(ready);
   const { mode } = wiki;
@@ -123,6 +125,17 @@ export default function TablePage() {
 
   if (!vault) return null;
   if (!vault.ok) return <VaultSetup problem={vault.problem} message={vault.message} campaigns={campaigns} />;
+  if (worldOpen) {
+    return (
+      <main className="setup-screen">
+        <div className="setup-card glass">
+          <h1>At the table</h1>
+          <p>A world has no sessions. Open one of its campaigns to play.</p>
+          <Link href="/">Back to the dashboard</Link>
+        </div>
+      </main>
+    );
+  }
 
   const pick = (page: EntitySummary) => {
     clearSearch();
@@ -186,6 +199,7 @@ export default function TablePage() {
       <header className="table-header glass">
         <Link href="/" className="studio-back">← Dashboard</Link>
         <h1>{session !== null && `Session ${session}`}</h1>
+        <Where />
         <div className="table-search">
           <input
             ref={searchRef}

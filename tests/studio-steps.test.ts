@@ -52,7 +52,7 @@ describe('Studio steps', () => {
   });
 
   it('has the steps in order', () => {
-    expect(STUDIO_STEPS.map(s => s.id)).toEqual(['basics', 'tone', 'world', 'names', 'rules', 'srd', 'worldbuilding', 'start', 'truths', 'fronts', 'summary']);
+    expect(STUDIO_STEPS.map(s => s.id)).toEqual(['basics', 'tone', 'world', 'names', 'calendar', 'rules', 'srd', 'worldbuilding', 'start', 'truths', 'fronts', 'summary']);
   });
 
   it('reads a world-bible step as its own sections', () => {
@@ -139,7 +139,7 @@ describe('Studio steps', () => {
   });
 
   it('numbers steps by their place on screen, and keeps their ids', () => {
-    expect([1, 8, 10, 11, 9].map(stepNumber)).toEqual([1, 8, 9, 10, 11]);
+    expect([1, 12, 8, 10, 11, 9].map(stepNumber)).toEqual([1, 5, 9, 10, 11, 12]);
     expect(stepNumber(0)).toBe(0);
     expect(getStep(9).id).toBe('summary');
   });

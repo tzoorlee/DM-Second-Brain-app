@@ -1,15 +1,17 @@
 import fs from 'fs';
 import path from 'path';
+import { CALENDAR_FILE, CALENDAR_HEADINGS, EMPTY_CALENDAR, parseCalendar, withMonths, writeCalendar } from './calendar-format';
 import { CampaignError } from './campaign-error';
 import { EMPTY_FRONTS, keepFrontMarks } from './fronts-format';
+import { isSourceIngested } from './ingest-sources';
 import { hasMaps } from './map-steps';
 import { emptyPlan, keepMarks, PLAN_HEADINGS } from './plan-format';
 import { readRecap } from './recaps';
 import { inheritedFrom } from './studio-inherited';
-import { getCampaignRoot } from './vault';
+import { getCampaignRoot, isWorldOpen } from './vault';
 import { addDeviation, getField, getSections, replaceSections, setField } from './worldbible';
 
-export type StepKind = 'worldbible' | 'file' | 'worldbuilding' | 'srd' | 'summary' | 'prepare' | 'interlude' | 'session' | 'inherited' | 'fronts';
+export type StepKind = 'worldbible' | 'file' | 'worldbuilding' | 'srd' | 'summary' | 'prepare' | 'interlude' | 'session' | 'inherited' | 'fronts' | 'calendar';
 
 // Files whose checkboxes also change outside the draft: their state keeps the text the
 // draft started from (draftBase), so an older draft doesn't undo them
@@ -32,7 +34,7 @@ export interface StudioStep {
 // What the DM tells the players before session zero. It belongs to one campaign, not to its world.
 export const TRUTHS_HEADINGS = ['Campaign Hook', 'Campaign Truths'] as const;
 
-export const WORLDBUILDING_TOPICS = ['Regions', 'Cities', 'Factions', 'NPCs', 'Deities', 'Lore'] as const;
+export const WORLDBUILDING_TOPICS = ['Regions', 'Cities', 'Places', 'Dungeons', 'Factions', 'NPCs', 'Deities', 'Lore'] as const;
 
 // In the order shown. `n` is the id of the saved draft and never changes: new steps get
 // the next free number, whatever their place.
@@ -44,6 +46,7 @@ export const STUDIO_STEPS: StudioStep[] = [
   },
   { n: 3, id: 'world', title: 'Geography and cosmology', kind: 'worldbible', headings: ['Basic Geography', 'Cosmology'] },
   { n: 4, id: 'names', title: 'Naming conventions', kind: 'worldbible', headings: ['Naming Conventions'] },
+  { n: 12, id: 'calendar', title: 'Calendar', kind: 'calendar', headings: [...CALENDAR_HEADINGS], file: CALENDAR_FILE },
   { n: 5, id: 'rules', title: 'House rules', kind: 'file', file: 'raw/house-rules.md' },
   { n: 6, id: 'srd', title: 'Rules reference (SRD)', kind: 'srd' },
   { n: 7, id: 'worldbuilding', title: 'Worldbuilding', kind: 'worldbuilding' },
@@ -53,8 +56,15 @@ export const STUDIO_STEPS: StudioStep[] = [
   { n: 9, id: 'summary', title: 'Summary', kind: 'summary' },
 ];
 
+// The steps of a world: what belongs to one campaign (house rules, starting point, hook,
+// fronts) is left out
+export const WORLD_STEPS = STUDIO_STEPS.filter(s => !['rules', 'start', 'truths', 'fronts'].includes(s.id));
+
+const stepsHere = () => (isWorldOpen() ? WORLD_STEPS : STUDIO_STEPS);
+export const stepCount = () => stepsHere().length;
+
 // The step's number on screen: its place in the list. 0 for the inherited step.
-export const stepNumber = (n: number) => STUDIO_STEPS.findIndex(s => s.n === n) + 1;
+export const stepNumber = (n: number) => stepsHere().findIndex(s => s.n === n) + 1;
 
 export const WORLD_BIBLE = 'raw/world-bible.md';
 
@@ -63,7 +73,7 @@ export const INHERITED_STEP: StudioStep = {
   n: 0, id: 'inherited', title: 'Inherited world', kind: 'inherited', file: 'raw/worldbuilding/inherited-world.md',
 };
 
-export const studioSteps = (): StudioStep[] => (inheritedFrom() ? [INHERITED_STEP, ...STUDIO_STEPS] : STUDIO_STEPS);
+export const studioSteps = (): StudioStep[] => (inheritedFrom() ? [INHERITED_STEP, ...stepsHere()] : stepsHere());
 
 // Preparations and interludes made after play starts, and session plans. They are
 // numbered from 101; studio-items.ts creates them.
@@ -89,7 +99,7 @@ export function readItems(): StudioItem[] {
 }
 
 export function getStep(n: number): StudioStep {
-  const step = STUDIO_STEPS.find(s => s.n === n);
+  const step = stepsHere().find(s => s.n === n);
   if (step) return step;
   if (n === 0 && inheritedFrom()) return INHERITED_STEP;
   const item = n > 100 ? readItems().find(i => i.n === n) : undefined;
@@ -128,6 +138,8 @@ const ALLOWED = [
   /^raw\/srd(\/[^/\\]+)+$/,
   /^\.dm-second-brain\/studio\/[a-z0-9-]+\.json$/,
   /^CLAUDE\.md$/,
+  // Only its months, from the Calendar step
+  /^wiki\/world\/calendar\.md$/,
 ];
 
 export function resolveInCampaign(rel: string): string {
@@ -177,6 +189,7 @@ export function readStepContent(n: number): string {
   }
   if (step.kind === 'file') return readRel(step.file!);
   if (step.kind === 'fronts') return readRel(step.file!) || EMPTY_FRONTS;
+  if (step.kind === 'calendar') return readRel(step.file!).replace(/^# .*\n+/, '') || writeCalendar(EMPTY_CALENDAR);
   if (step.kind === 'session') return readRel(step.file!) || emptyPlan(step.session!);
   if (step.kind === 'inherited') {
     return readRel(step.file!) || `# Inherited world\n\n## When\n- (when this campaign takes place, compared with "${inheritedFrom()?.title}")\n\n## What changed\n- (what is different now)\n`;
@@ -244,6 +257,22 @@ export function isPlanUnsaved(n: number, draft: string | null, base?: string): b
   return keepMarks(draft, onDisk, base) !== onDisk;
 }
 
+// In a world already in its wiki, Worldbuilding is history of how it was made: + Prepare adds to it
+export const isWorldbuildingClosed = () => isWorldOpen() && isSourceIngested('design-initial');
+
+// The months of the wiki's calendar follow the step once the design is in the wiki. Before,
+// the design ingest writes them.
+function writeWikiMonths(draft: string): string[] {
+  const rel = 'wiki/world/calendar.md';
+  const calendar = parseCalendar(draft);
+  const page = readRel(rel);
+  if (!page || !calendar.entries.length || !isSourceIngested('design-initial')) return [];
+  const next = withMonths(page, calendar);
+  if (next === page) return [];
+  writeFileAtomic(resolveInCampaign(rel), next);
+  return [rel];
+}
+
 // Writes an approved draft. Returns the campaign-relative paths written.
 // `base` is for session plans and fronts: see keepMarks and keepFrontMarks.
 export function writeStepContent(n: number, draft: string, base?: string): string[] {
@@ -278,7 +307,12 @@ export function writeStepContent(n: number, draft: string, base?: string): strin
     writeFileAtomic(resolveInCampaign(step.file!), draft);
     return [step.file!];
   }
+  if (step.kind === 'calendar') {
+    writeFileAtomic(resolveInCampaign(step.file!), `# Calendar\n\n${draft.trim()}\n`);
+    return [step.file!, ...writeWikiMonths(draft)];
+  }
   if (step.kind === 'worldbuilding') {
+    if (isWorldbuildingClosed()) throw new CampaignError('This world is already in its wiki: add to it with + Prepare.', 409);
     const sections = getSections(draft, [...WORLDBUILDING_TOPICS]);
     const written: string[] = [];
     for (const topic of WORLDBUILDING_TOPICS) {

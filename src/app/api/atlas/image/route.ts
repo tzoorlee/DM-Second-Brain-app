@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createMap, MAX_IMAGE_BYTES, parseDrawing, readImage, readVersionImage, setImage } from '../../../utils/atlas';
+import { hiddenFromPlayers } from '../../../utils/vault';
 import { CampaignError } from '../../../utils/campaign-error';
 import { BadRequest, studioError } from '../../studio/common';
 
@@ -11,6 +12,7 @@ export async function GET(request: Request) {
   try {
     const params = new URL(request.url).searchParams;
     const [id, mode, version] = [params.get('id') ?? '', params.get('mode') === 'dm' ? 'dm' : 'player', params.get('version')] as const;
+    if (hiddenFromPlayers(mode)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const image =
       version === null
         ? readImage(id, mode, params.get('for') === 'players' ? 'players' : 'dm')

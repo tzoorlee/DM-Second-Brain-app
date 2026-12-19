@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
-import { errorStatus } from '../../utils/vault';
+import { errorStatus, isWorldOpen } from '../../utils/vault';
 import fs from 'fs';
 import path from 'path';
 import { getCampaignRoot } from '../../utils/wiki';
 
+const NO_SESSIONS = 'A world has no sessions: open one of its campaigns.';
+
 export async function GET() {
   try {
+    if (isWorldOpen()) return NextResponse.json({ error: NO_SESSIONS }, { status: 409 });
     const root = getCampaignRoot();
     const sessionsDir = path.join(root, 'raw/sessions');
 
@@ -43,6 +46,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    if (isWorldOpen()) return NextResponse.json({ error: NO_SESSIONS }, { status: 409 });
     const root = getCampaignRoot();
     const sessionsDir = path.join(root, 'raw/sessions');
 

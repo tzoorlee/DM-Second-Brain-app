@@ -55,7 +55,7 @@ export function copyWorld(target: string, source: { id: string; root: string; ti
   fs.mkdirSync(studio, { recursive: true });
   fs.writeFileSync(path.join(studio, 'inherited.json'), JSON.stringify({ id: source.id, title: source.title }, null, 2) + '\n');
   const srdFiles = fs.existsSync(from('raw/srd')) && fs.readdirSync(from('raw/srd')).some(f => f !== 'README.md');
-  const approved = [2, 3, 4, ...(copyHouseRules && fs.existsSync(from('raw/house-rules.md')) ? [5] : []), ...(srdFiles ? [6] : [])];
+  const approved = [2, 3, 4, ...(copyHouseRules && fs.existsSync(from('raw/house-rules.md')) ? [5] : []), ...(srdFiles ? [6] : []), ...(fs.existsSync(from('raw/worldbuilding/calendar.md')) ? [12] : [])];
   for (const n of approved) fs.writeFileSync(path.join(studio, `step-${n}.json`), JSON.stringify(emptyStep(n), null, 2) + '\n');
 }
 

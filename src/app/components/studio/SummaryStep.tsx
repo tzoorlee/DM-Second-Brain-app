@@ -50,8 +50,7 @@ export default function SummaryStep({ overview, onChanged }: { overview: StudioO
       )}
       <h3>Next: the design ingest</h3>
       <p>
-        Your files are in <code>raw/</code>. The agent turns them into wiki pages, marked <em>prepared</em> until you play
-        them. Do it in the app, where you review every page before it is written:
+        Your files are in <code>raw/</code>. The agent turns them into wiki pages, {overview.world ? <>the wiki of this world</> : <>marked <em>prepared</em> until you play them</>}. Do it in the app, where you review every page before it is written:
       </p>
       <p><Link href="/ingest?source=design-initial" className="studio-ingest-link">Ingest in the app →</Link></p>
       <p>Or run this in a terminal, then answer its questions:</p>

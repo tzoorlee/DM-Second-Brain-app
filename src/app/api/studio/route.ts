@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server';
-import { itemStatus, latestSession, listItems } from '../../utils/studio-items';
+import { dateNames, parseCalendar } from '../../utils/calendar-format';
+import { canPrepare, itemStatus, latestSession, listItems } from '../../utils/studio-items';
 import { getStudioModel } from '../../utils/studio-model';
 import { loadStep } from '../../utils/studio-state';
 import fs from 'fs';
 import path from 'path';
 import { inheritedFrom } from '../../utils/studio-inherited';
-import { campaignHasSessions, stepNumber, studioSteps, WORLD_BIBLE } from '../../utils/studio-steps';
+import { campaignHasSessions, isWorldbuildingClosed, readStepContent, stepNumber, studioSteps, WORLD_BIBLE } from '../../utils/studio-steps';
 import { getField } from '../../utils/worldbible';
-import { getCampaignRoot } from '../../utils/vault';
+import { getCampaignRoot, isWorldOpen } from '../../utils/vault';
 import { studioError } from './common';
 
 // The Studio's overview: which steps are done and whether the AI can be used
@@ -20,7 +21,12 @@ export async function GET() {
     return NextResponse.json({
       aiAvailable: await model.available(),
       model: model.name,
+      world: isWorldOpen(),
       hasSessions: campaignHasSessions(),
+      canPrepare: canPrepare(),
+      worldbuildingClosed: isWorldbuildingClosed(),
+      // The names a date can hold, from the approved calendar
+      dateNames: dateNames(parseCalendar(readStepContent(12))),
       published: /^(Published|Mixed)/i.test(getField(bible, 'Setting', 'World') ?? ''),
       rulesEdition: getField(bible, 'Campaign', 'Rules edition'),
       // Single quotes so $, ` and " in the path stay literal when pasted in a shell

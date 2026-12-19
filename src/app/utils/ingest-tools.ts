@@ -2,12 +2,13 @@ import fs from 'fs';
 import path from 'path';
 import matter from 'gray-matter';
 import type Anthropic from '@anthropic-ai/sdk';
+import { CALENDAR_FILE, hasMonths, monthsBlock, parseCalendar } from './calendar-format';
 import { kindOf, sourceFiles } from './ingest-sources';
 import { Change, IngestPhase, IngestState, isWikiPath, readReal, readStaged, readWikiPage, stageMove, stagePage } from './ingest-state';
 import { isReadable, originalOf, playerView } from './player-view';
 import { searchEntities } from './search';
 import { isDmSecretsHeading } from './secrets';
-import { getCampaignRoot } from './vault';
+import { getCampaignRoot, isWorldOpen } from './vault';
 import { listWikiFiles } from './wiki';
 
 // The tools the ingest agent works with. Reads see the staged pages over the real
@@ -167,6 +168,23 @@ function designFieldsMissing(content: string): string | null {
   return missing.length ? missing.join(' and ') : null;
 }
 
+// A world has no players, so nothing in it is known to them, nor is anything there to play
+function worldPageProblem(content: string): string | null {
+  const data = matter(content, {}).data;
+  const type = String(data.type).toLowerCase();
+  if (['pc', 'quest', 'adventure', 'session'].includes(type)) return `This is a world, not a campaign: it has no pages of type "${type}". Leave it out, and say so in the finish summary.`;
+  return data.pg_known === false ? null : 'A page of a world needs pg_known: false in its frontmatter: each campaign decides what its players know.';
+}
+
+// The months the DM listed go in the wiki's calendar as they are: a date is checked against them
+function calendarProblem(p: string, content: string): string | null {
+  const file = path.join(getCampaignRoot(), CALENDAR_FILE);
+  if (p !== 'world/calendar.md' || !fs.existsSync(file)) return null;
+  const calendar = parseCalendar(fs.readFileSync(file, 'utf-8'));
+  if (!calendar.entries.length || hasMonths(content, calendar)) return null;
+  return `world/calendar.md must hold this section exactly as it is, in English, instead of any other list of months or festivals:\n\n${monthsBlock(calendar)}`;
+}
+
 // New pages from an interlude are history, and say whether the PCs know them (template
 // INTERLUDE INGEST). Only a real boolean: the app would show a page with pg_known: "false".
 function interludeFieldsMissing(content: string): string | null {
@@ -232,6 +250,10 @@ export function runTool(s: IngestState, name: string, input: Record<string, stri
         }
         const hides = isPage && hidesPublicPage(s, input.path, input.path, input.content);
         if (hides) return error(hides);
+        const months = calendarProblem(input.path, input.content);
+        if (months) return error(months);
+        const worldly = isPage && isWorldOpen() && worldPageProblem(input.content);
+        if (worldly) return error(worldly);
         if (isPage && kindOf(s.id).startsWith('design') && isNew) {
           const missing = designFieldsMissing(input.content);
           if (missing) return error(`A page created by a design ingest needs ${missing} in its frontmatter: it is design, not history.`);

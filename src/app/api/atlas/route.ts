@@ -4,13 +4,16 @@ import {
   atlasView, cancelUnlock, deleteMap, finishCorrection, lockMap, refuseTie, removePin, removePlayersImage, restoreVersion, saveVersion, setParty, setPin, unlockMap, updateMap,
 } from '../../utils/atlas';
 import { CampaignError } from '../../utils/campaign-error';
+import { hiddenFromPlayers } from '../../utils/vault';
 import { BadRequest, readJson, studioError } from '../studio/common';
 
 // The maps and pins one mode may see. Anything other than an explicit DM request is
 // treated as player-safe.
 export async function GET(request: Request) {
   try {
-    return NextResponse.json(atlasView(new URL(request.url).searchParams.get('mode') === 'dm' ? 'dm' : 'player'));
+    const mode = new URL(request.url).searchParams.get('mode') === 'dm' ? 'dm' : 'player';
+    if (hiddenFromPlayers(mode)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    return NextResponse.json(atlasView(mode));
   } catch (error) {
     return studioError(error);
   }
