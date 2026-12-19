@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import ChatText from '../ChatText';
 import { Inconsistency, StepWithDraft, studioApi } from './api';
 import { useT } from '../../i18n/lang';
+import { sourceTitle } from '../../i18n/source-title';
 
 interface StudioChatProps {
   step: StepWithDraft;
@@ -120,7 +121,7 @@ export default function StudioChat({ step, aiAvailable, published, questions, on
             {b.who === 'ai' && b.text ? <ChatText text={b.text} /> : b.text || (busy ? '…' : '')}
           </div>
         ))}
-        {reads.length > 0 && <p className="studio-reads">{t.x('Read: {pages}', { pages: reads.map(r => t(r)).join(', ') })}</p>}
+        {reads.length > 0 && <p className="studio-reads">{t.x('Read: {pages}', { pages: reads.map(r => sourceTitle(t, r)).join(', ') })}</p>}
         {open.map(issue => (
           <div key={issue.id} className={`studio-issue ${issue.severity}`} role="alert">
             <strong>{issue.severity === 'warning' ? t('To check') : t('Inconsistency')}</strong> · <code>{issue.file}</code>

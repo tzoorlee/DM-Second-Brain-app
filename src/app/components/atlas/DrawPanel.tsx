@@ -32,6 +32,8 @@ interface DrawPanelProps {
   onGenerate?: (choice: Choice, empty: boolean) => void;
 }
 
+// Words that elsewhere mean something else
+const NOTED: Record<string, string> = { dry: 'dry##water', secret: 'secret##rooms' };
 export const LOCKED = 'That map is locked: unlock it in Edit to change its drawing.';
 
 // What a building's page is drawn as: the AI decides, or the DM
@@ -226,7 +228,7 @@ export default function DrawPanel({ page, map, drawing, onDrawing, busy, onPictu
               {t(g.label)}
               <select value={choices.find(c => g.options.includes(c)) ?? ''} onChange={e => choose(g.options, e.target.value)}>
                 <option value="">{generator === 'city' ? t('None') : t('Any')}</option>
-                {g.options.map(o => <option key={o} value={o}>{t(HINTS[o] ?? o)}</option>)}
+                {g.options.map(o => <option key={o} value={o}>{t(HINTS[o] ?? NOTED[o] ?? o)}</option>)}
               </select>
             </label>
           ))}

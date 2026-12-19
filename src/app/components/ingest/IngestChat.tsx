@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import ChatText from '../ChatText';
 import { IngestView, SourceInfo } from './api';
 import { useT } from '../../i18n/lang';
-import { sourceTitle } from '../../i18n/source-title';
+import { sentText, sourceTitle } from '../../i18n/source-title';
 
 export interface Bubble {
   who: 'dm' | 'ai' | 'staged';
@@ -136,7 +136,7 @@ export default function IngestChat({ session, view, aiAvailable, terminalCommand
           b.who === 'staged' ? (
             <div key={i} className="ingest-staged">✎ {b.text}</div>
           ) : (
-            <div key={i} className={`studio-bubble ${b.who}`}>{b.who === 'ai' && b.text ? <ChatText text={b.text} /> : b.text || (live.busy ? '…' : '')}</div>
+            <div key={i} className={`studio-bubble ${b.who}`}>{b.who === 'ai' && b.text ? <ChatText text={b.text} /> : (b.who === 'dm' ? sentText(t, b.text) : b.text) || (live.busy ? '…' : '')}</div>
           ),
         )}
         {live.error && <div className="studio-error" role="alert">{t(live.error)}</div>}

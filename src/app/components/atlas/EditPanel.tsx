@@ -49,7 +49,7 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
   const q = query.trim();
   const pages = q ? pagesToPin(entities, map, q) : missingPlaces(entities, map);
   const pin = map.pins.find(p => p.page === selected);
-  const placingName = placing === PARTY ? 'the Party flag' : entities.find(e => slugOf(e.relativePath) === placing)?.title;
+  const placingName = placing === PARTY ? t('the Party flag') : entities.find(e => slugOf(e.relativePath) === placing)?.title;
   const place = map.place && entities.find(e => e.relativePath === map.place!.relativePath);
   const placeHidden = map.place !== null && (!place || place.frontmatter.pg_known === false);
   // A locked map's drawing changes only through a new version

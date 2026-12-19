@@ -240,7 +240,7 @@ export default function StudioMap({ step, aiAvailable, stamp, selected, onSelect
       {STATE_LINE[state] && <p className="atlas-hint">{t(STATE_LINE[state])}</p>}
       {map.tie && (
         <p className="studio-map-tie">
-          {t.x('This map is called {name}: tie it to the page {title}?', { name: map.name, title: map.tie.title })}
+          {t.x('This map is called {name}: tie it to the page {title}?', { name: map.name, title: map.tie.title })}{' '}
           <button type="button" disabled={busy !== ''} onClick={() => act('Tying…', { action: 'update', id: map.id, place: map.tie!.page })}>{t('Tie')}</button>{' '}
           <button type="button" className="secondary" disabled={busy !== ''} onClick={() => act('Saving…', { action: 'not-this-one', id: map.id, page: map.tie!.page })}>{t('Not this one')}</button>
         </p>

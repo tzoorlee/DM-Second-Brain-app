@@ -1,10 +1,11 @@
+import { CONTINUE_MESSAGE, PROCEED_MESSAGE } from '../src/app/utils/ingest-prompts';
 import fs from 'fs';
 import path from 'path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { IT } from '../src/app/i18n/it';
 import { MESSAGES } from '../src/app/i18n/it-messages';
-import { sourceTitle } from '../src/app/i18n/source-title';
+import { appNote, sentText, sourceTitle } from '../src/app/i18n/source-title';
 import { langOf, PLACE, translate } from '../src/app/i18n/translate';
 
 const SRC = path.join(__dirname, '../src/app');
@@ -64,6 +65,19 @@ describe('translate', () => {
     expect(it_('Request failed (500).')).toBe('Richiesta non riuscita (500).');
     expect(it_('The burning (after session 3) is not in the wiki yet.')).toBe('The burning (dopo la sessione 3): non è ancora nella wiki.');
   });
+  it('keeps the heading a message quotes', () => {
+    const message = '"## Segreti" marks DM-only text: the heading must be exactly "## Secrets (DM only)", or the app can\'t hide it from players.';
+    expect(translate('en', message)).toBe(message);
+    expect(it_(message)).toBe('«## Segreti» segna testo solo per il DM: il titolo deve essere esattamente «## Secrets (DM only)», o l’app non può nasconderlo ai giocatori.');
+  });
+  it('translates the words of the app in a message, never the names the DM gave', () => {
+    expect(it_('There is no world "library".')).toBe('Non c’è nessun mondo «library».');
+    expect(it_('castle: not in the wiki')).toBe('castle: non è nella wiki');
+    expect(it_('ruined-pans: too many areas')).toBe('saline in rovina: troppe aree');
+    expect(it_('Session 4 is not in the wiki yet.')).toBe('Sessione 4: non è ancora nella wiki.');
+    expect(it_('Status: alive → dead')).toBe('Stato: in vita → morto');
+    expect(it_('That dungeon is not valid: an id twice, r4: wrong levels.')).toBe('Quel dungeon non è valido: un id due volte, r4: livelli sbagliati.');
+  });
   it('leaves a message in English as it is', () => {
     expect(translate('en', 'There is no world "{x}".')).toBe('There is no world "{x}".');
   });
@@ -78,6 +92,19 @@ describe('sourceTitle', () => {
     expect(sourceTitle(it_, 'There is no hope (after session 3)')).toBe('There is no hope (dopo la sessione 3)');
     expect(sourceTitle(it_, 'There is no hope.')).toBe('There is no hope.');
   });
+});
+
+it('appNote translates only what the app wrote in a history', () => {
+  expect(appNote(it_, 'Back to v2')).toBe('Ritorno alla v2');
+  expect(appNote(it_, 'From the world Cellar')).toBe('Dal mondo Cellar');
+  expect(appNote(it_, 'The tower burns')).toBe('The tower burns');
+});
+
+it('sentText translates only the messages the app sends for the DM', () => {
+  expect(sentText(it_, PROCEED_MESSAGE)).toBe('Procedi: fai adesso tutte le modifiche, poi concludi.');
+  expect(sentText(it_, CONTINUE_MESSAGE)).toBe('Continua da dove eri rimasto.');
+  expect(sentText(it_, `Kitchen\n\n${PROCEED_MESSAGE}`)).toBe('Kitchen\n\nProcedi: fai adesso tutte le modifiche, poi concludi.');
+  expect(sentText(it_, 'Kitchen')).toBe('Kitchen');
 });
 
 describe('the dictionary', () => {
@@ -97,7 +124,7 @@ describe('the dictionary', () => {
       });
     }
     // States of the wiki's pages: the template's words, which the app never writes itself
-    const STATES = ['complete', 'completed', 'failed', 'abandoned', 'resolved', 'alive', 'dead', 'missing', 'inactive', 'destroyed', 'retired', 'planned', 'ongoing', 'hidden', 'region history', 'city history', 'faction history'];
+    const STATES = ['pending', 'cleared', 'disbanded', 'forgotten', 'extinct', 'lost', 'partly-revealed', 'complete', 'completed', 'failed', 'abandoned', 'resolved', 'alive', 'dead', 'missing', 'inactive', 'destroyed', 'retired', 'planned', 'ongoing', 'hidden', 'region history', 'city history', 'faction history'];
     expect(Object.keys(IT).map(k => k.replace('##detail', '')).filter(k => !said.has(k.toLowerCase()) && !STATES.includes(k))).toEqual([]);
   });
   it('has every text of the pages, also those out of t', () => {

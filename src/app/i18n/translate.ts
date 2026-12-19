@@ -1,5 +1,6 @@
 import { IT } from './it';
 import { MESSAGES } from './it-messages';
+import { sourceTitle } from './source-title';
 
 // The language of the app, not of the campaign: nothing here is ever written in a file or
 // told to the AI. The English text is the key, with {names} where values go. A text used with
@@ -16,13 +17,21 @@ export const langOf = (cookie: string | undefined, accept: string | null): Lang 
   cookie === 'it' || cookie === 'en' ? cookie : /^\s*it\b/i.test(accept ?? '') ? 'it' : 'en';
 
 export const PLACE = /\{(\w+)\}/g;
-const withoutNote = (text: string) => text.split('##')[0];
+// Only at the end: a message may quote a heading, as "## Secrets (DM only)"
+const withoutNote = (text: string) => text.replace(/##[a-z]+$/, '');
 // All at once, so that a value with braces in it is left alone
 const fill = (text: string, values: Values) => text.replace(PLACE, (all, name: string) => (name in values ? String(values[name]) : all));
 
 // A message made elsewhere, as the server's errors, comes with its values already in it: it is
 // recognised by the text around them, among MESSAGES only. Those with more text of their own are tried first.
 const exact = (text: string): string | null => (Object.hasOwn(IT, text) ? IT[text] : Object.hasOwn(MESSAGES, text) ? MESSAGES[text] : null);
+// The values that are words or messages of the app. The others are names the DM gave: they stay as they are.
+const APP_WORDS = new Set(['reason', 'error', 'problem', 'more', 'kind', 'level', 'theme', 'what', 'phase', 'was', 'now']);
+function said(name: string, value: string): string {
+  if (name === 'faults') return value.split(', ').map(f => exact(f) ?? recognise(f) ?? f).join(', ');
+  if (name === 'title') return sourceTitle((text, values) => translate('it', text, values), value);
+  return APP_WORDS.has(name) ? (exact(value) ?? exact(value.replace(/-/g, ' ')) ?? recognise(value) ?? value) : value;
+}
 interface Template { regex: RegExp; names: string[]; italian: string }
 let templates: Template[] | null = null;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -38,8 +47,7 @@ function recognise(text: string): string | null {
     .sort((a, b) => b.size - a.size);
   for (const { regex, names, italian } of templates) {
     const found = regex.exec(text);
-    // A value may be a message too: the reason of an error
-    if (found) return fill(italian, Object.fromEntries(names.map((n, i) => [n, exact(found[i + 1]) ?? recognise(found[i + 1]) ?? found[i + 1]])));
+    if (found) return fill(italian, Object.fromEntries(names.map((n, i) => [n, said(n, found[i + 1])])));
   }
   return null;
 }

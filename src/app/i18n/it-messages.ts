@@ -278,7 +278,7 @@ export const MESSAGES: Record<string, string> = {
   'Players will no longer see this page': 'I giocatori non vedranno più questa pagina',
   'Players will see this': 'I giocatori vedranno questo',
   'A secret is now public': 'Un segreto ora è pubblico',
-  'Status: {from} → {to}': 'Stato: {from} → {to}',
+  'Status: {was} → {now}': 'Stato: {was} → {now}',
 
   // Studio
   'There is no step {n}.': 'Non c’è un passo {n}.',
@@ -348,4 +348,5 @@ export const MESSAGES: Record<string, string> = {
   '{id}: wrong levels': '{id}: livelli sbagliati',
   '{id}: into a secret room': '{id}: porta in una stanza segreta',
   '{id}: into a secret level': '{id}: porta in un livello segreto',
+  'a place: too many places': 'un luogo: troppi luoghi',
 };

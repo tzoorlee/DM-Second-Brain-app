@@ -83,7 +83,7 @@ export default function DungeonPanel({ open, tools, places, titleOf, isHidden, s
         <ul className="land-notes">
           {mine.map(w => (
             <li key={w.id}>
-              {t.x('to {name}', { name: nameOf(w.from === r.id ? w.to : w.from) })}
+              {t.x('to {name}', { name: nameOf(w.from === r.id ? w.to : w.from) })}{' '}
               <select aria-label={t('Kind of way')} value={w.kind} onChange={e => onChange(setWay(p, w.id, { kind: e.target.value as WayKind }))}>
                 {(DOWN_WAYS.includes(w.kind) ? DOWN_WAYS : (['door', 'corridor'] as WayKind[])).map(k => <option key={k} value={k}>{t(wayName(p.style, k))}</option>)}
               </select>{' '}

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { AtlasAction } from '../../api/atlas/route';
 import type { MapView } from '../../utils/atlas';
 import { useT } from '../../i18n/lang';
+import { appNote } from '../../i18n/source-title';
 
 interface HistoryPanelProps {
   map: MapView;
@@ -115,7 +116,7 @@ export default function HistoryPanel({ map, busy, viewing, onView, onChange }: H
                   <button type="button" className="secondary" aria-pressed={open} onClick={() => onView(now ? null : v.n)}>
                     <span>{open ? '●' : '○'} {now ? t('now') : `v${v.n}`}</span>
                     <small>{v.date}</small>
-                    <span>{v.what}</span>
+                    <span>{appNote(t, v.what)}</span>
                   </button>
                 </li>
               );

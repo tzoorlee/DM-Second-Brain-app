@@ -819,7 +819,7 @@ function Atlas() {
         {error && <p className="studio-error atlas-error" role="alert">{t(error)}</p>}
         {dmMode && map?.tie && !workbench && (
           <p className="studio-map-tie atlas-tie" role="status">
-            {t.x('This map is called {name}: tie it to the page {title}?', { name: map.name, title: map.tie.title })}
+            {t.x('This map is called {name}: tie it to the page {title}?', { name: map.name, title: map.tie.title })}{' '}
             <button type="button" disabled={busy} onClick={() => change({ action: 'update', id: map.id, place: map.tie!.page })}>{t('Tie')}</button>{' '}
             <button type="button" className="secondary" disabled={busy} onClick={() => change({ action: 'not-this-one', id: map.id, page: map.tie!.page })}>{t('Not this one')}</button>
           </p>

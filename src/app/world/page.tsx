@@ -7,6 +7,7 @@ import { useSecretsMode } from '../components/secrets-mode';
 import Where from '../components/Where';
 import { answerFact, NewsAnswer, NewsFact, WorldChange, WorldNews, worldNews, writeFacts } from '../components/world-api';
 import { useT } from '../i18n/lang';
+import { appNote } from '../i18n/source-title';
 
 const WHY = {
   known: 'The players can read this page. It never changed here, only in the world.',
@@ -103,7 +104,7 @@ function News({ news: { campaign, news, waiting }, onSettled }: { news: WorldNew
   const write = of('accepted', 'writing');
   const done = of('written', 'ignored');
   const off = busy || waiting;
-  const line = (f: NewsFact) => <><strong>{f.date}</strong> · {f.text} <span className="campaign-form-hint">{t.x('From {from}.', { from: f.from })}</span></>;
+  const line = (f: NewsFact) => <><strong>{f.date}</strong> · {appNote(t, f.text)} <span className="campaign-form-hint">{t.x('From {from}.', { from: f.from })}</span></>;
   const button = (f: NewsFact, value: NewsAnswer, label: string) => <button type="button" className="link-button" disabled={off} onClick={() => answer(f.id, value)}>{t(label)}</button>;
 
   return (

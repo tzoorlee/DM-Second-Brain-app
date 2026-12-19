@@ -234,7 +234,7 @@ export default function MapView({ map, mode, party, selected, editing, point, on
           ...map.labels.map(l => {
             const wall = names.get(l.id);
             if (wall) return fixedLabel(`label:${l.id}`, wall, wall.width, wall.height);
-            if (l.kind === 'floor') return fixedLabel(`label:${l.id}`, l, l.name.length * 11 + 14, 24);
+            if (l.kind === 'floor') return fixedLabel(`label:${l.id}`, l, t(l.name).length * 11 + 14, 24);
             return districtLabel(`label:${l.id}`, l, l.name, l.kind === 'gate');
           }),
           ...(flag ? [fixedLabel(PARTY, flag, 64, 22)] : []),
@@ -242,7 +242,7 @@ export default function MapView({ map, mode, party, selected, editing, point, on
         ],
         { w: width, h: height },
       ),
-    [map.labels, map.pins, names, flag, above, width, height],
+    [map.labels, map.pins, names, flag, above, width, height, t],
   );
   const pinAt = (pin: PinView) => (moving?.key === pin.page ? moving.at : pin);
   return (
