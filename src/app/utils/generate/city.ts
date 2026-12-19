@@ -164,7 +164,7 @@ export function settle(plan: CityPlan): CityPlan {
 
 // How far from the middle, in x, the sea begins toward its angle
 function shoreFrom(plan: CityPlan): number | null {
-  const sea = buildCity({ ...plan, surroundings: [] }).sea;
+  const sea = buildCity({ ...plan, surroundings: [] }, { quick: true }).sea;
   if (!sea) return null;
   const a = (plan.water.angle * Math.PI) / 180;
   for (let d = 8; d < 60; d += 1) {

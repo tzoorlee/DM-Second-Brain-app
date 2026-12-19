@@ -83,7 +83,12 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
         <>
           {!locked && <button type="button" disabled={busy} onClick={() => onCity('edit')}>Edit the city</button>}
           {!locked && <p className="atlas-hint">Move the square, districts, gates and places; name what players know.</p>}
-          {map.city.outdated && (
+          {map.city.old ? (
+            <div className="atlas-chosen">
+              <span>{map.city.outdated ? 'The players’ picture is out of date: what they know has changed. Once redrawn, with the new look, show it to them again' : 'Drawn with an earlier look. Redraw it when you like'}{locked && !map.correctable ? ': the old picture stays in History' : ''}.</span>
+              <button type="button" disabled={busy} onClick={() => onCity('redraw')}>{busy ? 'Working…' : 'Redraw'}</button>
+            </div>
+          ) : map.city.outdated && (
             <div className="atlas-chosen">
               <span>The players&apos; picture is out of date: what they know has changed. Once redrawn, show it to them again.</span>
               <button type="button" disabled={busy} onClick={() => onCity('redraw')}>{busy ? 'Working…' : 'Redraw it'}</button>

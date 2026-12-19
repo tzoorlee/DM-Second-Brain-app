@@ -7,6 +7,16 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.30.0] - 2026-12-19
+
+### Changed
+
+- **A new look for cities, villages and castles**, in colour: roofs with their ridge and a tone for each district, blocks of houses around courtyards, parks with trees, walls with towers and gatehouses, shadows. Strips of fields and copses fill the land around.
+- **Bridges cross the river at a right angle, from bank to bank**, and the road enters them without an elbow. Streets that cross near each other share one; nothing stands on a bridge or at its foot. A castle's bridge is in line with its gatehouse.
+- **Streets and roads are curved**, go straight through the gates, and keep to their bank when they run by the river.
+- Landmarks have blue roofs and a spot of their own, off the streets and the water.
+- **Cities drawn before keep their picture** until you click **Redraw**, in **Edit**. On a locked map the new picture is a new version, "New look", and the old one stays in History.
+
 ## [0.29.0] - 2026-12-19
 
 ### Changed

@@ -1,6 +1,6 @@
 import type { Point } from '../region/geography';
 import type { TopSymbol } from '../symbols/top';
-import { clip, dist, inside, random } from './geometry';
+import { clip, curve, dist, inside, lerp, random } from './geometry';
 import type { Surrounding, SurroundingKind } from './plan';
 import type { Thing } from './village';
 
@@ -17,6 +17,8 @@ export interface Land {
   things: Thing[];
   // Docks with no water near their point
   dry: boolean;
+  // The way its furrows run
+  way: Point;
 }
 
 export interface LandContext {
@@ -61,7 +63,7 @@ export function buildLand(surroundings: Surrounding[], ctx: LandContext): Land[]
     const R = LAND_RADIUS[s.size];
     const turn = r() * Math.PI;
     const poly = blob(c, R, turn, r);
-    const land: Land = { id: s.id, kind: s.kind, poly, parts: [], marks: [], things: [], dry: false };
+    const land: Land = { id: s.id, kind: s.kind, poly, parts: [], marks: [], things: [], dry: false, way: [Math.cos(turn), Math.sin(turn)] };
     const mark = (points: Point[], size: number, margin: number, onWater = false) => {
       for (const p of points) if (!ctx.busy(p, margin) && (onWater || !ctx.wet(p))) land.marks.push({ at: p, size, angle: turn, tone: r() });
     };
@@ -140,51 +142,82 @@ export function buildLand(surroundings: Surrounding[], ctx: LandContext): Land[]
 
 // Drawn under the town: houses and roads stand over it
 const FILL: Record<SurroundingKind, string> = {
-  'salt-pans': '#cfc7a6', fields: '#cfd8a8', pasture: '#c5d49c', wood: '#b4c68f', vineyard: '#d3d6a4', orchard: '#c9d6a0',
-  marsh: '#b8c9a3', docks: '#b49a76', mill: '#cfd8a8', quarry: '#cdc6b4', graveyard: '#c4cfa2',
+  'salt-pans': '#cfc7a6', fields: '#cfd8a8', pasture: '#b9cc8c', wood: '#a9bd7e', vineyard: '#c6cf94', orchard: '#b9cb8b',
+  marsh: '#adc298', docks: '#a98a63', mill: '#bccd8f', quarry: '#cfc5b0', graveyard: '#bccb95',
 };
-const FIELDS = ['#c9d6a6', '#d6dcae', '#bfd09d', '#cfd8a8', '#dccf9c'];
+const FIELDS = ['#d9d09a', '#c3cd8e', '#e0cf92', '#b5c583', '#cdbf86'];
+const FURROW = '#93935c';
 const BASINS = ['#eef2ef', '#dfe8ea', '#e8e4d8'];
+export const TREES: TopSymbol[] = ['tree', 'tree-2', 'tree-3'];
 
 const path = (points: Point[]) => 'M' + points.map(p => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L') + 'Z';
 const turned = ([x, y]: Point, s: number, a: number): Point[] =>
   [[-s, -s], [s, -s], [s, s], [-s, s]].map(([u, v]) => [x + u * Math.cos(a) - v * Math.sin(a), y + u * Math.sin(a) + v * Math.cos(a)]);
 
+// Strips of farmland, each with its furrows along it: `way` is the direction they run
+export function drawStrips(strips: { poly: Point[]; tone: number; way: Point }[]): string {
+  const by = FIELDS.map(() => '');
+  let [rows, dashes] = ['', ''];
+  for (const { poly, tone, way } of strips) {
+    if (poly.length < 3) continue;
+    by[Math.floor(tone * FIELDS.length)] += path(poly);
+    const n: Point = [-way[1], way[0]];
+    const v = poly.map(p => p[0] * n[0] + p[1] * n[1]);
+    const [lo, hi] = [Math.min(...v), Math.max(...v)];
+    for (let y = lo + 4; y < hi - 2; y += 4.4) {
+      // Where the furrow meets the strip's edges
+      const on: number[] = [];
+      poly.forEach((a, i) => {
+        const b = poly[(i + 1) % poly.length];
+        const [da, db] = [v[i] - y, v[(i + 1) % poly.length] - y];
+        if (da < 0 === db < 0) return;
+        const p = lerp(a, b, da / (da - db));
+        on.push(p[0] * way[0] + p[1] * way[1]);
+      });
+      if (on.length < 2) continue;
+      const [from, to] = [Math.min(...on) + 1.5, Math.max(...on) - 1.5];
+      if (to - from < 3) continue;
+      const d = `M${(way[0] * from + n[0] * y).toFixed(1)} ${(way[1] * from + n[1] * y).toFixed(1)}L${(way[0] * to + n[0] * y).toFixed(1)} ${(way[1] * to + n[1] * y).toFixed(1)}`;
+      if ((tone * 37) % 1 < 0.3) dashes += d;
+      else rows += d;
+    }
+  }
+  return (
+    by.map((d, i) => (d ? `<path d="${d}" fill="${FIELDS[i]}" stroke="${FURROW}" stroke-width=".9" stroke-linejoin="round"/>` : '')).join('') +
+    (rows ? `<path d="${rows}" fill="none" stroke="${FURROW}" stroke-width=".7" opacity=".55"/>` : '') +
+    (dashes ? `<path d="${dashes}" fill="none" stroke="${FURROW}" stroke-width=".9" stroke-dasharray="4 3" opacity=".6"/>` : '')
+  );
+}
+
 export function drawLand(l: Land, ink: string, place: (t: Thing) => string): string {
   const out: string[] = [];
-  if (l.poly.length > 2) {
-    const fence = l.kind === 'pasture' ? ` stroke="#8d7f66" stroke-width="1.4" stroke-dasharray="5 3"` : ` stroke="${l.kind === 'docks' ? ink : '#a9b57f'}" stroke-width="${l.kind === 'docks' ? 1.5 : 0.8}"`;
-    if (l.kind !== 'fields') out.push(`<path d="${path(l.poly)}" fill="${FILL[l.kind]}"${fence}/>`);
+  if (l.poly.length > 2 && l.kind !== 'fields') {
+    const edge = l.kind === 'pasture' ? `stroke="#8d7f66" stroke-width="1.4" stroke-dasharray="6 3"` : l.kind === 'docks' ? `stroke="${ink}" stroke-width="1.4"` : `stroke="${FURROW}" stroke-width=".8"`;
+    out.push(`<path d="${path(l.kind === 'docks' ? l.poly : curve(l.poly, 4, true))}" fill="${FILL[l.kind]}" ${edge}/>`);
   }
-  for (const part of l.parts) {
-    if (l.kind === 'fields') {
-      const d = path(part.poly);
-      out.push(`<path d="${d}" fill="${FIELDS[Math.floor(part.tone * FIELDS.length)]}" stroke="#b3bf8f" stroke-width=".8"/><path d="${d}" fill="url(#city-rows-${[0, 45, 90, 135][Math.floor(part.tone * 16) % 4]})"/>`);
-    } else if (l.kind === 'marsh') out.push(`<path d="${path(part.poly)}" fill="#8fb4cc" stroke="#5f869f" stroke-width=".8"/>`);
-    else out.push(`<path d="${path(part.poly)}" fill="#b49a76" stroke="${ink}" stroke-width="1.3"/>`);
-  }
+  if (l.kind === 'fields') out.push(drawStrips(l.parts.map(p => ({ ...p, way: l.way }))));
+  else
+    for (const part of l.parts)
+      out.push(l.kind === 'marsh' ? `<path d="${path(curve(part.poly, 3, true))}" fill="#8db3c4" stroke="#4f7a8e" stroke-width=".9"/>` : `<path d="${path(part.poly)}" fill="#a98a63" stroke="${ink}" stroke-width="1.3"/>`);
   for (const m of l.marks) {
     const [x, y] = m.at.map(v => v.toFixed(1));
     switch (l.kind) {
       case 'salt-pans':
-        out.push(`<path d="${path(turned(m.at, m.size, m.angle))}" fill="${BASINS[Math.floor(m.tone * BASINS.length)]}" stroke="#9fb5bf" stroke-width=".9"/>`);
+        out.push(`<path d="${path(turned(m.at, m.size, m.angle))}" fill="${BASINS[Math.floor(m.tone * BASINS.length)]}" stroke="#8aa3ae" stroke-width=".9"/>`);
         break;
       case 'pasture':
-        out.push(`<circle cx="${x}" cy="${y}" r="${m.size}" fill="#f4f0e4" stroke="${ink}" stroke-width=".5"/>`);
+        out.push(`<ellipse cx="${x}" cy="${y}" rx="3.1" ry="2.1" fill="#f6f1e2" stroke="${ink}" stroke-width=".7"/>`);
         break;
       case 'wood':
       case 'graveyard':
-        // Crowns seen from above
-        out.push(`<circle cx="${x}" cy="${y}" r="${(m.size * (0.55 + m.tone * 0.25)).toFixed(1)}" fill="${['#7f9f5c', '#8fae6a', '#769656'][Math.floor(m.tone * 3)]}" stroke="${ink}" stroke-width=".6"/>`);
+      case 'orchard':
+        out.push(place({ kind: TREES[Math.floor(m.tone * 3)], at: m.at, size: l.kind === 'orchard' ? 5.6 : m.size * (0.5 + m.tone * 0.26), angle: 0 }));
         break;
       case 'vineyard':
-        out.push(`<circle cx="${x}" cy="${y}" r="${m.size}" fill="#6f7f45"/>`);
-        break;
-      case 'orchard':
-        out.push(`<circle cx="${x}" cy="${y}" r="${m.size}" fill="#8fae6a" stroke="${ink}" stroke-width=".6"/>`);
+        out.push(`<circle cx="${x}" cy="${y}" r="${m.size}" fill="#6f8045"/>`);
         break;
       case 'marsh':
-        out.push(`<path d="M${x} ${y}l-2 -5M${x} ${y}l0 -6M${x} ${y}l2 -5" stroke="#6f8a5a" stroke-width=".9" fill="none" stroke-linecap="round"/>`);
+        out.push(`<path d="M${x} ${y}l-2 -5M${x} ${y}l0 -6M${x} ${y}l2 -5" stroke="#5f7a4c" stroke-width=".9" fill="none" stroke-linecap="round"/>`);
         break;
     }
   }

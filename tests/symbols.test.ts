@@ -74,10 +74,10 @@ describe('symbol library', () => {
     }
   });
 
-  // Changed once on purpose in 0.20.1: road edges drawn before roads
+  // Changed on purpose in 0.20.1 (road edges before roads) and in 0.30.0 (the new look)
   it('leaves a city without landmarks as it was', () => {
     const base = defaultCity(7);
-    expect(hash(drawCity(base))).toBe('b366584f96a37d79');
-    expect(hash(drawCity({ ...base, water: { kind: 'coast', angle: 30, harbour: true } }))).toBe('0d525944b5527e74');
+    expect(hash(drawCity(base))).toBe('d8f6de1b6d1de11d');
+    expect(hash(drawCity({ ...base, water: { kind: 'coast', angle: 30, harbour: true } }))).toBe('195a9ddad0e503fb');
   });
 });
