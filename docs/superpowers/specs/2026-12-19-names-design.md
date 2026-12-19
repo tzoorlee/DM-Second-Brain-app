@@ -4,7 +4,7 @@ Status: waiting for Fabio's approval.
 
 **Why.** The players talk to someone the DM didn't prepare, and that person needs a name that sounds
 like the world, now. The World Studio already has the rules for names (*Naming conventions*), but only the AI
-reads them. Districts, gates and places of a generated map stay without a name too.
+reads them. Districts and gates of a generated map stay without a name too.
 
 ## Decided by Fabio
 
@@ -79,13 +79,12 @@ alone may repeat, as in life: only the same whole name is left out.
 
 ## On the maps
 
-In the editors, beside the empty name of a district, a gate or a place of a city, a button puts in a name from the
-stock; pressing it again gives another. The kind follows what it is: a district from `Districts`, a temple or
-a gate from `Places`, an inn or a shop from `Inns and shops`. Names still reach players only when the DM marks
-them known.
+In the editor of a city, a village or a castle, beside the empty name of a district or a gate, a button puts in
+a name from the stock; pressing it again gives another. Districts take from `Districts`, gates from `Places`.
+Names still reach players only when the DM marks them known.
 
-A place with no page has no name on the map today. Its name from the stock is offered when the DM gives it a page, not
-before: a name written only on the map is for districts, gates and rooms.
+A temple or an inn with no page stays without a name on the map, as today: its name lives in its page. The
+DM finds one for it in `Inns and shops` or `Places`, at the table.
 
 ## The campaign's language
 
