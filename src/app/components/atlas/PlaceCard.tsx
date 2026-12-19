@@ -11,20 +11,43 @@ interface PlaceCardProps {
   wiki: Wiki;
   // Opens the map of the place on the card; absent when it has none, or it is the open one
   onOpenMap?: () => void;
+  // Maps of places in this one, with no pin of their own
+  inside?: { name: string; open: () => void }[];
+  // On the open map's own place, no place chosen yet: the maps no pin leads to
+  more?: { name: string; open: () => void }[];
   // Absent for pages that aren't places, and for players
   onDraw?: () => void;
 }
 
 // What to tell about a place, read from its wiki page each time
-export default function PlaceCard({ wiki, onOpenMap, onDraw }: PlaceCardProps) {
+export default function PlaceCard({ wiki, onOpenMap, inside = [], more = [], onDraw }: PlaceCardProps) {
   const { entity, mode, history, back, linkProps } = wiki;
   // The page shown whole
   const [full, setFull] = useState<string | null>(null);
-  if (!entity) return <p className="plan-note">Choose a place on the map.</p>;
+  if (!entity) {
+    return (
+      <>
+        <p className="plan-note">Choose a place on the map.</p>
+        {more.length > 0 && (
+          <>
+            <h3>Also here, with no pin</h3>
+            <div className="atlas-actions">
+              {more.map((m, i) => <button key={i} type="button" className="secondary" onClick={m.open}>{m.name}</button>)}
+            </div>
+          </>
+        )}
+      </>
+    );
+  }
 
   const dmMode = mode === 'dm';
   const sections = cardSections(entity.body).filter(s => dmMode || !s.secret);
-  const openMap = onOpenMap && <button type="button" onClick={onOpenMap}>Open its map</button>;
+  const openMap = (
+    <>
+      {onOpenMap && <button type="button" onClick={onOpenMap}>Open its map</button>}
+      {inside.map((m, i) => <button key={i} type="button" onClick={m.open}>Open {m.name}</button>)}
+    </>
+  );
   const draw = onDraw && <button type="button" className="secondary" onClick={onDraw}>Draw its map</button>;
   if (!sections.length || full === entity.relativePath) {
     return (

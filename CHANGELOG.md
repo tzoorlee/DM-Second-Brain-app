@@ -7,6 +7,16 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.31.1] - 2026-12-19
+
+### Fixed
+
+- **Names on maps no longer overlap**, in the Atlas and in the editors: in a crowd some move aside, and those that end up far from their place get a line to it. Districts, gates, rooms and the Party flag count too.
+- The SRD 5.1 download brought only the license. It now brings the rules: if you chose 5.1, download it again from the World Studio. A download with no rules in it is refused.
+- **Explore and show** on a secret room also shows the secret way to it, when there is only one the party can have come by. With more than one, the room's card says to tick it.
+- A map whose place has no pin, such as the crypts of a region, is reached from the map of the place it is in (**Also here, with no pin**), and **↑ Up** leads back.
+- The page's lines on a room's card show their links, not `[[the-page|its name]]`.
+
 ## [0.31.0] - 2026-12-19
 
 ### Changed

@@ -2078,8 +2078,20 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   transform: translate(-50%, calc(-100% - 2.4cqw));
 }
 
-.atlas-pin.above.flip {
-  transform: translate(-85%, calc(-100% - 2.4cqw));
+/* From a name moved aside to its place */
+.atlas-leads {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.atlas-leads line {
+  stroke: rgba(17, 20, 27, 0.92);
+  stroke-width: 1.5px;
+}
+
+.atlas-leads circle {
+  fill: rgba(17, 20, 27, 0.92);
 }
 
 .land-frame {
@@ -2740,6 +2752,13 @@ button.city-label.dungeon-room:hover {
 .dungeon-lines p {
   margin: 0 0 4px;
   white-space: pre-wrap;
+}
+
+.dungeon-lines .wikilink {
+  display: inline;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
 }
 
 .dungeon-lines .secret {

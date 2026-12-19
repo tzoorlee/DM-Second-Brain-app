@@ -10,7 +10,7 @@ export interface NamedRoom {
 
 // About what a label's letters and its edges take, in pixels
 const letter = (c: string) => (/[mwMW]/.test(c) ? 11 : /[ijltfI' ’.,]/.test(c) ? 4.5 : /\p{Lu}/u.test(c) ? 9.5 : 7);
-const wide = (text: string) => [...text].reduce((s, c) => s + letter(c), 0);
+export const wide = (text: string) => [...text].reduce((s, c) => s + letter(c), 0);
 const EDGE = 16;
 const LINE = 18;
 
@@ -24,11 +24,11 @@ function sizeOf(name: string, room: number): { width: number; height: number } {
 }
 
 // `sheet`: the picture on screen, in pixels. Answers the middle of each name in percent of it,
-// and its width in pixels.
-export function placeNames(rooms: NamedRoom[], sheet: { w: number; h: number }): Map<string, { x: number; y: number; width: number }> {
+// and its size in pixels.
+export function placeNames(rooms: NamedRoom[], sheet: { w: number; h: number }): Map<string, { x: number; y: number; width: number; height: number }> {
   const [W, H] = [sheet.w || 1, sheet.h || 1];
   const placed: { x: number; y: number; w: number; h: number }[] = [];
-  const out = new Map<string, { x: number; y: number; width: number }>();
+  const out = new Map<string, { x: number; y: number; width: number; height: number }>();
   const within = (n: number, half: number, size: number) => (2 * half >= size ? size / 2 : Math.min(size - half, Math.max(half, n)));
   for (const { id, name, box } of [...rooms].sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x || (a.id < b.id ? -1 : 1))) {
     const { width, height } = sizeOf(name, (box.w / 100) * W);
@@ -41,7 +41,7 @@ export function placeNames(rooms: NamedRoom[], sheet: { w: number; h: number }):
     const spots = [low, high, low + height, high - height, low - height].map(y => within(y, height / 2, H));
     const y = spots.reduce((best, s) => (covered(s) < covered(best) ? s : best));
     placed.push({ x, y, w: width, h: height });
-    out.set(id, { x: (x / W) * 100, y: (y / H) * 100, width });
+    out.set(id, { x: (x / W) * 100, y: (y / H) * 100, width, height });
   }
   return out;
 }

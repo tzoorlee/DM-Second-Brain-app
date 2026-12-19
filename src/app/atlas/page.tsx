@@ -736,6 +736,9 @@ function Atlas() {
   };
 
   const ownMap = placeMap?.id === map?.id ? null : placeMap;
+  // Maps of places in the one on the card that no map has a pin for: the crypt under an abbey
+  const innerMaps = map?.pins.find(p => p.relativePath !== null && p.relativePath === wiki.entity?.relativePath)?.inside ?? [];
+  const opening = (maps: { id: string; name: string }[]) => maps.map(m => ({ name: m.name, open: () => openMap(m.id) }));
 
   return (
     <div className="atlas-screen">
@@ -943,6 +946,13 @@ function Atlas() {
               play={table.play}
               room={room}
               busy={busy}
+              links={{
+                ...wiki.linkProps,
+                onOpenLink: relativePath => {
+                  setRoom(null);
+                  wiki.open(relativePath);
+                },
+              }}
               titleOf={landProps.titleOf}
               onPlay={playDungeon}
               onOpenPage={slug => {
@@ -991,7 +1001,7 @@ function Atlas() {
               onGenerate={['city', 'location', 'dungeon'].includes(entity.frontmatter.type?.toLowerCase() ?? '') ? generateHere : undefined}
             />
           ) : (
-            <PlaceCard wiki={wiki} onOpenMap={ownMap ? () => openMap(ownMap.id) : undefined} onDraw={isPlace ? draw : undefined} />
+            <PlaceCard wiki={wiki} onOpenMap={ownMap ? () => openMap(ownMap.id) : undefined} inside={opening(innerMaps)} more={opening(map?.inside ?? [])} onDraw={isPlace ? draw : undefined} />
           )}
         </div>
       </aside>

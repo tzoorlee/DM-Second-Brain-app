@@ -112,6 +112,42 @@ describe('atlas', () => {
     expect(files()).toEqual([`${id}.webp`, 'atlas.json'].sort());
   });
 
+  it('reaches the map of a place with no pin from the place it is in', () => {
+    writePage(root, 'locations/dungeons/cripte.md', { type: 'dungeon', pg_known: true, location: '[[carda]]' }, '# Cripte');
+    const world = createMap('World', null, PNG);
+    const crypt = createMap('Cripte', 'cripte', PNG);
+    setPin(world, 'carda', 1, 1);
+    const map = (mode: 'dm' | 'player', id: string) => atlasView(mode).maps.find(m => m.id === id)!;
+    expect(map('dm', world).pins[0].inside).toEqual([{ id: crypt, name: 'Cripte' }]);
+    expect(map('dm', crypt).up).toBe(world);
+    // Players get it once both maps are shown, and never by a place they don't know
+    updateMap(world, { shown: true });
+    expect(map('player', world).pins[0].inside).toBeUndefined();
+    updateMap(crypt, { shown: true });
+    expect(map('player', world).pins[0].inside).toHaveLength(1);
+    writePage(root, 'locations/cities/carda.md', { type: 'city', pg_known: false }, '# Carda');
+    expect(map('player', world).pins).toEqual([]);
+    expect(map('player', crypt).up).toBeNull();
+    // Its own pin comes first
+    setPin(world, 'cripte', 5, 5);
+    expect(map('dm', world).pins.find(p => p.page === 'carda')!.inside).toBeUndefined();
+  });
+
+  it('reaches the map of a place with no pin from the map of its region', () => {
+    writePage(root, 'locations/regions/valle.md', { type: 'region', pg_known: true }, '# Valle');
+    writePage(root, 'locations/dungeons/cripte.md', { type: 'dungeon', pg_known: false, location: '[[valle]]' }, '# Cripte');
+    const valley = createMap('Valle', 'valle', PNG);
+    const crypt = createMap('Cripte', 'cripte', PNG);
+    const map = (mode: 'dm' | 'player', id: string) => atlasView(mode).maps.find(m => m.id === id)!;
+    expect(map('dm', crypt).up).toBe(valley);
+    expect(map('dm', valley).inside).toEqual([{ id: crypt, name: 'Cripte' }]);
+    // A dungeon players don't know is not named to them
+    for (const id of [valley, crypt]) updateMap(id, { shown: true });
+    expect(map('player', valley).inside).toBeUndefined();
+    setPin(valley, 'cripte', 5, 5);
+    expect(map('dm', valley).inside).toBeUndefined();
+  });
+
   it('links a pin to the map of its place, and back up', () => {
     const world = createMap('World', null, PNG);
     const city = createMap('City', 'carda', PNG);

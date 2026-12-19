@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CITY_HEIGHT, CITY_WIDTH, drawCity } from '../../utils/city/draw';
 import type { CityPlan } from '../../utils/city/plan';
 import { findItem, moveItem } from './city-edit';
+import { districtLabel, labelStyle, pinLabel, placeLabels } from './labels';
+import Leads from './Leads';
 import { noPage } from './region-edit';
 import { placeKey } from '../../utils/region/geography';
 import { fitWidth } from './geometry';
@@ -84,23 +86,37 @@ export default function CityMap({ plan, selected, titleOf, isHidden, readOnly, o
   });
 
   const width = fitWidth(box, { w: CITY_WIDTH, h: CITY_HEIGHT });
-  const flip = (x: number) => (x > 85 ? ' flip' : '');
+  const height = (width * CITY_HEIGHT) / CITY_WIDTH;
+  const guessed = (item: { guess: boolean }) => (item.guess && !readOnly ? ' ?' : '');
+  const placeText = (q: CityPlan['places'][number]) => `${q.page ? titleOf(q.page) : noPage(q.landmark)}${guessed(q)}`;
+  // No name over another: they settle once what moves is let go
+  const placed = placeLabels(
+    [
+      ...plan.districts.filter(d => d.name).map(d => districtLabel(d.id, d, `${d.name}${guessed(d)}`)),
+      ...plan.gates.filter(g => g.name).map(g => districtLabel(g.id, g, g.name, true)),
+      ...plan.surroundings.flatMap(l => (l.page ? [pinLabel(l.id, l, `${titleOf(l.page)}${guessed(l)}`, true, width)] : [])),
+      ...plan.places.map(q => pinLabel(placeKey(q), q, placeText(q), true, width)),
+    ],
+    { w: width, h: height },
+  );
+  const pins = [...p.surroundings.filter(l => l.page).map(l => ({ id: l.id, x: l.x, y: l.y })), ...p.places.map(q => ({ id: placeKey(q), x: q.x, y: q.y }))];
 
   return (
     <div ref={boxRef} className="atlas-map land-box" onPointerDown={() => onSelect(null)}>
-      <div ref={sheetRef} className="land-sheet" style={{ width, height: (width * CITY_HEIGHT) / CITY_WIDTH }}>
+      <div ref={sheetRef} className="land-sheet" style={{ width, height }}>
         <div className="land-picture" dangerouslySetInnerHTML={picture} />
+        <Leads places={pins} placed={placed} sheet={{ w: width, h: height }} />
         {p.districts.map(d => d.name && (
           <button
             key={d.id}
             type="button"
             className={`city-label${d.known ? ' known' : ''}${d.id === selected ? ' selected' : ''}`}
-            style={{ left: `${d.x}%`, top: `${d.y}%` }}
+            style={{ left: `${d.x}%`, top: `${d.y}%`, ...labelStyle(placed.get(d.id)) }}
             aria-pressed={d.id === selected}
             title={readOnly ? undefined : d.known ? 'Known to players' : 'Only you see this name'}
             {...handle(d.id)}
           >
-            {d.name}{d.guess && !readOnly ? ' ?' : ''}
+            {d.name}{guessed(d)}
           </button>
         ))}
         {p.gates.filter(g => g.name || !readOnly).map(g => (
@@ -108,7 +124,7 @@ export default function CityMap({ plan, selected, titleOf, isHidden, readOnly, o
             key={g.id}
             type="button"
             className={`city-label gate${g.known ? ' known' : ''}${g.id === selected ? ' selected' : ''}${g.name ? '' : ' nameless'}`}
-            style={{ left: `${g.x}%`, top: `${g.y}%` }}
+            style={{ left: `${g.x}%`, top: `${g.y}%`, ...labelStyle(placed.get(g.id)) }}
             aria-pressed={g.id === selected}
             aria-label={g.name || 'A gate'}
             {...handle(g.id)}
@@ -131,14 +147,14 @@ export default function CityMap({ plan, selected, titleOf, isHidden, readOnly, o
           <button
             key={l.id}
             type="button"
-            className={`atlas-pin above${isHidden(l.page) ? ' hidden-pin' : ''}${l.id === selected ? ' selected' : ''}${flip(l.x)}`}
-            style={{ left: `${l.x}%`, top: `${l.y}%` }}
+            className={`atlas-pin above${isHidden(l.page) ? ' hidden-pin' : ''}${l.id === selected ? ' selected' : ''}`}
+            style={{ left: `${l.x}%`, top: `${l.y}%`, ...labelStyle(placed.get(l.id)) }}
             aria-pressed={l.id === selected}
             title={isHidden(l.page) ? 'Hidden from players' : undefined}
             {...handle(l.id)}
           >
             <i aria-hidden="true" />
-            <span>{titleOf(l.page)}{l.guess && !readOnly ? ' ?' : ''}</span>
+            <span>{titleOf(l.page)}{guessed(l)}</span>
           </button>
         ) : !readOnly && (
           <button
@@ -158,14 +174,14 @@ export default function CityMap({ plan, selected, titleOf, isHidden, readOnly, o
             <button
               key={key}
               type="button"
-              className={`atlas-pin above${hidden ? ' hidden-pin' : ''}${key === selected ? ' selected' : ''}${flip(q.x)}`}
-              style={{ left: `${q.x}%`, top: `${q.y}%` }}
+              className={`atlas-pin above${hidden ? ' hidden-pin' : ''}${key === selected ? ' selected' : ''}`}
+              style={{ left: `${q.x}%`, top: `${q.y}%`, ...labelStyle(placed.get(key)) }}
               aria-pressed={key === selected}
               title={hidden ? 'Hidden from players' : undefined}
               {...handle(key)}
             >
               <i aria-hidden="true" />
-              <span>{q.page ? titleOf(q.page) : noPage(q.landmark)}{q.guess && !readOnly ? ' ?' : ''}</span>
+              <span>{placeText(q)}</span>
             </button>
           );
         })}
