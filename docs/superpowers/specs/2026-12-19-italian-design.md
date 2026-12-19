@@ -46,10 +46,8 @@ The app says "tu".
 | DM / Players / PC / NPC | DM / Giocatori / PG / PNG |
 | DM View / Player Safe | Vista DM / Vista giocatori |
 | Dashboard | Pagina principale |
-| World Studio | Studio del mondo |
 | Atlas | Atlante |
 | At the table | Al tavolo |
-| Ingest | Aggiornamento del wiki (button: "Aggiorna il wiki") |
 | Recap | Resoconto |
 | Session plan | Piano della sessione |
 | Interlude | Interludio |
@@ -60,9 +58,8 @@ The app says "tu".
 | Bring to the world | Porta nel mondo |
 | Accept / Postpone / Ignore | Accetta / Rimanda / Ignora |
 | House rules | Regole della casa |
-| One-shot | Avventura singola |
 | Locked map | Mappa bloccata |
-| Wiki, SRD | unchanged |
+| World Studio, Studio, Ingest, One-shot, Wiki, SRD | unchanged (Fabio's choice for the first four) |
 
 ## Release
 
