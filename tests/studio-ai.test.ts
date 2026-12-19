@@ -62,6 +62,9 @@ class FakeModel implements StudioModel {
   async findFacts() {
     return [];
   }
+  async proposeNames() {
+    return [];
+  }
   async findMissing() {
     return [];
   }

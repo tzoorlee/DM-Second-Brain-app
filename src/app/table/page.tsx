@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import EntitySheet, { ModeSwitch } from '../components/EntitySheet';
 import { latestRequest } from '../components/latest-request';
 import NotesPanel from '../components/NotesPanel';
+import NamesBox from '../components/table/NamesBox';
 import PlanView from '../components/table/PlanView';
 import { takesText } from '../components/table/takes-text';
 import { fetchInMode, useWiki } from '../components/useWiki';
@@ -14,7 +15,7 @@ import VaultSetup from '../components/VaultSetup';
 import type { CampaignsInfo } from '../utils/campaigns';
 import { ClueMark, parsePlan, setClueMark } from '../utils/plan-format';
 import type { EntitySummary } from '../utils/search';
-import { addRevealed, removeRevealed } from '../utils/session-notes';
+import { addName, addRevealed, removeRevealed } from '../utils/session-notes';
 import { getTypeColor } from '../utils/types';
 import { useT } from '../i18n/lang';
 
@@ -269,6 +270,7 @@ export default function TablePage() {
       </main>
 
       <aside className="panel glass table-notes" aria-label={t('Session note taker')}>
+        {dmMode && <NamesBox onUse={name => notes.setNotes(n => addName(n, name))} />}
         <NotesPanel notes={notes} entities={wiki.entities} />
       </aside>
     </div>

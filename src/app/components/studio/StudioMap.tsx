@@ -123,7 +123,7 @@ export default function StudioMap({ step, aiAvailable, stamp, selected, onSelect
   const create = (e: React.FormEvent) => {
     e.preventDefault();
     run('Generating…', async () => {
-      const id = await save({ id: null, name: name.trim(), studio: step, world: choice.what === 'region' && world }, generate(choice, newSeed()));
+      const id = await save({ id: null, name: name.trim(), studio: step, world: choice.what === 'region' && world }, generate(choice, newSeed(), view?.language));
       setName('');
       setWorld(false);
       await reload();
@@ -134,7 +134,7 @@ export default function StudioMap({ step, aiAvailable, stamp, selected, onSelect
   const another = (m: MapView) =>
     run('Generating…', async () => {
       const now = await readPlan(m);
-      if (now) setProposal({ id: m.id, made: generate(choiceOf(now), newSeed()), notes: [] });
+      if (now) setProposal({ id: m.id, made: generate(choiceOf(now), newSeed(), view?.language), notes: [] });
     });
 
   const match = (m: MapView) =>

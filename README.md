@@ -1,13 +1,21 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.37.0-blue)
+![version](https://img.shields.io/badge/version-0.38.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
 [**DM-Second-Brain** template](https://github.com/tzoorlee/DM-Second-Brain), the
-LLM-maintained wiki for D&D 5e campaigns. Run it during your sessions to search the
-campaign wiki, open entity sheets with or without DM secrets, and write session recaps
-straight into your campaign's `raw/sessions/`.
+LLM-maintained wiki for D&D 5e campaigns, in English and Italian. With it you:
+
+- build a [world](#worlds) and the campaigns set in it, with an AI partner in the
+  [World Studio](#world-studio);
+- prepare each session, and play it with the wiki, the plan and your notes
+  [at the table](#session-plan-and-the-table);
+- turn your recaps into wiki pages with the [ingest](#ingest-sessions-interludes-and-design), which you
+  review page by page;
+- draw and show maps in the [Atlas](#atlas).
+
+It keeps the DM's secrets off the screen you share with the players. The AI is optional.
 
 > [!WARNING]
 > This app is designed for **local use only** (`localhost`). It has no authentication,
@@ -37,6 +45,11 @@ unsaved session notes separately for each address.
 The app speaks Italian and English. It starts in your browser's language: change it in the campaign
 menu, or on the first page. It is the language of the app only: each campaign keeps its own, set in
 its World Studio, and the AI writes in that one.
+
+The files of a campaign are the same with either language, so what the app itself writes in them stays
+in the language of the campaign, if that is Italian, or in English: a session's first title (`Sessione 02 — Senza
+titolo`) and the names of the rooms in a building (`Cucina`). The headings the app reads are always in English.
+This README uses the English names of buttons and pages.
 
 ### Campaigns folder
 
@@ -196,8 +209,9 @@ because a newer format could mark secrets in a way this version doesn't hide.
 
 ## World Studio
 
-Open **World Studio** from the campaign menu (or right after creating a campaign) to build
-your world in twelve steps: basics, tone and pillars, geography and cosmology, naming, the
+Open **World Studio** from the campaign menu, or right after creating a world or a campaign. In
+a campaign with no world, made before 0.34.0 or opened with `VAULT_PATH`, it
+has twelve steps: basics, tone and pillars, geography and cosmology, naming, the
 calendar, house rules, the SRD, worldbuilding, the starting point, the hook and truths, the fronts, and a
 summary. In a [world](#worlds) the steps are eight: house rules, starting point, hook and truths,
 and fronts belong to a campaign, which has [those alone](#a-campaign-in-a-world). Each step is a chat with
@@ -212,7 +226,7 @@ an AI partner next to a live draft of the file it writes:
   doubt doesn't. What you choose to keep is not reported again;
 - the SRD step downloads the 2014 (5.1) or 2024 (5.2.1) rules reference into `raw/srd/`,
   from pinned CC-BY-4.0 markdown conversions, with the attribution;
-- the summary gives you the command for the agent's design ingest.
+- the summary opens the design ingest in the app, or gives you its command for a terminal.
 
 Works with a published setting too: the steps then help you adapt it and record your
 deviations from the published canon.
@@ -223,6 +237,12 @@ AI for names. It is saved in `raw/worldbuilding/calendar.md`; once the design is
 months also replace those of `wiki/world/calendar.md`. The fields for a date (`812-Brumaio-3`, or
 `812-Midwinter` for a festival) then offer its months and warn of one it doesn't have. Dates already
 written never change.
+
+**Naming conventions** has a stock of **names ready to use** under it: **Prepare names** has the AI read the
+conventions and write about 20 names for each kind (women, men, places, districts, inns and shops) of each people
+or area. They are in `output/names.md`, for your eyes only: remove what doesn't fit, write your own, ask for
+**More names**. The stock belongs to the world, and all its campaigns use it, [at the table](#session-plan-and-the-table)
+and for the districts and gates of a drawn city.
 
 Two steps are optional, and belong to the campaign rather than to its world:
 
@@ -375,6 +395,13 @@ at hand (press `/`). Tick a clue when the players learn it: it goes into your no
 into the recap. The session ingest also receives the revealed clues, locations, NPCs,
 monsters and rewards of the plan as reference, never the clues still hidden. In Player
 Safe the plan is not shown at all. Your notes stay visible.
+
+**Names**, above the notes in DM view, is for someone you didn't prepare: choose a people and a kind, and three
+names of the [stock](#world-studio) are there at once, with no AI. **Use** puts one in your notes, on its own line.
+For a name made to measure, write who it is for ("a dwarf innkeeper, a bit shady") and **Ask the AI**: in a few
+seconds its names take the place of those shown, and **Back to the stock** brings the others back. The AI gets your
+request and the naming conventions, not the plan nor the wiki. A name you used, or that a page or a map already
+has, is not offered again.
 
 ### Fronts between sessions
 
@@ -553,8 +580,8 @@ adventures, commercial ones too, but the author asks not to sell the maps themse
 Maps are stored in the campaign, in `output/maps/` (`atlas.json`, the pictures
 and, for a region, a city, a building or a dungeon, what it is drawn from: `<id>-land.json`,
 `<id>-city.json`, `<id>-interior.json`, `<id>-dungeon.json`, and what the party found in a dungeon,
-`<id>-play.json`). The ingest doesn't read them; the AI gets a region's land, a city's plan, a
-building's or a dungeon's plan only when you ask for a change or for what is new, and a Studio map's plan with
+`<id>-play.json`; what you answered in **Map and page** is in `<id>-check.json`). The ingest doesn't read them; the AI gets a region's land, a city's plan, a
+building's or a dungeon's plan only when you ask for a change, for what is new or for what is missing, and a Studio map's plan with
 its step's draft when you ask it to match the draft. A campaign in a world gets the world's maps, without what another
 campaign's players know of them.
 
@@ -590,10 +617,15 @@ Campaigns are named by their folder name (the *id*), never by a path.
   `POST /api/atlas/dungeon/play` marks a room `explored` or `known`, or a secret `found`;
   `GET /api/atlas/dungeon/lines` (`id`, `room`, `mode=dm`) gives the page lines of a room.
   With `match: true` and the map in `current`, a proposal fits the map to the wiki (Make it match the wiki).
+- `GET /api/atlas/check` (`id`, `mode=dm`) lists where a map and its page say different things. `POST` with
+  `action`: `ignore` (with `keys`) leaves entries as they are, `look` asks the AI what the map lacks.
 - `GET /api/atlas` returns the maps and pins for a `mode`; `POST /api/atlas` changes them.
   `/api/atlas/image` reads a map's picture (`GET` with `id`, `mode` and `for`), adds a map
   (`POST`) or replaces a picture (`PUT`), with the raw image as the body. The player-safe
   default is the same, and hidden maps answer like missing ones.
+- `GET /api/names?mode=dm` returns the stock of names without those taken; any other mode answers 404. `POST` with
+  `{ "mode": "dm", "action": "..." }`: `fill` and `ask` (both ask the AI), `save` and `use`, each with
+  the `vault` that `GET` returned, so that a change never lands in another campaign opened meanwhile.
 - `POST /api/studio/fronts` ticks a sign, stops a front, or answers a suggestion;
   `POST /api/studio/fronts/check` asks the AI for suggestions when there are new recaps.
 - `/api/studio/*`: the World Studio (overview, brief, steps, chat as NDJSON, approve, SRD,
@@ -608,36 +640,49 @@ Campaigns are named by their folder name (the *id*), never by a path.
 - `POST /api/campaigns` with `{ "name": "...", "world": "<id>" }` creates a campaign in that world
   and opens it (`409` until the world's design is in its wiki); with `"alone": true` nothing of it ever goes to the world. `POST /api/campaigns/active` with `{ "id": "..." }` opens another campaign,
   with `{ "world": "...", "campaign": "..." }` one of a world, and with the world alone the world
-  (`404` for an unknown id). `POST /api/worlds` with `{ "name": "...", "rules": "5.2.1" }` (or `5.1`, `none`) creates a world and opens it. They answer `409` when `VAULT_PATH` is set.
-
+  (`404` for an unknown id).
+- `POST /api/worlds` with `{ "name": "...", "rules": "5.2.1" }` (or `5.1`, `none`) creates a world and
+  opens it. This and the two above answer `409` when `VAULT_PATH` is set.
 - `POST /api/world` with `{ "mode": "dm" }` brings into the open campaign what its world changed, and
   answers with what waits for you; with `kind`, `id`, `stamp` and `choice` (`mine`, `world` or `text`) it
-  settles one change first. `GET /api/world/image` is the world's picture of a map. Both are for `mode=dm`
-  only.
-
+  settles one change first. With `campaign`, `fact` and `answer` (`accept`, `postpone` or `ignore`) it answers
+  a fact of News from the world; with `campaign` and `"write": true` it writes the accepted ones for an ingest here.
+  `GET /api/world/image` is the world's picture of a map. Both are for `mode=dm` only.
 - `POST /api/world/facts` with `{ "mode": "dm", "action": "..." }`: `view`, `look` (asks the AI), `set`,
   `send` and `take-back`, for Bring to the world.
+
+Errors are in English, whatever the language of the app: the pages translate them.
 
 ## Project structure
 
 This is a Next.js project.
 
 - API endpoints are in `src/app/api/`.
-- The dashboard is `src/app/page.tsx` and the table screen `src/app/table/page.tsx`, with components in `src/app/components/`.
+- The pages are `src/app/page.tsx` (the dashboard), `table/`, `studio/`, `ingest/`, `atlas/` and `world/` (what a
+  campaign exchanges with its world), with components in `src/app/components/`.
+- The languages are in `src/app/i18n/`: the English text in the code is the key, `it.ts` has the Italian of the pages and
+  `it-messages.ts` that of the server's messages.
 - Tests are in `tests/` and run with `pnpm test` (Vitest).
 - Utilities are in `src/app/utils/`:
   - `vault.ts` finds and checks the open campaign;
   - `campaigns.ts` lists, opens and creates worlds and campaigns;
   - `world-link.ts` and `world-maps.ts` bring a world's pages and maps into its campaigns;
-  - `world-facts.ts` and `world-batches.ts` bring what was played to the world;
+  - `world-facts.ts` and `world-batches.ts` bring what was played to the world, `world-news.ts` brings it to the
+    other campaigns;
   - `calendar-format.ts` reads and writes the calendar;
+  - `names-format.ts` and `names.ts` read and fill the stock of names;
   - `template.ts` downloads and unpacks the template;
   - `wiki.ts` reads it;
   - `search.ts` builds the index;
   - `secrets.ts` finds DM-only text;
   - `plan-format.ts` and `session-plan.ts` read and write session plans, `brief.ts`
     compiles "Where we left off";
-  - `fronts-format.ts` and `fronts.ts` read and change the fronts, and run their check.
+  - `fronts-format.ts` and `fronts.ts` read and change the fronts, and run their check;
+  - `studio-*.ts` are the World Studio and `ingest-*.ts` the ingest;
+  - `atlas.ts` keeps the maps and alone decides what players see of them, `map-check.ts` and `atlas-check.ts`
+    compare a map with its page;
+  - `region/`, `city/`, `interior/` and `dungeon/` draw the maps, with `symbols/`; `generate/` makes them with no AI.
+- Designs and plans of past releases are in `docs/superpowers/`: see its [README](docs/superpowers/README.md).
 
 ## History
 

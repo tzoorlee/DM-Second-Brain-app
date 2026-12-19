@@ -3029,3 +3029,83 @@ button.city-label.dungeon-room:hover {
   font-weight: 600;
   text-decoration: none;
 }
+
+/* A link in the text of the side panel */
+.atlas-side .atlas-hint a {
+  color: var(--accent-gold);
+}
+
+/* Names ready to use: the box above the notes at the table, and the stock in the Studio */
+.names-box {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-color);
+  flex: none;
+  max-height: 55%;
+  overflow-y: auto;
+}
+
+.names-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.names-choice,
+.names-ask {
+  display: flex;
+  gap: 8px;
+}
+
+.names-choice select,
+.names-ask input {
+  flex: 1;
+  min-width: 0;
+}
+
+.names-box button:not(.atlas-fold) {
+  flex: none;
+  width: auto;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+.names-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.names-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.names-list span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.names-more {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.names-stock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+}
+
+.names-text {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+}

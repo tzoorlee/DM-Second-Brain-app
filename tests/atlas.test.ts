@@ -37,7 +37,7 @@ describe('atlas', () => {
   });
 
   it('starts empty, and a new map is for the DM only', () => {
-    expect(atlasView('dm')).toEqual({ maps: [], party: null });
+    expect(atlasView('dm')).toEqual({ maps: [], party: null, language: 'en' });
     expect(fs.existsSync(dir())).toBe(false);
     const id = createMap('  Le  Saline ', null, PNG);
     expect(atlasView('dm').maps).toMatchObject([{ id, name: 'Le Saline', place: null, shown: false, hasPlayersImage: false, pins: [] }]);

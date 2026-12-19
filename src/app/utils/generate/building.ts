@@ -1,5 +1,6 @@
 import { hash, random } from '../city/geometry';
 import { stairsInPassage } from '../interior/build';
+import type { CampaignLanguage } from '../campaign-language';
 import { roomName } from '../interior/check';
 import { Building, Floor, freeInteriorId, InteriorPlan, Level, LEVELS, Room, RoomKind, RoomSize } from '../interior/plan';
 import type { Choice } from './choice';
@@ -71,13 +72,13 @@ const MOST = { small: 3, medium: 4, large: 6 };
 // Where the other rooms stand, in percent of the floor; the street is to the south
 const SPOTS: [number, number][] = [[80, 28], [20, 28], [50, 22], [85, 72], [15, 72], [85, 48], [15, 48]];
 
-export function generateBuilding(choice: Extract<Choice, { what: 'building' }>, seed: number): InteriorPlan {
+export function generateBuilding(choice: Extract<Choice, { what: 'building' }>, seed: number, language: CampaignLanguage = 'en'): InteriorPlan {
   const { kind, size } = choice;
   const next = random(seed, 'building', kind, size);
   const pick = <T>(list: readonly T[]) => list[Math.floor(next() * list.length)];
   const taken: Room[] = [];
   const room = (k: RoomKind, x: number, y: number, roomSize: RoomSize): Room => {
-    const r: Room = { id: freeInteriorId('r', taken), kind: k, name: roomName(k), x, y, size: roomSize, known: false, secret: false, page: null, guess: false, reason: '' };
+    const r: Room = { id: freeInteriorId('r', taken), kind: k, name: roomName(k, language), x, y, size: roomSize, known: false, secret: false, page: null, guess: false, reason: '' };
     taken.push(r);
     return r;
   };

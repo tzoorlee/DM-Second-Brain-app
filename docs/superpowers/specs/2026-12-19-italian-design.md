@@ -12,6 +12,7 @@ campaign's: an Italian app can open a campaign written in English, and the other
 ## What stays as it is
 
 - Everything in the campaign's files: page headings (`Current State`, `Secrets (DM only)`), labels, frontmatter. They are file formats. Pages are shown as they are written.
+- Names the DM gave, also inside an error: only the app's own words in it are translated.
 - The values `alive`, `location`, `prepared` stay in the files; the badges and filters show them in Italian. A value the app doesn't know is shown as it is.
 - What the AI is told, and the errors its tools give it, stay in English. It keeps writing in the campaign's language.
 - Whatever the app writes in a file (log lines, titles of plans and interludes, names given by the generators) doesn't depend on the app's language: the same files must come out with either.
@@ -33,7 +34,7 @@ campaign's: an Italian app can open a campaign written in English, and the other
 ## Checks
 
 - A test reads the source and fails on a text on screen that doesn't go through `t`, on a text with no Italian, on an Italian with no text, and on values that differ between the two.
-- A test makes the same files with both languages.
+- A test checks that no code of the server, the AI's included, knows the language: so the files are the same with both. (Planned as a test that makes the files twice.)
 - A look at every page in Italian, wide and narrow: Italian is about a fifth longer.
 
 ## Glossary

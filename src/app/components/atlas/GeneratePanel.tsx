@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import type { CampaignLanguage } from '../../utils/campaign-language';
 import { Choice, choiceOf, generate, Generated } from '../../utils/generate/choice';
 import { newSeed } from '../../utils/watabou';
 import { BUILDING_SIZES, BUILDINGS, CRAFTS } from '../../utils/interior/plan';
@@ -92,12 +93,14 @@ interface GenerateAgainProps {
   // Edited and not saved: replacing it asks first. A map just generated here never asks.
   changed: boolean;
   whats: readonly What[];
+  // The campaign's, for the names of the rooms
+  language?: CampaignLanguage;
   onGenerated: (made: Generated) => void;
 }
 
 // In an editor: a new map in place of this one, from choices read from the plan itself. Undo
 // brings the old one back.
-export function GenerateAgain({ current, changed, whats, onGenerated }: GenerateAgainProps) {
+export function GenerateAgain({ current, changed, whats, language, onGenerated }: GenerateAgainProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState<Choice>(() => choiceOf(current));
@@ -106,7 +109,7 @@ export function GenerateAgain({ current, changed, whats, onGenerated }: Generate
   const plan = current.map === 'region' ? current.geography : current.plan;
   const make = () => {
     setAsking(false);
-    const next = generate(choice, newSeed());
+    const next = generate(choice, newSeed(), language);
     made.current = next.map === 'region' ? next.geography : next.plan;
     onGenerated(next);
   };
