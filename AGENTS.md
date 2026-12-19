@@ -69,7 +69,11 @@ never part of a version. The AI may add a place with no page to a city's plan on
 
 The app speaks English and Italian (`src/app/i18n/`): the English text in the code is the key, its Italian is in `it.ts`,
 and every text on screen goes through `t` of `useT()`, with whole sentences and `{names}` for values. The server speaks English only: its messages
-are recognised in `it-messages.ts` when they are shown. Nothing translated is ever saved in a campaign or told to the AI. The tests list what lacks its Italian.
+are recognised in `it-messages.ts` when they are shown, and only the values listed in `APP_WORDS` (`translate.ts`) are translated with them:
+names the DM gave never are, so don't pass them alone to `t`. A key whose English has two meanings ends with a note, `secret##f`, never shown.
+World Studio, Studio, Ingest, one-shot, wiki, SRD and DM stay in English; the glossary is in `docs/superpowers/specs/2026-12-19-italian-design.md`. Nothing translated is ever saved in a campaign or told to the AI. The tests list what lacks its Italian.
+
+`docs/superpowers/` holds the designs and plans of past releases, as they were decided: the code and this file win over them.
 
 Before a pull request, run `pnpm test`, `pnpm lint` and `pnpm build`. The tests use a fake
 model, so try changes to the AI conversation with the real one, over more than one message.
