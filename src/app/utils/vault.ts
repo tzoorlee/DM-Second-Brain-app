@@ -209,6 +209,15 @@ export function isWorldOpen(): boolean {
   return [root, fs.realpathSync.native(root)].some(p => path.basename(p) === WORLD_VAULT && fs.existsSync(path.join(path.dirname(p), WORLD_MARKER_FILE)));
 }
 
+// The world the open campaign is set in: null for a world, for a campaign with no world, and
+// with VAULT_PATH, which opens one folder and nothing around it
+export function worldOf(): { id: string; root: string } | null {
+  const dir = getCampaignsDir();
+  const active = getVaultMode() === 'campaigns-dir' ? readActive() : null;
+  if (!dir || !active || active.world === null || active.campaign === null) return null;
+  return { id: active.world, root: vaultRootOf(dir, { world: active.world, campaign: null }) };
+}
+
 // Anything players could ask of a world finds nothing: it is the DM's alone
 export const hiddenFromPlayers = (mode: 'dm' | 'player') => mode === 'player' && isWorldOpen();
 

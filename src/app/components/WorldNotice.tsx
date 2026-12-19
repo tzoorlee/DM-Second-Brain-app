@@ -1,0 +1,44 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { countOf, WorldNews, worldNews } from './world-api';
+
+// On the dashboard, in DM view: takes what the world changed and asks nothing about, and
+// says what waits for the DM
+export default function WorldNotice({ onFollowed }: { onFollowed: () => void }) {
+  const [news, setNews] = useState<WorldNews | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let gone = false;
+    const load = async () => {
+      try {
+        const next = await worldNews();
+        if (gone) return;
+        setNews(next);
+        if (next.followed.pages.length + next.followed.maps.length) onFollowed();
+      } catch (err) {
+        if (!gone) setError((err as Error).message);
+      }
+    };
+    load();
+    return () => { gone = true; };
+    // Once, when the campaign opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (error) return <div className="vault-warning" role="alert">The world can’t be followed: {error}</div>;
+  if (!news) return null;
+  const { pages, maps } = news.followed;
+  const arrived = [pages.length ? countOf(pages.length, 'page') : '', maps.length ? countOf(maps.length, 'map') : ''].filter(Boolean).join(' and ');
+  if (!arrived && !news.changes.length && !news.problems.length) return null;
+  return (
+    <div className="vault-warning world-notice" role="status">
+      {arrived && <span>{arrived} arrived from 🌍 {news.world}, hidden from the players.</span>}
+      {(news.changes.length > 0 || news.problems.length > 0) && (
+        <Link href="/world">The world has changed: {countOf(news.changes.length + news.problems.length, 'thing')} to look at →</Link>
+      )}
+    </div>
+  );
+}

@@ -9,8 +9,8 @@ import { runTool, toolsFor } from './ingest-tools';
 import { planForIngest } from './plan-format';
 import { readPlan } from './session-plan';
 import { spacedText, StudioModel } from './studio-ai';
-import { writeFileAtomic } from './studio-steps';
-import { getCampaignRoot, isWorldOpen, TEMPLATE_RELEASE, TEMPLATE_REPO } from './vault';
+import { WHEN_STEP, writeFileAtomic } from './studio-steps';
+import { getCampaignRoot, isWorldOpen, TEMPLATE_RELEASE, TEMPLATE_REPO, worldOf } from './vault';
 
 // The ingest agent: a Messages API loop over the app's own tools (ingest-tools.ts).
 // It discusses the session, then stages every change; the DM reviews them in ingest-apply.ts.
@@ -185,7 +185,7 @@ export async function startIngest(id: string, model: StudioModel, emit: Emit): P
   await withLock(id, emit, async emit => {
     const s = newIngest(id);
     const plan = kindOf(id) === 'session' ? readPlan(Number(id.slice('session-'.length))) : null;
-    addUserText(s.messages, startMessage(getSource(id)!, plan && planForIngest(plan), isWorldOpen()));
+    addUserText(s.messages, startMessage(getSource(id)!, plan && planForIngest(plan), isWorldOpen(), worldOf() && { when: fs.existsSync(path.join(getCampaignRoot(), WHEN_STEP.file!)) }));
     saveIngest(s);
     await exchange(s, model, emit);
   });

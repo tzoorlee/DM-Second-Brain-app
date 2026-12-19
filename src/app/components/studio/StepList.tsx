@@ -14,6 +14,7 @@ interface StepListProps {
   items: ItemSummary[];
   current: number;
   isWorld: boolean;
+  canAddWhen: boolean;
   canPrepare: boolean;
   dateNames: string[];
   latestSession: string | null;
@@ -23,7 +24,7 @@ interface StepListProps {
 const tokens = (usage: StepSummary['usage']) =>
   usage.input + usage.output > 0 ? `${usage.input.toLocaleString()} in · ${usage.output.toLocaleString()} out tokens` : '';
 
-export default function StepList({ steps, items, current, isWorld, canPrepare, dateNames, latestSession, onSelect }: StepListProps) {
+export default function StepList({ steps, items, current, isWorld, canAddWhen, canPrepare, dateNames, latestSession, onSelect }: StepListProps) {
   const [form, setForm] = useState<'prepare' | 'interlude' | null>(null);
   const [title, setTitle] = useState('');
   const [dateInWorld, setDateInWorld] = useState('');
@@ -40,6 +41,17 @@ export default function StepList({ steps, items, current, isWorld, canPrepare, d
       setTitle('');
       setDateInWorld('');
       onSelect(n);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  // Saved as it is, the step joins the list
+  const addWhen = async () => {
+    setError('');
+    try {
+      await studioApi.update(13, { draft: (await studioApi.step(13)).draft });
+      onSelect(13);
     } catch (err) {
       setError((err as Error).message);
     }
@@ -81,6 +93,7 @@ export default function StepList({ steps, items, current, isWorld, canPrepare, d
           </li>
         ))}
       </ol>
+      {canAddWhen && <button type="button" className="link-button studio-add-when" onClick={addWhen}>+ This campaign takes place at another time</button>}
 
       <div className="studio-later">
         <div className="studio-later-buttons">

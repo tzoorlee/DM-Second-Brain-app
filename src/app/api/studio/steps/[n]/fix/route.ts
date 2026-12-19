@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { loadStep, saveStep } from '../../../../../utils/studio-state';
 import { CALENDAR_FILE } from '../../../../../utils/calendar-format';
-import { FRONTS_FILE, isIngested, isWorldbuildingClosed, readItems, readStepContent, studioSteps } from '../../../../../utils/studio-steps';
-import { getCampaignRoot } from '../../../../../utils/vault';
+import { FRONTS_FILE, isIngested, isWorldbuildingClosed, readItems, readStepContent, studioSteps, WHEN_STEP } from '../../../../../utils/studio-steps';
+import { getCampaignRoot, worldOf } from '../../../../../utils/vault';
 import { BadRequest, parseStep, readJson, studioError } from '../../../common';
 
 // The step that owns a campaign file
@@ -12,10 +12,11 @@ function ownerOf(file: string, quote: string, current: number): number | null {
   if (file === FRONTS_FILE) return 11;
   if (file === 'raw/worldbuilding/starting-point.md') return 8;
   if (file === CALENDAR_FILE) return 12;
+  if (file === WHEN_STEP.file) return WHEN_STEP.n;
   const item = readItems().find(i => i.file === file);
   if (item) return isIngested(file) ? null : item.n;
   if (file.startsWith('raw/worldbuilding/')) return isWorldbuildingClosed() ? null : 7;
-  if (file === 'raw/world-bible.md') return [1, 2, 3, 4, 10].find(n => isHere(n) && quote && readStepContent(n).includes(quote)) ?? 1;
+  if (file === 'raw/world-bible.md') return [1, 2, 3, 4, 10].find(n => isHere(n) && quote && readStepContent(n).includes(quote)) ?? (worldOf() ? null : 1);
   return null;
 }
 

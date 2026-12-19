@@ -132,7 +132,7 @@ function searchWiki(s: IngestState, query: string): ToolOutcome {
 }
 
 // Problems that would make a page wrong in the wiki, reported so the agent fixes them
-function pageProblem(p: string, content: string): string | null {
+export function pageProblem(p: string, content: string): string | null {
   if (!isWikiPath(p)) return `"${p}" is not a wiki path: use lowercase slugs relative to wiki/, like characters/npcs/hilda.md.`;
   if (p !== 'index.md' && p !== 'log.md') {
     let data: Record<string, unknown>;

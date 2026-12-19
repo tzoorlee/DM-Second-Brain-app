@@ -120,6 +120,22 @@ Keep "**Goal**" in English and this exact line format, with no other lines: the 
 // A world exists on its own, and campaigns are set in it later
 export const WORLD_RULE = `You are working on a WORLD, not on a campaign. Campaigns, with different groups of players, will be set in it later, perhaps in different years. So write what is true for all of them: never player characters, sessions, "the party", hooks, first adventures or starting points. When the DM brings up one of these, say that it belongs in a campaign. In "## Campaign" the Name is the name of the world; leave the starting level and the start date as they are.`;
 
+// A campaign set in a world that stands on its own
+export const IN_WORLD_RULE = `This campaign is set in a world that exists on its own: other campaigns may be set in it too. The world's part of raw/world-bible.md (everything but "## Campaign", the hook and the truths), raw/setting/world/ and most wiki pages come from it. Build on them, and prefer the places and people they have to new ones. This Studio can't change the world:
+- When the DM wants the world itself to be different, for every campaign, say that it is changed in the world's own World Studio (the world's name at the top of the page opens it), and name its step: Basics, Tone and pillars, Geography and cosmology, Naming conventions, Calendar, or + Prepare.
+- What is different only in this campaign, because of its time or its story, belongs here.`;
+
+const IN_WORLD_BRIEFS: Record<number, StepBrief> = {
+  1: {
+    goal: 'Set the basics of the campaign: its name, the starting level, and the date it starts in the world, written with a month of the world\'s calendar. The language, the rules edition and the setting are the world\'s.',
+    questions: ['What level do the characters start at?', 'When, in the world, does the campaign begin?'],
+  },
+  13: {
+    goal: 'Decide with the DM when this campaign takes place compared with the world as its wiki tells it, and what is different by then: who died, who rules, what was built or fell, or, when it is earlier, what has not happened yet. Name the pages it touches. The design ingest then brings this campaign\'s copies of those pages to its time. The world itself does not change.',
+    questions: ['Does this campaign take place now, years later, or before something the world already tells?', 'What would someone who knows the world find different?'],
+  },
+};
+
 const WORLD_BRIEFS: Record<number, StepBrief> = {
   1: {
     goal: 'Set the basics of the world: its name, the output language, and the kind of world (homebrew, published, or a published setting with homebrew additions) with its sources.',
@@ -226,5 +242,5 @@ For each move give:
 Write reason, title and interlude in the campaign's output language (## Campaign in the world bible; if unset, the language of the recaps). Keep names as written.`;
 
 // The brief of a step, or of an item when `item` says its kind
-export const briefFor = (n: number, item: 'prepare' | 'interlude' | 'session' | null, world: boolean): StepBrief =>
-  item ? (world && item === 'prepare' ? WORLD_PREPARE : ITEM_BRIEFS[item]) : (world && WORLD_BRIEFS[n]) || STEP_BRIEFS[n];
+export const briefFor = (n: number, item: 'prepare' | 'interlude' | 'session' | null, world: boolean, inWorld = false): StepBrief =>
+  item ? (world && item === 'prepare' ? WORLD_PREPARE : ITEM_BRIEFS[item]) : (world && WORLD_BRIEFS[n]) || (inWorld && IN_WORLD_BRIEFS[n]) || STEP_BRIEFS[n];

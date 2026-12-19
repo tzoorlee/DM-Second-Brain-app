@@ -8,8 +8,8 @@ import { hasMaps } from './map-steps';
 import { emptyPlan, keepMarks, PLAN_HEADINGS } from './plan-format';
 import { readRecap } from './recaps';
 import { inheritedFrom } from './studio-inherited';
-import { getCampaignRoot, isWorldOpen } from './vault';
-import { addDeviation, getField, getSections, replaceSections, setField } from './worldbible';
+import { getCampaignRoot, isWorldOpen, worldOf } from './vault';
+import { addDeviation, getField, getSections, listDeviations, replaceSections, setField } from './worldbible';
 
 export type StepKind = 'worldbible' | 'file' | 'worldbuilding' | 'srd' | 'summary' | 'prepare' | 'interlude' | 'session' | 'inherited' | 'fronts' | 'calendar';
 
@@ -60,7 +60,25 @@ export const STUDIO_STEPS: StudioStep[] = [
 // fronts) is left out
 export const WORLD_STEPS = STUDIO_STEPS.filter(s => !['rules', 'start', 'truths', 'fronts'].includes(s.id));
 
-const stepsHere = () => (isWorldOpen() ? WORLD_STEPS : STUDIO_STEPS);
+// Only in a campaign set in a world: how it differs from the world's present
+export const WHEN_STEP: StudioStep = { n: 13, id: 'when', title: 'When and what changed', kind: 'file', file: 'raw/worldbuilding/when.md' };
+const EMPTY_WHEN = '# When and what changed\n\n## When\n- (when this campaign starts, compared with the world as its wiki tells it)\n\n## What changed\n- (what is different by then, or has not happened yet)\n';
+
+// The steps of a campaign in a world. The rest is the world's, and is changed there.
+const CAMPAIGN_STEPS: StudioStep[] = [
+  { ...STUDIO_STEPS[0], headings: ['Campaign'] },
+  WHEN_STEP,
+  ...STUDIO_STEPS.filter(s => ['rules', 'start', 'truths', 'fronts', 'summary'].includes(s.id)),
+];
+
+// Asked of the DM when the world has other campaigns, or once they want it
+export function hasWhenStep(): boolean {
+  const root = getCampaignRoot();
+  const siblings = fs.readdirSync(path.dirname(root)).filter(f => f !== path.basename(root) && fs.existsSync(path.join(path.dirname(root), f, 'wiki')));
+  return siblings.length > 0 || [WHEN_STEP.file!, `.dm-second-brain/studio/step-${WHEN_STEP.n}.json`].some(f => fs.existsSync(path.join(root, f)));
+}
+
+const stepsHere = () => (isWorldOpen() ? WORLD_STEPS : !worldOf() ? STUDIO_STEPS : hasWhenStep() ? CAMPAIGN_STEPS : CAMPAIGN_STEPS.filter(s => s !== WHEN_STEP));
 export const stepCount = () => stepsHere().length;
 
 // The step's number on screen: its place in the list. 0 for the inherited step.
@@ -101,6 +119,7 @@ export function readItems(): StudioItem[] {
 export function getStep(n: number): StudioStep {
   const step = stepsHere().find(s => s.n === n);
   if (step) return step;
+  if (n === WHEN_STEP.n && worldOf()) return WHEN_STEP;
   if (n === 0 && inheritedFrom()) return INHERITED_STEP;
   const item = n > 100 ? readItems().find(i => i.n === n) : undefined;
   if (!item) throw new Error(`There is no step ${n}.`);
@@ -187,7 +206,7 @@ export function readStepContent(n: number): string {
     const sections = getSections(readRel(WORLD_BIBLE), step.headings!);
     return joinSections(step.headings!.map(h => [h, sections[h]]));
   }
-  if (step.kind === 'file') return readRel(step.file!);
+  if (step.kind === 'file') return readRel(step.file!) || (n === WHEN_STEP.n ? EMPTY_WHEN : '');
   if (step.kind === 'fronts') return readRel(step.file!) || EMPTY_FRONTS;
   if (step.kind === 'calendar') return readRel(step.file!).replace(/^# .*\n+/, '') || writeCalendar(EMPTY_CALENDAR);
   if (step.kind === 'session') return readRel(step.file!) || emptyPlan(step.session!);
@@ -209,6 +228,9 @@ export function readStepContent(n: number): string {
   return '';
 }
 
+// The calendar dates are checked against: the world's, for a campaign set in one
+export const calendarText = () => readRel(worldOf() ? 'raw/setting/world/worldbuilding/calendar.md' : CALENDAR_FILE);
+
 const isPlaceholder = (value: string | null) => !value || value.startsWith('(');
 
 // Step 1 owns ## Campaign and ## Setting, but step 6 writes "Rules edition" and
@@ -217,23 +239,13 @@ function keepOtherStepsFields(before: string, after: string): string {
   let next = after;
   const edition = getField(before, 'Campaign', 'Rules edition');
   if (!isPlaceholder(edition)) next = setField(next, 'Campaign', 'Rules edition', edition!);
-  const deviations = (text: string) => {
-    const body = getSections(text, ['Setting']).Setting.split('\n');
-    const at = body.findIndex(l => l.startsWith('- **Deviations from the published canon**'));
-    const items: string[] = [];
-    for (let i = at + 1; at !== -1 && i < body.length && body[i].startsWith('  - '); i++) items.push(body[i].slice(4));
-    return items.filter(d => !/^\(.*\)$/.test(d));
-  };
-  const present = new Set(deviations(next));
-  for (const d of deviations(before)) if (!present.has(d)) next = addDeviation(next, d);
+  const present = new Set(listDeviations(next));
+  for (const d of listDeviations(before)) if (!present.has(d)) next = addDeviation(next, d);
   return next;
 }
 
 // CLAUDE.md's configuration block: "> - **Output language:** …" and "> - **Campaign name:** …"
-function updateClaudeConfig(bible: string): boolean {
-  const rel = 'CLAUDE.md';
-  const text = readRel(rel);
-  if (!text) return false;
+export function withClaudeConfig(text: string, bible: string): string {
   let next = text;
   const lines: [string, string | null][] = [
     ['Output language', getField(bible, 'Campaign', 'Output language')],
@@ -243,8 +255,14 @@ function updateClaudeConfig(bible: string): boolean {
     if (isPlaceholder(value)) continue;
     next = next.replace(new RegExp(`^> - \\*\\*${label}:\\*\\*.*$`, 'm'), () => `> - **${label}:** ${value}`);
   }
+  return next;
+}
+
+function updateClaudeConfig(bible: string): boolean {
+  const text = readRel('CLAUDE.md');
+  const next = withClaudeConfig(text, bible);
   if (next === text) return false;
-  writeFileAtomic(resolveInCampaign(rel), next);
+  writeFileAtomic(resolveInCampaign('CLAUDE.md'), next);
   return true;
 }
 
@@ -283,6 +301,9 @@ export function writeStepContent(n: number, draft: string, base?: string): strin
     const current = readRel(WORLD_BIBLE) || '# World Bible\n\n';
     let bible = replaceSections(current, sections);
     if (n === 1) bible = keepOtherStepsFields(current, bible);
+    // The world's, whatever an older draft says
+    const language = n === 1 && worldOf() ? getField(current, 'Campaign', 'Output language') : null;
+    if (language !== null) bible = setField(bible, 'Campaign', 'Output language', language);
     writeFileAtomic(resolveInCampaign(WORLD_BIBLE), bible);
     const written = [WORLD_BIBLE];
     if (n === 1 && updateClaudeConfig(bible)) written.push('CLAUDE.md');

@@ -16,10 +16,10 @@ export default function CampaignPicker({ info, focus }: { info: CampaignsInfo; f
   const [error, setError] = useState<{ where: 'list' | 'form' | 'world'; message: string } | null>(null);
   // What was just created: offer the World Studio before the dashboard
   const [created, setCreated] = useState<'campaign' | 'world' | null>(null);
-  // '' = the template's empty world, or the id of a campaign whose world to reuse
-  const [from, setFrom] = useState('');
-  const [copyHouseRules, setCopyHouseRules] = useState(true);
-  const sources = info.campaigns.filter(c => c.supported);
+  // The world a new campaign is set in: the one open, or the first that can have one
+  const worlds = info.worlds.filter(w => w.supported);
+  const [inWorld, setInWorld] = useState((worlds.find(w => w.ready && w.id === info.active?.world) ?? worlds.find(w => w.ready))?.id ?? '');
+  const chosen = worlds.find(w => w.id === inWorld);
 
   const open = async (active: ActiveVault) => {
     setPending(keyOf(active));
@@ -49,7 +49,7 @@ export default function CampaignPicker({ info, focus }: { info: CampaignsInfo; f
 
   const createCampaign = (e: React.FormEvent) => {
     e.preventDefault();
-    if (name.trim() && !pending) create('campaign', '/api/campaigns', from ? { name, from, copyHouseRules } : { name });
+    if (name.trim() && chosen && !pending) create('campaign', '/api/campaigns', { name, world: chosen.id });
   };
   const createWorld = (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,8 +79,8 @@ export default function CampaignPicker({ info, focus }: { info: CampaignsInfo; f
   if (created) {
     return (
       <div className="campaign-picker campaign-created" role="status">
-        <p><strong>{(created === 'world' ? worldName : name).trim()}</strong> is ready. {created === 'world' ? 'Shape it now?' : 'Prepare the world now?'}</p>
-        <p className="campaign-form-hint">The World Studio guides you through {created === 'world' ? 'tone, geography, names, calendar and the places and people of the world' : 'tone, geography, rules and the first adventure'}, with an AI partner if you have credentials.</p>
+        <p><strong>{(created === 'world' ? worldName : name).trim()}</strong> is ready. {created === 'world' ? 'Shape it now?' : 'Prepare it now?'}</p>
+        <p className="campaign-form-hint">The World Studio guides you through {created === 'world' ? 'tone, geography, names, calendar and the places and people of the world' : 'its start, house rules and first adventure'}, with an AI partner if you have credentials.</p>
         <div className="campaign-form-row">
           <button type="button" onClick={() => { window.location.href = '/studio'; }}>Open the World Studio</button>
           <button type="button" className="secondary" onClick={() => window.location.reload()}>Later</button>
@@ -143,35 +143,28 @@ export default function CampaignPicker({ info, focus }: { info: CampaignsInfo; f
             autoFocus={focus === 'new'}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            disabled={pending !== null}
+            disabled={!chosen || pending !== null}
           />
-          <button type="submit" disabled={!name.trim() || pending !== null}>
+          <button type="submit" disabled={!name.trim() || !chosen || pending !== null}>
             {pending === 'campaign' ? 'Creating…' : 'Create'}
           </button>
         </div>
-        {sources.length > 0 && (
+        {chosen && (
           <div className="campaign-form-from">
             <label>
-              Start from
-              <select value={from} onChange={e => setFrom(e.target.value)} disabled={pending !== null}>
-                <option value="">An empty world (template)</option>
-                {sources.map(c => (
-                  <option key={c.id} value={c.id}>The world of {c.title}</option>
-                ))}
+              In the world
+              <select value={inWorld} onChange={e => setInWorld(e.target.value)} disabled={pending !== null}>
+                {worlds.map(w => <option key={w.id} value={w.id} disabled={!w.ready}>{w.title}{w.ready ? '' : ' (ingest its design first)'}</option>)}
               </select>
             </label>
-            {from && (
-              <label className="campaign-form-check">
-                <input type="checkbox" checked={copyHouseRules} onChange={e => setCopyHouseRules(e.target.checked)} disabled={pending !== null} />
-                Also copy the house rules
-              </label>
-            )}
           </div>
         )}
         <p className="campaign-form-hint">
-          {from
-            ? 'Downloads the template, then copies the world (world bible, setting, SRD, worldbuilding) and keeps the old campaign’s wiki as history the new players don’t know. Sessions stay behind; the old campaign is not changed.'
-            : 'Downloads the DM-Second-Brain template from GitHub into your campaigns folder.'}
+          {chosen
+            ? 'It starts with the world’s pages and maps, all hidden from the players, and follows the world when you change it. What its players find out stays in this campaign.'
+            : worlds.length
+              ? 'A campaign starts from the wiki of its world: open the world and ingest its design first.'
+              : 'A campaign is set in a world: create the world first.'}
         </p>
         {error?.where === 'form' && <div className="setup-problem" role="alert">{error.message}</div>}
       </form>

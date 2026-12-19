@@ -6,9 +6,9 @@ import { loadStep } from '../../utils/studio-state';
 import fs from 'fs';
 import path from 'path';
 import { inheritedFrom } from '../../utils/studio-inherited';
-import { campaignHasSessions, isWorldbuildingClosed, readStepContent, stepNumber, studioSteps, WORLD_BIBLE } from '../../utils/studio-steps';
+import { calendarText, campaignHasSessions, hasWhenStep, isWorldbuildingClosed, stepNumber, studioSteps, WORLD_BIBLE } from '../../utils/studio-steps';
 import { getField } from '../../utils/worldbible';
-import { getCampaignRoot, isWorldOpen } from '../../utils/vault';
+import { getCampaignRoot, isWorldOpen, worldOf } from '../../utils/vault';
 import { studioError } from './common';
 
 // The Studio's overview: which steps are done and whether the AI can be used
@@ -22,11 +22,14 @@ export async function GET() {
       aiAvailable: await model.available(),
       model: model.name,
       world: isWorldOpen(),
+      inWorld: worldOf() !== null,
+      // The step is there only when the DM asks for it
+      canAddWhen: worldOf() !== null && !hasWhenStep(),
       hasSessions: campaignHasSessions(),
       canPrepare: canPrepare(),
       worldbuildingClosed: isWorldbuildingClosed(),
       // The names a date can hold, from the approved calendar
-      dateNames: dateNames(parseCalendar(readStepContent(12))),
+      dateNames: dateNames(parseCalendar(calendarText())),
       published: /^(Published|Mixed)/i.test(getField(bible, 'Setting', 'World') ?? ''),
       rulesEdition: getField(bible, 'Campaign', 'Rules edition'),
       // Single quotes so $, ` and " in the path stay literal when pasted in a shell

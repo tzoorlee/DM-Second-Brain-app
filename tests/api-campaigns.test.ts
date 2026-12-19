@@ -70,10 +70,11 @@ describe('campaigns API', () => {
     expect((await activePost(post('{"id":"beta"}'))).status).toBe(409);
   });
 
-  it('POST create from an unknown world → 400', async () => {
+  it('POST create without a world → 400, in an unknown one → 404', async () => {
     setup();
-    const res = await createPost(post('{"name":"New","from":"nowhere","copyHouseRules":true}'));
-    expect(res.status).toBe(400);
+    expect((await createPost(post('{"name":"New"}'))).status).toBe(400);
+    const res = await createPost(post('{"name":"New","world":"nowhere"}'));
+    expect(res.status).toBe(404);
     expect((await res.json()).error).toContain('nowhere');
   });
 

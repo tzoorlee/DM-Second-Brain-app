@@ -9,6 +9,7 @@ import { latestRequest } from './components/latest-request';
 import { readMode, SecretsMode, WORLD_PLAYER_SAFE } from './components/secrets-mode';
 import { fetchInMode, useWiki } from './components/useWiki';
 import type { EntitySummary } from './utils/search';
+import WorldNotice from './components/WorldNotice';
 import NotesPanel from './components/NotesPanel';
 import { useSessionNotes } from './components/useSessionNotes';
 import type { CampaignsInfo } from './utils/campaigns';
@@ -133,6 +134,7 @@ export default function Dashboard() {
           <CampaignMenu info={campaigns} onManage={(view) => setManaging(view)} />
         </div>
         {vault.warning && <div className="vault-warning" role="note">{vault.warning}</div>}
+        {dmMode && campaigns?.active?.world && !worldOpen && <WorldNotice onFollowed={() => { wiki.reload(); fetchResults(); }} />}
         <div className="panel-content" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <input

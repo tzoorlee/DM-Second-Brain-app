@@ -70,10 +70,12 @@ function walkMarkdownFiles(dir: string, wikiDir: string, fileList: WikiFile[] = 
   return fileList;
 }
 
-export function listWikiFiles(): WikiFile[] {
-  const wikiDir = path.join(getCampaignRoot(), 'wiki');
+export function wikiFilesIn(root: string): WikiFile[] {
+  const wikiDir = path.join(root, 'wiki');
   return walkMarkdownFiles(wikiDir, wikiDir);
 }
+
+export const listWikiFiles = (): WikiFile[] => wikiFilesIn(getCampaignRoot());
 
 // Whether a page may be shown in player-safe mode: never `secrets/` pages
 // or entities the PCs don't know about yet.

@@ -128,6 +128,15 @@ export function setField(markdown: string, heading: 'Campaign' | 'Setting', labe
   });
 }
 
+// The deviations listed, without placeholders such as "(none)"
+export function listDeviations(markdown: string): string[] {
+  const lines = getSections(markdown, ['Setting']).Setting.split('\n');
+  const at = lines.findIndex(l => fieldLine(DEVIATIONS).test(l));
+  const items: string[] = [];
+  for (let i = at + 1; at !== -1 && i < lines.length && lines[i].startsWith('  - '); i++) items.push(lines[i].slice(4));
+  return items.filter(d => !/^\(.*\)$/.test(d));
+}
+
 export function addDeviation(markdown: string, text: string): string {
   const withLabel = getField(markdown, 'Setting', DEVIATIONS) === null ? setField(markdown, 'Setting', DEVIATIONS, '') : markdown;
   return editSectionLines(withLabel, 'Setting', lines => {

@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.33.0-blue)
+![version](https://img.shields.io/badge/version-0.34.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -74,22 +74,44 @@ Open a world from the menu or the list to see its wiki, its Atlas and its
 players, sessions or table: in Player Safe nothing of it is shown. Every page says at the top what
 is open, such as `Valdombra › Le brume`.
 
-The app lists and opens the campaigns it finds in `campaigns/`; making one from the app, and
-bringing the world's changes into it, comes in the next version. Campaigns with no world stay as
-they are. Any text editor, Obsidian included, can open these folders; none is needed.
+Campaigns made before worlds stay as they are, and still open. Any text editor, Obsidian included,
+can open these folders; none is needed.
 
-### A new campaign in an old world
+### A campaign in a world
 
-To play a new campaign in a world you already built, with other players or years later,
-choose **Start from: The world of …** when you create it. The app downloads the template
-as usual, then copies the world of the other campaign: the world bible (with the new
-name), the setting, the SRD, the worldbuilding and, if you tick the box, the house rules.
-The old campaign's wiki goes to `raw/setting/from-<id>/` as history the new players don't
-know; its sessions, interludes and dated design files (`raw/worldbuilding/YYYY-MM-DD-…`,
-already in its wiki) stay behind, and the old campaign is not changed. The
-World Studio then opens on an extra step, **Inherited world**, where you decide with the
-AI when the new campaign takes place and what changed meanwhile. Its summary gives you
-the commands for the design ingest and, if you want, the ingest of the inherited history.
+A new campaign is always set in a world. Once the design of the world is in its wiki, choose **New
+campaign** and the world. The campaign is a whole vault of its own, in `campaigns/<id>/`, and starts
+with the world's pages, maps, calendar, SRD, language and house rules (if the world has any). The
+players know none of it: every page has `pg_known: false`, no map is shown, no name on a map is
+marked known. What its players find out, and what happens at the table, stays in that campaign, so
+two groups can play in the same world.
+
+Its World Studio has only the campaign's own steps: basics, house rules, the starting point, the hook
+and truths, the fronts and the summary. When the campaign doesn't take place in the world's present, or
+the world has other campaigns, there is one more, **When and what changed**. The first design ingest
+proposes which pages of the world the characters know from the start, and brings the others to the time
+of the campaign. The AI here reads the world but can't change it: to change the world for everyone, open
+the world.
+
+### The world has changed
+
+Only you change a world, in the world itself. When you open one of its campaigns, in DM view, the app
+brings in what asks you nothing, and lists the rest under **The world has changed**:
+
+| In the campaign | What happens |
+|---|---|
+| New in the world | It arrives, hidden from the players |
+| A page or map never changed here, unknown to the players | It follows the world by itself |
+| A page the players can read | You choose: **Keep mine** or **Take the world's** |
+| A page or map changed here: in play, by hand, shown, explored | The same, or write the page by hand |
+| Removed here | It comes back only if you say so |
+| Removed from the world | It stays |
+
+An answer holds until the world changes that page again. Taking the world's map adds a version, so
+yours stays in its History. `raw/srd/`, `raw/setting/world/` (the world's design, to read) and the
+world's part of `raw/world-bible.md` always follow the world, so don't write there by hand. Nothing is
+taken while an ingest is open. A map drawn for a place that has no page yet stays in the world. What a
+campaign does never changes the world: bringing it there, when you say so, comes in a later version.
 
 ### A single campaign
 
@@ -125,7 +147,7 @@ Open **World Studio** from the campaign menu (or right after creating a campaign
 your world in twelve steps: basics, tone and pillars, geography and cosmology, naming, the
 calendar, house rules, the SRD, worldbuilding, the starting point, the hook and truths, the fronts, and a
 summary. In a [world](#worlds) the steps are eight: house rules, starting point, hook and truths,
-and fronts belong to a campaign. Each step is a chat with
+and fronts belong to a campaign, which has [those alone](#a-campaign-in-a-world). Each step is a chat with
 an AI partner next to a live draft of the file it writes:
 
 - you write what you have in mind and discuss it; the AI proposes changes to the draft,
@@ -480,7 +502,8 @@ and, for a region, a city, a building or a dungeon, what it is drawn from: `<id>
 `<id>-city.json`, `<id>-interior.json`, `<id>-dungeon.json`, and what the party found in a dungeon,
 `<id>-play.json`). The ingest doesn't read them; the AI gets a region's land, a city's plan, a
 building's or a dungeon's plan only when you ask for a change or for what is new, and a Studio map's plan with
-its step's draft when you ask it to match the draft. Also, a new campaign made from this world doesn't get them.
+its step's draft when you ask it to match the draft. A campaign in a world gets the world's maps, without what another
+campaign's players know of them.
 
 ## API
 
@@ -529,11 +552,15 @@ Campaigns are named by their folder name (the *id*), never by a path.
 - `GET /api/campaigns` returns the mode (`campaigns-dir`, `vault-path` or `unconfigured`),
   what is open (`active`, with its title), the `worlds` with their campaigns, and the campaigns with
   no world.
-- `POST /api/campaigns` with `{ "name": "..." }` creates a campaign from the template and
-  opens it; add `"from": "<id>"` (and `"copyHouseRules": false` to leave the rules out) to
-  start from the world of another campaign. `POST /api/campaigns/active` with `{ "id": "..." }` opens another campaign,
+- `POST /api/campaigns` with `{ "name": "...", "world": "<id>" }` creates a campaign in that world
+  and opens it (`409` until the world's design is in its wiki). `POST /api/campaigns/active` with `{ "id": "..." }` opens another campaign,
   with `{ "world": "...", "campaign": "..." }` one of a world, and with the world alone the world
   (`404` for an unknown id). `POST /api/worlds` with `{ "name": "..." }` creates a world and opens it. They answer `409` when `VAULT_PATH` is set.
+
+- `POST /api/world` with `{ "mode": "dm" }` brings into the open campaign what its world changed, and
+  answers with what waits for you; with `kind`, `id`, `stamp` and `choice` (`mine`, `world` or `text`) it
+  settles one change first. `GET /api/world/image` is the world's picture of a map. Both are for `mode=dm`
+  only.
 
 ## Project structure
 
@@ -545,6 +572,7 @@ This is a Next.js project.
 - Utilities are in `src/app/utils/`:
   - `vault.ts` finds and checks the open campaign;
   - `campaigns.ts` lists, opens and creates worlds and campaigns;
+  - `world-link.ts` and `world-maps.ts` bring a world's pages and maps into its campaigns;
   - `calendar-format.ts` reads and writes the calendar;
   - `template.ts` downloads and unpacks the template;
   - `wiki.ts` reads it;
