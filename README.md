@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.38.2-blue)
+![version](https://img.shields.io/badge/version-0.39.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -245,6 +245,11 @@ or area. They are in `output/names.md`, for your eyes only: remove what doesn't 
 **More names**. The stock belongs to the world, and all its campaigns use it, [at the table](#session-plan-and-the-table)
 and for the districts and gates of a drawn city.
 
+Below them, **People ready to play** works the same way: **Prepare people** writes about 10 people for each kind of each
+people, with what they look like, how they act and what they want. They have no name: at the table the app gives them one
+from the names. The AI reads your naming conventions, the tone, what does not exist in the world and the style notes, and
+not the geography, the lore pillars or the wiki, so that a stranger gives no secret away. They are in `output/people.md`.
+
 Two steps are optional, and belong to the campaign rather than to its world:
 
 - **Hook and truths**: one sentence on what the campaign is about and six facts that set it
@@ -397,12 +402,17 @@ into the recap. The session ingest also receives the revealed clues, locations, 
 monsters and rewards of the plan as reference, never the clues still hidden. In Player
 Safe the plan is not shown at all. Your notes stay visible.
 
-**Names**, above the notes in DM view, is for someone you didn't prepare: choose a people and a kind, and three
+**Names and people**, above the notes in DM view, is for someone you didn't prepare. In **Names**, choose a people and a kind, and three
 names of the [stock](#world-studio) are there at once, with no AI. **Use** puts one in your notes, on its own line.
 For a name made to measure, write who it is for ("a dwarf innkeeper, a bit shady") and **Ask the AI**: in a few
 seconds its names take the place of those shown, and **Back to the stock** brings the others back. The AI gets your
 request and the naming conventions, not the plan nor the wiki. A name you used, or that a page or a map already
 has, is not offered again.
+
+**NPCs**, in the same box, gives one person to play: name, looks, manner and what they want. **Another name** keeps the person,
+**Another person** keeps looking, **Ask the AI** makes one to measure. **Use** puts them in your notes, with what they want on a line
+of its own (`The PCs don't know: …`), so that the ingest keeps it among the secrets of their page: delete that line, or rewrite it, if the
+players learned it.
 
 ### Fronts between sessions
 

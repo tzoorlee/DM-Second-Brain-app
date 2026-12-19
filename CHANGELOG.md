@@ -7,6 +7,17 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.39.0] - 2026-12-19
+
+### Added
+
+- **People ready to play**: for someone you didn't prepare, the box above the notes gives at once a person with a name, looks, a manner to act out and something they want. Use puts them in your notes; Another name and Another person change them; Ask the AI makes one to measure.
+- **Prepare people**, in the World Studio under the names: the AI prepares the stock from your naming conventions, tone and style notes, never from the geography, the lore pillars or the wiki. You can correct it by hand, in `output/people.md`.
+
+### Changed
+
+- The **Names** box at the table is now **Names and people**.
+
 ## [0.38.2] - 2026-12-19
 
 ### Security

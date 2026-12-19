@@ -2553,6 +2553,7 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
 }
 
 .atlas-edit button[aria-pressed='true'],
+.names-tabs button[aria-pressed='true'],
 .atlas-header button[aria-pressed='true'].secondary {
   border-color: var(--accent-purple);
   color: var(--text-primary);
@@ -3057,6 +3058,35 @@ button.city-label.dungeon-room:hover {
   margin-top: 10px;
 }
 
+.names-tabs {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.person-who {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.person dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.person dt {
+  color: var(--text-secondary);
+}
+
+.person dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .names-choice,
 .names-ask {
   display: flex;
@@ -3097,6 +3127,8 @@ button.city-label.dungeon-room:hover {
 
 .names-more {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   justify-content: flex-end;
 }
 

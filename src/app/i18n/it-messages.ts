@@ -361,4 +361,14 @@ export const MESSAGES: Record<string, string> = {
   'Send the text of the names, and the one it started from.': 'Invia il testo dei nomi e quello da cui è partito.',
   'action is fill, save, use or ask.': 'action è fill, save, use o ask.',
   'The model gave no names ({reason}).': 'Il modello non ha dato nomi ({reason}).',
+
+  // people ready to play
+  'These people are the world’s: open the world to change them.': 'Questi PNG sono del mondo: apri il mondo per cambiarli.',
+  'The list of people is too long.': 'L’elenco dei PNG è troppo lungo.',
+  'The people changed meanwhile: reload the page.': 'Nel frattempo i PNG sono cambiati: ricarica la pagina.',
+  'The AI gave no new person: try again.': 'L’AI non ha dato nessun PNG nuovo: riprova.',
+  'Send the person to use.': 'Invia il PNG da usare.',
+  'Say who you need.': 'Scrivi chi ti serve.',
+  'Send the text of the people, and the one it started from.': 'Invia il testo dei PNG e quello da cui è partito.',
+  'The model gave no people ({reason}).': 'Il modello non ha dato PNG ({reason}).',
 };
