@@ -1,28 +1,40 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { parseMonsters } from '../../utils/monsters-format';
 import { parseNames } from '../../utils/names-format';
 import { parsePeople } from '../../utils/people-format';
-import { namesApi, peopleApi } from '../names-api';
+import { monstersApi, namesApi, peopleApi } from '../names-api';
 import { useT } from '../../i18n/lang';
 
 // What both stocks answer
 interface View {
   text: string | null;
-  older: boolean;
+  older?: boolean;
   vault: string;
 }
 interface Api {
   read: () => Promise<View>;
-  fill: (vault: string) => Promise<View & { added: number }>;
+  // Not for the monsters: they are adapted one by one
+  fill?: (vault: string) => Promise<View & { added: number }>;
   save: (vault: string, text: string, base: string) => Promise<View>;
 }
 type Translate = ReturnType<typeof useT>;
 // In each a list of every item, whatever its group and kind
 const countIn = (groups: { kinds: Partial<Record<string, unknown[]>> }[]) => groups.reduce((sum, g) => sum + Object.values(g.kinds).reduce((n, list) => n + (list?.length ?? 0), 0), 0);
 
-const NAMES = {
-  api: namesApi as Api,
+interface Kind {
+  api: Api;
+  file: string;
+  empty: string;
+  count: (text: string) => number;
+  words: (t: Translate) => Record<'title' | 'about' | 'list' | 'format' | 'saved' | 'save', string> & Partial<Record<'older' | 'filling' | 'more' | 'prepare', string>>;
+  total: (t: Translate, n: number) => string;
+  added?: (t: Translate, n: number) => string;
+}
+
+const NAMES: Kind = {
+  api: namesApi,
   file: 'output/names.md',
   empty: '# Names\n\n## …\n\n### Women\n- …',
   count: (text: string) => countIn(parseNames(text)),
@@ -41,7 +53,7 @@ const NAMES = {
   total: (t: Translate, n: number) => t.n(n, '{n} name', '{n} names'),
   added: (t: Translate, n: number) => t.n(n, '{n} name added and saved. Remove it if it doesn’t fit.', '{n} names added and saved. Remove those that don’t fit.'),
 };
-const PEOPLE: typeof NAMES = {
+const PEOPLE: Kind = {
   api: peopleApi,
   file: 'output/people.md',
   empty: '# People\n\n## …\n\n### Women\n- **…**\n  - Looks: …\n  - Manner: …\n  - Wants: …',
@@ -62,17 +74,36 @@ const PEOPLE: typeof NAMES = {
   added: (t, n) => t.n(n, '{n} person added and saved. Remove them if they don’t fit.', '{n} people added and saved. Remove those that don’t fit.'),
 };
 
+const MONSTERS: Kind = {
+  api: monstersApi,
+  file: 'output/monsters.md',
+  empty: '# Monsters\n\n## …\n\n- From: Dire Wolf\n- Looks: …\n- Behaviour: …\n- Trait: …',
+  count: text => parseMonsters(text).length,
+  words: t => ({
+    title: t('Your monsters'),
+    about: t('The monsters of the SRD you adapted here. For your eyes only.'),
+    list: t('List of monsters'),
+    format: t('A heading (##) with the name, then From (the name in the SRD, where the numbers are), Looks, Behaviour and Trait. Keep these words in English.'),
+    saved: t('Monsters saved.'),
+    save: t('Save monsters'),
+  }),
+  total: (t, n) => t.n(n, '{n} monster', '{n} monsters'),
+};
+
 interface StockProps {
   aiAvailable: boolean;
   // How many times the step was approved here, because that may change what the AI reads
   approvals: number;
+  // The DM's corrections are on disk
+  onSaved?: () => void;
 }
 export const NamesStock = (props: StockProps) => <Stock of={NAMES} {...props} />;
+export const MonstersStock = (props: StockProps) => <Stock of={MONSTERS} {...props} />;
 export const PeopleStock = (props: StockProps) => <Stock of={PEOPLE} {...props} />;
 
 // A stock ready to use at the table, under the naming conventions: the AI fills it, the DM
 // corrects it. It is a file in output/.
-function Stock({ of, aiAvailable, approvals }: StockProps & { of: typeof NAMES }) {
+function Stock({ of, aiAvailable, approvals, onSaved }: StockProps & { of: Kind }) {
   const t = useT();
   const { api } = of;
   const words = of.words(t);
@@ -85,26 +116,32 @@ function Stock({ of, aiAvailable, approvals }: StockProps & { of: typeof NAMES }
   const onDisk = useRef<View | null>(null);
   const saving = useRef<Promise<unknown>>(Promise.resolve());
 
-  const take = (next: View) => {
+  // What is written now, for a list that arrives while the DM writes
+  const written = useRef('');
+  const write = useCallback((next: string) => {
+    written.current = next;
+    setText(next);
+  }, []);
+  const take = useCallback((next: View) => {
     onDisk.current = next;
     setView(next);
-    setText(next.text ?? '');
-  };
+    write(next.text ?? '');
+  }, [write]);
 
   useEffect(() => {
     const load = async () => {
       try {
         const next = await api.read();
         const { older } = next;
-        // After an approval only the notice: the DM may be writing
-        if (onDisk.current) setView(v => v && { ...v, older });
+        // The DM may be writing: then only the notice
+        if (onDisk.current && written.current !== (onDisk.current.text ?? '')) setView(v => v && { ...v, older });
         else take(next);
       } catch (err) {
         setResult({ kind: 'error', message: (err as Error).message });
       }
     };
     load();
-  }, [approvals, api]);
+  }, [approvals, api, take]);
 
   const dirty = view !== null && text !== view.text;
   // Ask before leaving with unsaved edits
@@ -124,6 +161,7 @@ function Stock({ of, aiAvailable, approvals }: StockProps & { of: typeof NAMES }
       const saved = await api.save(from.vault, sent, from.text ?? '');
       onDisk.current = saved;
       setView(saved);
+      onSaved?.();
     });
     saving.current = next;
     return next;
@@ -147,10 +185,10 @@ function Stock({ of, aiAvailable, approvals }: StockProps & { of: typeof NAMES }
     setResult(null);
     try {
       await save();
-      if (what === 'fill') {
+      if (what === 'fill' && api.fill) {
         const { added, ...next } = await api.fill(view.vault);
         take(next);
-        setResult({ kind: 'ok', message: of.added(t, added) });
+        setResult({ kind: 'ok', message: of.added?.(t, added) ?? words.saved });
       } else setResult({ kind: 'ok', message: words.saved });
     } catch (err) {
       setResult({ kind: 'error', message: (err as Error).message });
@@ -175,7 +213,7 @@ function Stock({ of, aiAvailable, approvals }: StockProps & { of: typeof NAMES }
             rows={filled ? 12 : 4}
             readOnly={busy !== ''}
             onChange={e => {
-              setText(e.target.value);
+              write(e.target.value);
               setResult(null);
             }}
             onBlur={saveOnBlur}
@@ -189,7 +227,7 @@ function Stock({ of, aiAvailable, approvals }: StockProps & { of: typeof NAMES }
       <div className="studio-approve">
         {result && <p className={`studio-result ${result.kind}`} role="status">{result.kind === 'error' ? t(result.message) : result.message}</p>}
         <button type="button" className="secondary" disabled={!view || busy !== ''} onClick={() => run('save')}>{busy === 'save' ? t('Saving…') : words.save}</button>
-        <button type="button" disabled={!view || busy !== '' || !aiAvailable} onClick={() => run('fill')}>{busy === 'fill' ? words.filling : filled ? words.more : words.prepare}</button>
+        {api.fill && <button type="button" disabled={!view || busy !== '' || !aiAvailable} onClick={() => run('fill')}>{busy === 'fill' ? words.filling : filled ? words.more : words.prepare}</button>}
       </div>
     </section>
   );

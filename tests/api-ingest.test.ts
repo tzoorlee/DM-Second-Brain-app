@@ -59,6 +59,9 @@ const fake: StudioModel = {
   async proposePerson() {
     return { who: '', looks: '', manner: '', wants: '', names: [] };
   },
+  async proposeMonster() {
+    return { names: [], looks: '', behaviour: '', trait: '' };
+  },
   async findMissing() {
     return [];
   },

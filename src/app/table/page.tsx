@@ -15,7 +15,9 @@ import VaultSetup from '../components/VaultSetup';
 import type { CampaignsInfo } from '../utils/campaigns';
 import { ClueMark, parsePlan, setClueMark } from '../utils/plan-format';
 import type { EntitySummary } from '../utils/search';
-import { addName, addPerson, addRevealed, removeRevealed } from '../utils/session-notes';
+import MonsterSheet from '../components/table/MonsterSheet';
+import { nowKept, type OpenMonster } from '../components/table/MonstersPanel';
+import { addMonsterNote, addName, addPerson, addRevealed, removeRevealed } from '../utils/session-notes';
 import { getTypeColor } from '../utils/types';
 import { useT } from '../i18n/lang';
 
@@ -40,6 +42,9 @@ export default function TablePage() {
   // The query the results answer
   const [answered, setAnswered] = useState('');
   const [active, setActive] = useState(0);
+  // A stat block over the plan, above a page of the wiki if one is open
+  const [monster, setMonster] = useState<OpenMonster | null>(null);
+  const [monstersKept, setMonstersKept] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
   const searchRequests = useRef(latestRequest());
   const planRequests = useRef(latestRequest());
@@ -110,6 +115,16 @@ export default function TablePage() {
     setResults([]);
   };
 
+  const openMonster = (next: OpenMonster) => {
+    setMonster(next);
+    setTab('plan');
+  };
+  // Back where it was opened from, on a narrow screen
+  const closeMonster = () => {
+    setMonster(null);
+    setTab('notes');
+  };
+
   const { close, entity } = wiki;
   // "/" goes to the search; Esc closes the results first, then the sheet
   useEffect(() => {
@@ -119,6 +134,7 @@ export default function TablePage() {
         searchRef.current?.focus();
       } else if (e.key === 'Escape' && !e.defaultPrevented) {
         if (query) clearSearch();
+        else if (monster) closeMonster();
         else if (entity) close();
       }
     };
@@ -143,6 +159,7 @@ export default function TablePage() {
   const pick = (page: EntitySummary) => {
     clearSearch();
     searchRef.current?.blur();
+    setMonster(null);
     wiki.open(page.relativePath);
   };
 
@@ -166,6 +183,7 @@ export default function TablePage() {
 
   const changeMode = (next: 'dm' | 'player') => {
     setAnswer(null);
+    setMonster(null);
     clearSearch();
     wiki.setMode(next);
   };
@@ -250,7 +268,7 @@ export default function TablePage() {
 
       <main className="panel glass table-plan" aria-label={t('Session plan')}>
         {!dmMode && <div className="mode-banner">{t('Player Safe · DM secrets are hidden')}</div>}
-        <div className="panel-content" inert={entity !== null}>
+        <div className="panel-content" inert={entity !== null || monster !== null}>
           {planError && <p className="studio-error" role="alert">{planError}</p>}
           {locked && plan && <p className="plan-note">{t.x('Session {session} is saved: its plan is now read-only.', { session: answer?.session })}</p>}
           {plan ? (
@@ -262,15 +280,27 @@ export default function TablePage() {
           )}
         </div>
         {entity && (
-          <section className="table-sheet" aria-label={t('Entity sheet')}>
+          <section className="table-sheet" aria-label={t('Entity sheet')} inert={monster !== null}>
             <button type="button" className="secondary table-sheet-close" onClick={close}>{t.x('Close {name}', { name: <kbd>Esc</kbd> })}</button>
             <EntitySheet wiki={wiki} from="table" />
           </section>
         )}
+        {dmMode && monster && (
+          <MonsterSheet
+            key={`${monster.vault} ${monster.name} ${monster.own?.name ?? ''}`}
+            open={monster}
+            onClose={closeMonster}
+            onUse={(srdName, own) => notes.setNotes(n => addMonsterNote(n, srdName, own, notes.language))}
+            onKept={kept => {
+              setMonster(m => nowKept(m, kept));
+              setMonstersKept(n => n + 1);
+            }}
+          />
+        )}
       </main>
 
       <aside className="panel glass table-notes" aria-label={t('Session note taker')}>
-        {dmMode && <NamesBox onUse={name => notes.setNotes(n => addName(n, name))} onUsePerson={(person, name) => notes.setNotes(n => addPerson(n, person, name, notes.language))} />}
+        {dmMode && <NamesBox onUse={name => notes.setNotes(n => addName(n, name))} onUsePerson={(person, name) => notes.setNotes(n => addPerson(n, person, name, notes.language))} onOpenMonster={openMonster} monstersStamp={monstersKept} />}
         <NotesPanel notes={notes} entities={wiki.entities} />
       </aside>
     </div>

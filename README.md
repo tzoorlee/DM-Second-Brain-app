@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.39.0-blue)
+![version](https://img.shields.io/badge/version-0.40.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -402,7 +402,7 @@ into the recap. The session ingest also receives the revealed clues, locations, 
 monsters and rewards of the plan as reference, never the clues still hidden. In Player
 Safe the plan is not shown at all. Your notes stay visible.
 
-**Names and people**, above the notes in DM view, is for someone you didn't prepare. In **Names**, choose a people and a kind, and three
+**Names, NPCs and monsters**, above the notes in DM view, is for someone you didn't prepare. In **Names**, choose a people and a kind, and three
 names of the [stock](#world-studio) are there at once, with no AI. **Use** puts one in your notes, on its own line.
 For a name made to measure, write who it is for ("a dwarf innkeeper, a bit shady") and **Ask the AI**: in a few
 seconds its names take the place of those shown, and **Back to the stock** brings the others back. The AI gets your
@@ -413,6 +413,13 @@ has, is not offered again.
 **Another person** keeps looking, **Ask the AI** makes one to measure. **Use** puts them in your notes, with what they want on a line
 of its own (`The PCs don't know: …`), so that the ingest keeps it among the secrets of their page: delete that line, or rewrite it, if the
 players learned it.
+
+**Monsters**, in the same box, searches the SRD your world downloaded, by name (in English or in Italian), challenge and type, with no AI.
+The stat block opens over the plan, in English as the SRD is. **Adapt to my world** asks the AI how that monster is in your world: a name,
+looks, behaviour and a trait. The numbers stay those of the SRD, and an answer that brings others is refused. **Keep** saves it in
+`output/monsters.md`: made at the table it stays in this campaign, made in the World Studio, step *Rules reference (SRD)*, all the campaigns of the world find it.
+**Use** puts the monster in your notes, with what the PCs don't know on a line of its own. A few blocks are damaged in the SRD files, with lines
+missing or mixed with another monster's: the app marks them and doesn't adapt them.
 
 ### Fronts between sessions
 

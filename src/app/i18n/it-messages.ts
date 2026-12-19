@@ -371,4 +371,17 @@ export const MESSAGES: Record<string, string> = {
   'Say who you need.': 'Scrivi chi ti serve.',
   'Send the text of the people, and the one it started from.': 'Invia il testo dei PNG e quello da cui è partito.',
   'The model gave no people ({reason}).': 'Il modello non ha dato PNG ({reason}).',
+
+  // monsters, search and adapt
+  'There is no monster "{name}" in this SRD.': 'In questo SRD non c’è nessun mostro «{name}».',
+  'This stat block is damaged in the SRD file: it can’t be adapted.': 'Questa scheda è rovinata nel file dell’SRD: non si può adattare.',
+  'The list of monsters is too long.': 'L’elenco dei mostri è troppo lungo.',
+  'The monsters changed meanwhile: reload the page.': 'Nel frattempo i mostri sono cambiati: ricarica la pagina.',
+  '{name} has a code fence (```) left open: close it, then keep the monster.': '{name} ha un blocco di codice (```) lasciato aperto: chiudilo, poi tieni il mostro.',
+  'Send the monster to keep.': 'Invia il mostro da tenere.',
+  'There is already a monster with this name.': 'C’è già un mostro con questo nome.',
+  'The AI gave no monster that keeps the numbers of the SRD: try again.': 'L’AI non ha dato nessun mostro che rispetti i numeri dell’SRD: riprova.',
+  'Send the text of the monsters, and the one it started from.': 'Invia il testo dei mostri e quello da cui è partito.',
+  'action is adapt, keep or save.': 'action è adapt, keep o save.',
+  'The model gave no monster ({reason}).': 'Il modello non ha dato nessun mostro ({reason}).',
 };

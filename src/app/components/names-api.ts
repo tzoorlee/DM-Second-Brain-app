@@ -1,6 +1,9 @@
+import type { MonstersView } from '../utils/monsters';
+import type { Monster } from '../utils/monsters-format';
 import type { NamesView } from '../utils/names';
 import type { PeopleView } from '../utils/people';
 import type { Person } from '../utils/people-format';
+import type { Block } from '../utils/srd-monsters';
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -28,6 +31,16 @@ export const peopleApi = {
   save: (vault: string, text: string, base: string) => post<PeopleView>('save', { vault, text, base }, PEOPLE),
   use: (vault: string, person: string) => post<{ ok: true }>('use', { vault, person }, PEOPLE),
   ask: (vault: string, request: string, group: string, kind: string, before: string[]) => post<{ person: Person; names: string[] }>('ask', { vault, request, group, kind, before }, PEOPLE),
+};
+
+// The monsters of the SRD and the DM's own, in DM view only
+const MONSTERS = '/api/monsters';
+export const monstersApi = {
+  read: () => call<MonstersView>(`${MONSTERS}?mode=dm`),
+  block: (vault: string, name: string) => call<Block>(`${MONSTERS}?${new URLSearchParams({ mode: 'dm', vault, name })}`),
+  adapt: (vault: string, name: string, request: string, before: string[]) => post<Monster>('adapt', { vault, name, request, before }, MONSTERS),
+  keep: (vault: string, monster: Monster) => post<MonstersView>('keep', { vault, monster }, MONSTERS),
+  save: (vault: string, text: string, base: string) => post<MonstersView>('save', { vault, text, base }, MONSTERS),
 };
 
 // Where the stock is prepared: a campaign of a world has no step for it
