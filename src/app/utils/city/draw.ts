@@ -15,7 +15,7 @@ export { CITY_HEIGHT, CITY_WIDTH, riverWidthFor };
 export const CITY_SCALE = 3;
 
 // Which look a picture has. A map saved without one has the first.
-export const LOOK = 2;
+export const LOOK = 3;
 
 const INK = '#4a3f35';
 const GROUND = '#c9d3a3';
@@ -143,6 +143,7 @@ export function drawCity(plan: CityPlan, { paper = true } = {}): string {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${CITY_WIDTH}" height="${CITY_HEIGHT}" viewBox="0 0 ${CITY_WIDTH} ${CITY_HEIGHT}"><defs>`,
     symbolDefs(used),
     city.sea ? `<clipPath id="city-sea"><path d="${path(city.sea, true)}"/></clipPath>` : '',
+    city.sea && city.river ? `<clipPath id="city-land"><path clip-rule="evenodd" d="M-4000 -4000H6000V6000H-4000Z${path(city.sea, true)}"/></clipPath>` : '',
     paper
       ? '<filter id="city-paper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".012 .016" numOctaves="5" seed="4"/><feColorMatrix values="0 0 0 0 .35 0 0 0 0 .33 0 0 0 0 .25 .9 0 0 0 -.36"/></filter>'
       : '',
@@ -156,7 +157,8 @@ export function drawCity(plan: CityPlan, { paper = true } = {}): string {
 
   out.push(drawStrips(city.fields.map(f => ({ ...f, way: [(f.poly[1][0] - f.poly[0][0]) / dist(f.poly[0], f.poly[1]), (f.poly[1][1] - f.poly[0][1]) / dist(f.poly[0], f.poly[1])] }))));
   // The land around, under the water but the docks
-  city.lands.forEach(l => l.kind !== 'docks' && out.push(drawLand(l, INK, place)));
+  const onBank = (t: Thing) => t.kind === 'water-mill';
+  city.lands.forEach(l => l.kind !== 'docks' && out.push(drawLand({ ...l, things: l.things.filter(t => !onBank(t)) }, INK, place)));
 
   // The town's ground, up to its wall; its ways, with a verge that fields and pastures stop at
   if (city.castle) out.push(fill(path(city.castle.wall, true), '#ddcfa9'));
@@ -176,16 +178,22 @@ export function drawCity(plan: CityPlan, { paper = true } = {}): string {
   city.landmarks.forEach(l => l.poly.length > 2 && out.push(`<path d="${path(l.poly, true)}" fill="${WAY}" stroke="${EDGE}" stroke-width="1"/>`));
 
   // The water over all of it: squares and paving stop at the bank
+  const w = riverWidthFor(plan);
+  // A river that flows into the sea: its banks end at the shore, and the shore opens at its mouth
+  const mouth = city.sea && city.river ? `<g clip-path="url(#city-land)">${stroke(city.river, '#b4bd88', w + 11)}</g>` : '';
   if (city.sea) {
-    out.push(stroke(city.sea, '#d8cda2', 18, true), fill(path(city.sea, true), WATER, inked(2)), '<g clip-path="url(#city-sea)">');
+    out.push(mouth, stroke(city.sea, '#d8cda2', 18, true), fill(path(city.sea, true), WATER, inked(2)), '<g clip-path="url(#city-sea)">');
     // Lines along the shore, the widest first
     for (const w of [76, 50, 30, 14]) out.push(stroke(city.sea, RIPPLE, w + 1.6, true), stroke(city.sea, WATER, w, true));
     out.push('</g>', stroke(city.sea, INK, 2, true));
   }
   if (city.river) {
-    const w = riverWidthFor(plan);
-    out.push(stroke(city.river, '#b4bd88', w + 11), stroke(city.river, INK, w + 3), stroke(city.river, WATER, w), stroke(city.river, RIPPLE, w - 8), stroke(city.river, WATER, w - 9.6), stroke(city.river, RIPPLE, 1.2, false, ' stroke-dasharray="26 18 8 22"'));
+    if (city.sea) out.push(`<g clip-path="url(#city-land)">${stroke(city.river, INK, w + 3)}</g>`);
+    else out.push(stroke(city.river, '#b4bd88', w + 11), stroke(city.river, INK, w + 3));
+    const current = [stroke(city.river, RIPPLE, w - 8), stroke(city.river, WATER, w - 9.6), stroke(city.river, RIPPLE, 1.2, false, ' stroke-dasharray="26 18 8 22"')].join('');
+    out.push(stroke(city.river, WATER, w), city.sea ? `<g clip-path="url(#city-land)">${current}</g>` : current);
   }
+  city.lands.forEach(l => l.things.filter(onBank).forEach(t => out.push(place(t))));
   if (city.castle?.moat) out.push(`<path class="castle-moat" d="${path(city.castle.moat, true)}" fill="none" stroke="${INK}" stroke-width="${MOAT_WIDTH + 3}" stroke-linejoin="round"/>`, stroke(city.castle.moat, WATER, MOAT_WIDTH, true), stroke(city.castle.moat, RIPPLE, MOAT_WIDTH - 8, true), stroke(city.castle.moat, WATER, MOAT_WIDTH - 9.6, true));
   city.lands.forEach(l => l.kind === 'docks' && out.push(drawLand(l, INK, place)));
   city.piers.forEach(p => out.push(fill(path(moved(p, 2, 4), true), '#1f2d33', ' opacity=".25"'), fill(path(p, true), TIMBER, inked(1.3))));

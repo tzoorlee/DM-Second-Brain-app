@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.32.0-blue)
+![version](https://img.shields.io/badge/version-0.32.1-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -330,12 +330,14 @@ the others stay, and **Edit** lists them to check.
 - **Villages** too: a village is the smallest size. Its houses stand along the roads in, around
   an open space with a well, with yards and a few farms apart.
 - **Around**: the land around a village or a city, where the wiki says it is: salt pans, fields,
-  pasture, wood, vineyard, orchard, marsh, docks, a mill, a quarry, a graveyard. One with a page
+  pasture, wood, vineyard, orchard, marsh, docks, a mill (a water mill by a river, else a windmill),
+  a quarry, a graveyard. One with a page
   carries that page's pin; players see plain land where its page is hidden from them.
+- **Water**: a river, or the coast, also with a river that flows into the sea.
 - Buildings, wells, mills and boats are drawn once, seen from above: **See every symbol**, in the
   editor, shows them all.
 
-A city, village or castle drawn before version 0.30.0 keeps its old picture until you click **Redraw**
+A city, village or castle drawn before version 0.32.1 keeps its old picture until you click **Redraw**
 in **Edit**. On a locked map the new picture is a new version in History.
 
 **Interiors**: on the card of a place that is not a city, **Draw its map → Draw it here** draws the
@@ -357,7 +359,7 @@ The app never writes wiki pages: a keep without a page is drawn, but can't be op
 - A **secret** room is reached by a secret door: in the players' picture its space goes to a
   neighbouring room, furnished as that room. A secret floor is left out of their picture, with
   its trapdoor.
-- A building drawn before version 0.29.0 keeps its old picture until you click **Redraw** in **Edit**.
+- A building drawn before version 0.32.1 keeps its old picture until you click **Redraw** in **Edit**.
   On a locked map the new picture is a new version in History.
 - The map shows no people: it is a picture everybody shares while you tell the story, not a
   board for tokens.

@@ -40,7 +40,7 @@ The map:
 - x goes from 0 (west) to 100 (east), y from 0 (north) to 100 (south). The map is 3 wide and 2 high: 10 of x is as far as 15 of y. The city stands in the middle, around 50, 50.
 - size: ${SIZES.join(', ')}. village up to about 500 people, town up to 1,000, small up to 5,000, medium up to 20,000, large beyond. Use the people the text gives or implies, else how it is described.
 - walls: only when the text says or clearly implies them (a gate, a siege, a watch on the walls). A large city has them unless the text says otherwise.
-- water: none, river or coast, only when the text has one. angle: in degrees, 0 east, 90 north, 180 west, 270 south: where the river comes from, or where the sea is. harbour: a port on the coast.
+- water: none, river or coast, only when the text has one. angle: in degrees, 0 east, 90 north, 180 west, 270 south: where the river comes from, or where the sea is. harbour: a port on the coast. river: true when a river flows into the sea there (a mouth, an estuary); the app draws it coming from the side away from the sea. Else false.
 - squares: 1 to 3: the main square first, near the middle; a market or a cathedral square only when the text has one. A village has one: its open space, often with a well.
 - districts: 4 to 9 for a city, 2 to 4 for a town, 0 to 3 for a village (a fishing quarter, a few farms apart). kind: ${DISTRICT_KINDS.join(', ')}. Each at its centre point, at least 10 of x apart. outside: a borough outside the walls, by a gate. Rich ones on the high or quiet side, warehouses and harbour by the water and the roads, poor ones outside or at the edge.
 - gates: on the edge of the town, 15 to 30 from the middle, one for each road the text names, toward where that road goes. A village without walls has no gates but its roads in: a gate is then where a road leaves the houses, 10 to 20 from the middle; name it after where it goes. road: the id of the road's page, when one of the pages around is that road, else null.
@@ -98,7 +98,7 @@ function ashore(plan: CityPlan, current: CityPlan | null): CityPlan {
 
 const toModel = (plan: CityPlan) => {
   const { size, walls, water, squares, districts, gates, places, surroundings } = plan;
-  return JSON.stringify({ size, walls, water, squares, districts, gates, places, surroundings, moat: plan.moat === true });
+  return JSON.stringify({ size, walls, water: { ...water, river: water.river === true }, squares, districts, gates, places, surroundings, moat: plan.moat === true });
 };
 
 function readBible(): string {

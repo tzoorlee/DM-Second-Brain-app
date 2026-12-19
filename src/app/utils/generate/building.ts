@@ -1,4 +1,5 @@
 import { hash, random } from '../city/geometry';
+import { stairsInPassage } from '../interior/build';
 import { roomName } from '../interior/check';
 import { Building, Floor, freeInteriorId, InteriorPlan, Level, LEVELS, Room, RoomKind, RoomSize } from '../interior/plan';
 import type { Choice } from './choice';
@@ -103,5 +104,5 @@ export function generateBuilding(choice: Extract<Choice, { what: 'building' }>, 
     ];
     floors.push({ id: `f${floors.length + 1}`, level, secret: false, rooms });
   }
-  return { version: 1, seed, kind, craft: kind === 'workshop' ? (choice.craft ?? 'smith') : null, size, floors };
+  return stairsInPassage({ version: 1, seed, kind, craft: kind === 'workshop' ? (choice.craft ?? 'smith') : null, size, floors });
 }

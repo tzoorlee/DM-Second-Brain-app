@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { CampaignError } from './campaign-error';
+import { stairsInPassage } from './interior/build';
 import { cleanInteriorPlan } from './interior/check';
 import { BUILDINGS, BUILDING_SIZES, CRAFTS, freeInteriorId, InteriorPlan, LEVELS, ROOM_KINDS, Room } from './interior/plan';
 import { draftBlock, DraftSource } from './match-wiki';
@@ -33,7 +34,7 @@ The plan:
 - kind: ${BUILDINGS.join(', ')}. Choose by what the place is: an inn is a tavern; a smithy, a forge, a stable for horses' shoes, a bakery are a workshop; a chapel or a shrine with a roof is a temple; a noble's or a rich family's house is a manor; a castle's keep, a donjon or a fortified hall is a keep; a lone tower, a watchtower or a wizard's tower is a tower, one room a floor.
 - craft: for a workshop only, else null: ${CRAFTS.join(', ')}.
 - size: ${BUILDING_SIZES.join(', ')}, from how the text describes it.
-- floors: from the lowest, one a level: ${LEVELS.join(', ')}. Always a ground floor; a cellar when the text has one or the kind usually does (a tavern); an upper floor when people sleep there. secret: true for a floor the text hides (a hidden cellar); never the ground floor.
+- floors: from the lowest, one a level: ${LEVELS.join(', ')}. Always a ground floor; a cellar when the text has one or the kind usually does (a tavern); an upper floor when people sleep there. A temple's bell tower is an upper floor of one room, small: the app draws it as wide as a tower. secret: true for a floor the text hides (a hidden cellar); never the ground floor.
 - rooms: 1 to 16 a floor. kind: ${ROOM_KINDS.join(', ')}. The rooms the text names first ("Notable Features", the history), then the rooms the kind always has, as guesses: a tavern has a common room, a kitchen and rooms to sleep in. x and y: where the room is on its floor, from 0 (west, north) to 100 (east, south); the street is to the south. size: small, medium or large.
 - name: what the text calls the room, in the wiki's language; else a plain name. known: false for every room.
 - secret: true for a room the text hides from the players: what is in the DM-only part ("Secrets (DM only)") or a page marked hidden. A secret is never in a room players may see, nor in its name.
@@ -126,5 +127,5 @@ export async function proposeInterior(
   } catch {
     throw new CampaignError('The AI’s answer can’t be drawn: try again.', 502);
   }
-  return { plan: sameIds(clean.plan, current), dropped: clean.dropped, notBuilding: null, castle: null };
+  return { plan: sameIds(current ? clean.plan : stairsInPassage(clean.plan), current), dropped: clean.dropped, notBuilding: null, castle: null };
 }

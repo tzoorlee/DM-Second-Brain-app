@@ -76,8 +76,9 @@ export interface CityPlan {
   size: Size;
   walls: boolean;
   // angle, in degrees from the east, counterclockwise: where the river comes from, or
-  // where the sea is
-  water: { kind: (typeof WATER)[number]; angle: number; harbour: boolean };
+  // where the sea is. river: on the coast, one that flows into the sea from the other side;
+  // only when there is one, like the moat below.
+  water: { kind: (typeof WATER)[number]; angle: number; harbour: boolean; river?: true };
   squares: Square[];
   districts: District[];
   gates: Gate[];

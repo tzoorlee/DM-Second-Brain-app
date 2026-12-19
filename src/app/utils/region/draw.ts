@@ -52,9 +52,9 @@ type Free = ReturnType<typeof keepClear>;
 function layFields(g: Geography, layout: Layout, marks: Land['marks'], free: Free): Field[] {
   const fields: Field[] = [];
   for (const { place, at } of marks) {
-    if (place.mark !== 'city' && place.mark !== 'village') continue;
+    if (place.mark !== 'city' && place.mark !== 'town' && place.mark !== 'village') continue;
     const r = random(g.seed, 'fields', placeKey(place));
-    const city = place.mark === 'city';
+    const city = place.mark !== 'village';
     for (let k = 0; k < (city ? 30 : 18); k++) {
       const [a, far] = [r() * Math.PI * 2, (city ? 70 : 50) + r() * (city ? 70 : 48)];
       const middle: Point = [at[0] + Math.cos(a) * far * 1.15, at[1] + Math.sin(a) * far * 0.85];

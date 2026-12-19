@@ -76,6 +76,19 @@ function floorRects(plan: InteriorPlan): Rect[] {
   return [{ x0: 0, y0: notch, x1: w, y1: h }, left ? { x0: 0, y0: 0, x1: wing, y1: notch } : { x0: w - wing, y0: 0, x1: w, y1: notch }];
 }
 
+// A temple's one small room upstairs is its bell tower: as wide as a tower, around the stairs.
+// A secret room has no say in it.
+function rectsOf(plan: InteriorPlan, floor: Floor): Rect[] {
+  const rects = floorRects(plan);
+  const rooms = floor.rooms.filter(r => !r.secret);
+  if (plan.kind !== 'temple' || floor.secret || (floor.level !== 'upper' && floor.level !== 'attic') || rooms.length !== 1 || rooms[0].size !== 'small') return rects;
+  const side = { small: 4, medium: 5, large: 6 }[plan.size] * UNIT;
+  const [all, s] = [box(rects), stairsRect(plan)];
+  const x0 = Math.min(Math.max((s.x0 + s.x1 - side) / 2, all.x0), all.x1 - side);
+  const y0 = Math.min(Math.max((s.y0 + s.y1 - side) / 2, all.y0), all.y1 - side);
+  return [{ x0, y0, x1: x0 + side, y1: y0 + side }];
+}
+
 const box = (rects: Rect[]): Rect => ({ x0: Math.min(...rects.map(r => r.x0)), y0: Math.min(...rects.map(r => r.y0)), x1: Math.max(...rects.map(r => r.x1)), y1: Math.max(...rects.map(r => r.y1)) });
 const rectArea = (r: Rect) => (r.x1 - r.x0) * (r.y1 - r.y0);
 const inRect = ([x, y]: Point, r: Rect, m = 0) => x >= r.x0 + m && x <= r.x1 - m && y >= r.y0 + m && y <= r.y1 - m;
@@ -113,7 +126,7 @@ function outlineOf(rects: Rect[]): Point[] {
   return kept.map(([i, j]) => [xs[i], ys[j]]);
 }
 
-export const floorOutline = (plan: InteriorPlan): Point[] => outlineOf(floorRects(plan));
+export const floorOutline = (plan: InteriorPlan, floor?: Floor): Point[] => outlineOf(floor ? rectsOf(plan, floor) : floorRects(plan));
 
 // Where the stairs stand on every floor: against a wall, never across the street door
 function stairsRect(plan: InteriorPlan): Rect {
@@ -182,7 +195,7 @@ function split(rect: Rect, rooms: { id: string; at: Point; weight: number }[], o
 
 // The rooms of a floor, as rectangles each
 function layout(plan: InteriorPlan, floor: Floor): Map<string, Rect[]> {
-  const rects = floorRects(plan);
+  const rects = rectsOf(plan, floor);
   const all = box(rects);
   const rooms = floor.rooms.map(r => ({ id: r.id, at: [all.x0 + (r.x / 100) * (all.x1 - all.x0), all.y0 + (r.y / 100) * (all.y1 - all.y0)] as Point, weight: WEIGHT[r.size] }));
   const stairs = !floor.secret && plan.floors.filter(f => !f.secret).length > 1 ? stairsRect(plan) : null;
@@ -296,7 +309,7 @@ function joins(rooms: Room[], touch: Map<string, number>, size: (id: string) => 
 }
 
 function buildFloor(plan: InteriorPlan, floor: Floor, index: number): BuiltFloor {
-  const rects = floorRects(plan);
+  const rects = rectsOf(plan, floor);
   const outline = outlineOf(rects);
   const rooms = layout(plan, floor);
   const byId = new Map(floor.rooms.map(r => [r.id, r]));
@@ -454,4 +467,33 @@ function buildFloor(plan: InteriorPlan, floor: Floor, index: number): BuiltFloor
 
 export function buildInterior(plan: InteriorPlan): BuiltFloor[] {
   return plan.floors.map((f, i) => buildFloor(plan, f, i));
+}
+
+// Rooms people sleep or work in, and those they walk through
+const QUIET: RoomKind[] = ['bedroom', 'study', 'library', 'privy', 'cell'];
+const PASSAGE: RoomKind[] = ['stairs', 'corridor', 'hall', 'common-room'];
+
+// The stairs stand where the building has them, whatever the rooms: on a floor of a new plan
+// where they would come up into a bedroom, it changes place with the corridor.
+export function stairsInPassage(plan: InteriorPlan): InteriorPlan {
+  if (plan.floors.filter(f => !f.secret).length < 2) return plan;
+  const s = stairsRect(plan);
+  const middle: Point = [(s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2];
+  const byStairs = (floor: Floor) => {
+    const rooms = layout(plan, floor);
+    return floor.rooms.find(r => rooms.get(r.id)!.some(q => inRect(middle, q)));
+  };
+  return {
+    ...plan,
+    floors: plan.floors.map(floor => {
+      const at = floor.secret ? undefined : byStairs(floor);
+      if (!at || !QUIET.includes(at.kind)) return floor;
+      const ways = floor.rooms.filter(r => !r.secret && PASSAGE.includes(r.kind)).sort((a, b) => PASSAGE.indexOf(a.kind) - PASSAGE.indexOf(b.kind));
+      for (const way of ways) {
+        const next = { ...floor, rooms: floor.rooms.map(r => (r === at ? { ...r, x: way.x, y: way.y } : r === way ? { ...r, x: at.x, y: at.y } : r)) };
+        if (byStairs(next)?.id === way.id) return next;
+      }
+      return floor;
+    }),
+  };
 }

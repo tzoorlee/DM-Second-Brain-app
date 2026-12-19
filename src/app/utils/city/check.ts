@@ -15,7 +15,7 @@ export const CityPlanSchema = z.object({
   seed: z.int().min(1).max(MAX_SEED),
   size: z.enum(SIZES),
   walls: z.boolean(),
-  water: z.object({ kind: z.enum(WATER), angle: z.number().min(0).max(360), harbour: z.boolean() }),
+  water: z.object({ kind: z.enum(WATER), angle: z.number().min(0).max(360), harbour: z.boolean(), river: z.literal(true).optional() }),
   squares: z.array(z.object({ id: z.string().regex(/^s\d{1,3}$/), x: on, y: on, ...note })).min(1).max(MAX_CITY.squares).refine(unique),
   districts: z.array(z.object({ ...named, id: z.string().regex(/^d\d{1,3}$/), kind: z.enum(DISTRICT_KINDS), x: on, y: on, outside: z.boolean() })).max(MAX_CITY.districts).refine(unique),
   gates: z.array(z.object({ ...named, id: z.string().regex(/^g\d{1,3}$/), x: on, y: on, road: slug.nullable() })).max(MAX_CITY.gates).refine(unique),
@@ -49,7 +49,8 @@ const Idea = z.object({
   size: z.enum(SIZES).catch('medium'),
   walls: z.boolean().catch(true),
   water: z
-    .object({ kind: z.enum(WATER).catch('none'), angle: z.number().catch(0).transform(a => ((Math.round(a) % 360) + 360) % 360), harbour: z.boolean().catch(false) })
+    .object({ kind: z.enum(WATER).catch('none'), angle: z.number().catch(0).transform(a => ((Math.round(a) % 360) + 360) % 360), harbour: z.boolean().catch(false), river: z.boolean().optional().catch(undefined) })
+    .transform(({ river, ...w }) => (river && w.kind === 'coast' ? { ...w, river: true as const } : w))
     .catch({ kind: 'none', angle: 0, harbour: false }),
   squares: z.array(z.unknown()).catch([]),
   districts: z.array(z.unknown()).catch([]),

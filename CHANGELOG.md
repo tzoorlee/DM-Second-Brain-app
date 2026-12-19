@@ -7,6 +7,22 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.32.1] - 2026-12-19
+
+### Added
+
+- A city on the coast can have **a river that flows into the sea** (**Water** in the city editor): it divides the town, with its bridges, and opens the shore at its mouth.
+- A region can mark a place as a **town**: houses and a belfry, with no wall around them. A city keeps its wall.
+
+### Fixed
+
+- A mill by a river is a water mill, on the bank, with its wheel in the stream. Elsewhere it stays a windmill.
+- The road into a city with no walls could stop short of the houses: it now always reaches them.
+- In a new building the stairs come up into the corridor, when there is one, and not into a bedroom.
+- A temple's one small room upstairs is drawn as a bell tower, and no longer as wide as the temple.
+
+Cities, castles and buildings saved before keep their picture until you redraw them.
+
 ## [0.32.0] - 2026-12-19
 
 ### Added
