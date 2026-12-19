@@ -76,7 +76,17 @@ export interface CastleContext {
 
 export function buildCastle({ plan, centre, wall, gates, landmarks, keepSize }: CastleContext): Castle {
   const courtyard = grown(wall, centre, -WALK);
-  const gatehouses = gates.map(at => ({ at, angle: Math.atan2(at[1] - centre[1], at[0] - centre[0]) }));
+  // Each faces straight out of its side of the wall
+  const gatehouses = gates.map(at => {
+    let k = 0;
+    wall.forEach((a, i) => {
+      if (toSegment(at, a, wall[(i + 1) % wall.length]) < toSegment(at, wall[k], wall[(k + 1) % wall.length])) k = i;
+    });
+    const [a, b] = [wall[k], wall[(k + 1) % wall.length]];
+    const n: Point = [b[1] - a[1], a[0] - b[0]];
+    const away = n[0] * (at[0] - centre[0]) + n[1] * (at[1] - centre[1]) >= 0 ? 1 : -1;
+    return { at, angle: Math.atan2(n[1] * away, n[0] * away) };
+  });
   const moat = plan.moat ? grown(wall, centre, MOAT_OUT) : null;
   const way = (p: Point, margin: number) => gates.some(g => toSegment(p, g, centre) < margin);
 

@@ -85,3 +85,47 @@ export function nearestOn(p: Point, line: Point[]): Point {
   });
   return best;
 }
+
+// A smooth line through the points, `n` steps between two
+export function curve(points: Point[], n = 6, closed = false): Point[] {
+  if (points.length < 3) return points;
+  const count = points.length;
+  const at = (i: number): Point => (closed ? points[((i % count) + count) % count] : points[Math.max(0, Math.min(count - 1, i))]);
+  const out: Point[] = [];
+  for (let i = 0; i < (closed ? count : count - 1); i++) {
+    const [p, a, b, q] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    for (let k = 0; k < n; k++) {
+      const t = k / n;
+      const on = (d: 0 | 1) => 0.5 * (2 * a[d] + (b[d] - p[d]) * t + (2 * p[d] - 5 * a[d] + 4 * b[d] - q[d]) * t * t + (3 * a[d] - p[d] - 3 * b[d] + q[d]) * t * t * t);
+      out.push([on(0), on(1)]);
+    }
+  }
+  if (!closed) out.push(points[count - 1]);
+  return out;
+}
+
+// Whether two convex shapes lie over each other by more than `by`
+export function overlap(a: Point[], b: Point[], by = 0.5): boolean {
+  for (const poly of [a, b]) {
+    for (let i = 0; i < poly.length; i++) {
+      const [p, q] = [poly[i], poly[(i + 1) % poly.length]];
+      const l = dist(p, q);
+      if (!l) continue;
+      const n: Point = [(q[1] - p[1]) / l, (p[0] - q[0]) / l];
+      const on = (s: Point[]) => s.map(v => v[0] * n[0] + v[1] * n[1]);
+      const [u, v] = [on(a), on(b)];
+      if (Math.min(...u) > Math.max(...v) - by || Math.min(...v) > Math.max(...u) - by) return false;
+    }
+  }
+  return true;
+}
+
+// The same line with a point every `step` or less
+export function spaced(line: Point[], step: number): Point[] {
+  const out: Point[] = [line[0]];
+  line.slice(1).forEach((b, i) => {
+    const n = Math.max(1, Math.ceil(dist(line[i], b) / step));
+    for (let k = 1; k <= n; k++) out.push(lerp(line[i], b, k / n));
+  });
+  return out;
+}

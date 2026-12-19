@@ -344,6 +344,9 @@ the others stay, and **Edit** lists them to check.
 - Buildings, wells, mills and boats are drawn once, seen from above: **See every symbol**, in the
   editor, shows them all.
 
+A city, village or castle drawn before version 0.30.0 keeps its old picture until you click **Redraw**
+in **Edit**. On a locked map the new picture is a new version in History.
+
 **Interiors**: on the card of a place that is not a city, **Draw its map → Draw it here** draws the
 building inside: a tavern, a workshop (smith, farrier, carpenter…), a house, a temple, a shop or a
 manor. The AI reads the page and proposes the floors and rooms, from what the page names first;

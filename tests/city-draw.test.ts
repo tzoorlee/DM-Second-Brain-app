@@ -66,8 +66,8 @@ describe('city drawing', () => {
   });
 
   it('draws gates only in a wall', () => {
-    expect(drawCity(plan())).toContain('rx="3"');
-    expect(drawCity(plan({ walls: false }))).not.toContain('rx="3"');
+    expect(drawCity(plan())).toContain('class="city-gate"');
+    expect(drawCity(plan({ walls: false }))).not.toContain('city-gate');
   });
 
   it('keeps the river beside the main square', () => {

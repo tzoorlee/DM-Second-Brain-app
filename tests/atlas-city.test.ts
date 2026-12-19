@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GET, POST } from '../src/app/api/atlas/city/route';
-import { atlasView, cityKey, createMap, playersCity, readCity, readImage, removePlayersImage, saveCity, setImage, setPin, updateMap } from '../src/app/utils/atlas';
+import { atlasView, cityKey, createMap, playersCity, readCity, lockMap, readImage, removePlayersImage, restoreVersion, saveCity, setImage, setPin, updateMap } from '../src/app/utils/atlas';
 import crypto from 'crypto';
 import { CityPlanSchema, cityPicture, defaultCity } from '../src/app/utils/city/check';
 import type { CityPlan } from '../src/app/utils/city/plan';
@@ -173,5 +173,61 @@ describe('city maps in the atlas', () => {
     const saved = await post({ action: 'save', id: null, name: 'Again', place: 'carda', plan: PLAN, image: PNG.toString('base64'), playersImage: JPG.toString('base64'), playersKey: players.body.key, replace: false });
     expect(saved.status).toBe(200);
     expect((await post({ action: 'save', plan: 'no' })).status).toBe(400);
+  });
+
+  // As 0.29.0 left it: no look
+  const makeOld = () => {
+    const data = JSON.parse(fs.readFileSync(file('atlas.json'), 'utf-8'));
+    for (const m of data.maps) for (const v of [m, ...(m.versions ?? [])]) delete v.city.look;
+    fs.writeFileSync(file('atlas.json'), JSON.stringify(data));
+  };
+
+  it('leaves a city drawn before as it is until it is redrawn', () => {
+    const id = save();
+    updateMap(id, { shown: true });
+    expect(only('dm').city!.old).toBeUndefined();
+    const before = only('dm');
+    makeOld();
+    expect(only('dm').city).toMatchObject({ old: true, outdated: false });
+    expect(only('dm').pins).toEqual(before.pins);
+    expect(only('dm').labels).toEqual(before.labels);
+    expect(readCity(id)).toEqual(PLAN);
+    expect(JSON.stringify(atlasView('player'))).not.toContain('"old"');
+    save(PLAN, id);
+    expect(only('dm').city!.old).toBeUndefined();
+    expect(only('dm').shown).toBe(true);
+  });
+
+  it('gives a locked city redrawn a new version, and keeps the old one', () => {
+    const id = save();
+    lockMap(id, { date: '', what: 'Ready' });
+    makeOld();
+    saveCity({ ...input(PLAN, id), image: JPG });
+    expect(only('dm').history!.map(v => [v.n, v.what])).toEqual([[1, 'Ready'], [2, 'New look']]);
+    expect(only('dm').locked).toBe(true);
+    expect(fs.readFileSync(file(`${id}@1.png`))).toEqual(PNG);
+    expect(fs.readFileSync(file(`${id}@2.jpg`))).toEqual(JPG);
+    // Drawn again with the same look: the newest version, as before
+    save(PLAN, id);
+    expect(only('dm').history).toHaveLength(2);
+    restoreVersion(id, 1, { date: '', what: 'back' });
+    expect(only('dm').city!.old).toBe(true);
+  });
+
+  it('corrects an old Studio city in place, while it can be corrected', () => {
+    const id = saveCity({ ...input(PLAN), studio: 7 });
+    lockMap(id, { date: '', what: 'Approved' });
+    makeOld();
+    save(PLAN, id);
+    expect(only('dm').history!.map(v => v.what)).toEqual(['Approved']);
+    expect(only('dm').city!.old).toBeUndefined();
+  });
+
+  it('keeps its look when the players\' picture is replaced or removed by hand', () => {
+    const id = save();
+    for (const change of [() => setImage(id, 'players', JPG), () => removePlayersImage(id)]) {
+      change();
+      expect(only('dm').city!.old).toBeUndefined();
+    }
   });
 });

@@ -1,6 +1,6 @@
 import type { Point } from '../region/geography';
 import type { TopSymbol } from '../symbols/top';
-import { dist, inside, lerp, random, toLine } from './geometry';
+import { curve, dist, inside, lerp, nearestOn, overlap, random, toLine } from './geometry';
 import type { CityPlan, DistrictKind } from './plan';
 
 // A village: no blocks of districts. Lanes run from the open space out through the roads in;
@@ -14,7 +14,7 @@ export interface Thing {
   angle: number;
 }
 
-export interface VillageContext {
+export interface LaneContext {
   plan: CityPlan;
   centre: Point;
   radius: number;
@@ -22,6 +22,18 @@ export interface VillageContext {
   sea: Point[] | null;
   // Where the roads in are, on the map
   gates: Point[];
+  // Over the river by a bridge, or along it on its bank
+  cross: (lane: Point[]) => Point[];
+}
+
+export interface VillageContext {
+  plan: CityPlan;
+  centre: Point;
+  radius: number;
+  wet: (p: Point) => boolean;
+  // Off the water, and off the bridges by a margin
+  clear: (p: Point, margin: number) => boolean;
+  roads: Point[][];
   districts: Point[];
   cellOf: (p: Point) => number;
   wall: Point[] | null;
@@ -29,7 +41,6 @@ export interface VillageContext {
 }
 
 export interface Village {
-  roads: Point[][];
   houses: { poly: Point[]; cell: number; kind: DistrictKind; tone: number }[];
   yards: Point[][];
   things: Thing[];
@@ -48,7 +59,8 @@ const rect = (c: Point, t: Point, w: number, h: number): Point[] => {
   ];
 };
 
-export function buildVillage(ctx: VillageContext): Village {
+// The roads in, from the open space out to the edge of the map, then the side lanes off them
+export function villageLanes(ctx: LaneContext): Point[][] {
   const { plan, centre, radius, wet, sea } = ctx;
   const seedTurn = random(plan.seed, 'village')() * Math.PI * 2;
 
@@ -74,30 +86,38 @@ export function buildVillage(ctx: VillageContext): Village {
       lane.push([centre[0] + u[0] * t - u[1] * bend, centre[1] + u[1] * t + u[0] * bend]);
     }
     const wetAt = sea ? lane.findIndex(p => inside(p, sea)) : -1;
-    return wetAt < 0 ? lane : lane.slice(0, Math.max(2, wetAt));
+    return ctx.cross(curve(wetAt < 0 ? lane : lane.slice(0, Math.max(2, wetAt)), 5));
   });
   // Side lanes off the roads in, near the middle
   const mains = roads.length;
   for (let i = 0; i < mains; i++) {
     const r = random(plan.seed, 'side', i);
-    const [a, b] = [roads[i][0], roads[i][1]];
+    const a = roads[i][0];
+    const b = roads[i].find(p => dist(p, a) > 60) ?? roads[i][1];
     const l = dist(a, b) || 1;
     const u: Point = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
     for (let k = 0; k < 3; k++) {
       if (r() < 0.3) continue;
       const at = radius * (0.35 + r() * 0.5);
-      const from: Point = [a[0] + u[0] * at, a[1] + u[1] * at];
+      const from = nearestOn([a[0] + u[0] * at, a[1] + u[1] * at], roads[i]);
       const side = r() < 0.5 ? -1 : 1;
       const turn = (side * Math.PI) / 2 + (r() - 0.5) * 0.6;
       const dir: Point = [u[0] * Math.cos(turn) - u[1] * Math.sin(turn), u[0] * Math.sin(turn) + u[1] * Math.cos(turn)];
       const len = radius * (0.5 + r() * 0.4);
       const mid: Point = [from[0] + dir[0] * len * 0.5 + u[0] * (r() - 0.5) * 20, from[1] + dir[1] * len * 0.5 + u[1] * (r() - 0.5) * 20];
-      const lane: Point[] = [from, mid, [from[0] + dir[0] * len, from[1] + dir[1] * len]];
+      const lane = curve([from, mid, [from[0] + dir[0] * len, from[1] + dir[1] * len]], 5);
       // Clear of the other lanes but where it starts
-      if (!lane.some(wet) && roads.every((o, j) => j === i || lane.slice(1).every(p => toLine(p, o) > 40))) roads.push(lane);
+      if (!lane.some(wet) && roads.every((o, j) => j === i || lane.slice(1).every(p => toLine(p, o) > 40)) && lane.slice(4).every(p => toLine(p, roads[i]) > 18)) roads.push(lane);
     }
   }
 
+  return roads;
+}
+
+export function buildVillage(ctx: VillageContext): Village {
+  const { plan, centre, radius, wet, roads } = ctx;
+  // The roads in come first, then the side lanes
+  const mains = plan.gates.length || 4;
   const houses: Village['houses'] = [];
   const yards: Point[][] = [];
   const things: Thing[] = [{ kind: 'well', at: centre, size: 7, angle: 0 }];
@@ -107,15 +127,22 @@ export function buildVillage(ctx: VillageContext): Village {
     (ctx.wall === null || toLine(c, [...ctx.wall, ctx.wall[0]]) > r + 6) &&
     !taken.some(o => dist(o.c, c) < (o.r + r) * 0.72) &&
     !ctx.landmarks.some(l => dist(l.at, c) < l.size * 1.3 + r) &&
-    roads.every((lane, j) => j === own || toLine(c, lane) > off - 2);
+    roads.every((lane, j) => toLine(c, lane) > (j === own ? off - 4 : off - 2));
   const kindAt = (p: Point): DistrictKind => {
     if (!ctx.districts.length) return 'homes';
     const near = ctx.districts.map(d => dist(d, p));
     return plan.districts[near.indexOf(Math.min(...near))].kind;
   };
+  // A house on a bridge's foot, or over the bank, is not built
   const addHouse = (c: Point, t: Point, w: number, h: number, tone: number) => {
-    houses.push({ poly: rect(c, t, w, h), cell: ctx.cellOf(c), kind: kindAt(c), tone });
+    const poly = rect(c, t, w, h);
+    if (!poly.every(p => ctx.clear(p, 4)) || houses.some(o => overlap(o.poly, poly)) || yards.some(y => overlap(y, poly))) return;
+    houses.push({ poly, cell: ctx.cellOf(c), kind: kindAt(c), tone });
     taken.push({ c, r: Math.max(w, h) / 2 });
+  };
+
+  const addYard = (poly: Point[]) => {
+    if (poly.every(p => ctx.clear(p, 4) && roads.every(lane => toLine(p, lane) > 9)) && !houses.some(h => overlap(h.poly, poly)) && !yards.some(y => overlap(y, poly))) yards.push(poly);
   };
 
   // Each house takes its numbers from where it stands, all drawn before it is placed: a new
@@ -125,12 +152,14 @@ export function buildVillage(ctx: VillageContext): Village {
     let farm = li < mains && lr() < 0.75;
     const farmSide = lr() < 0.5 ? -1 : 1;
     let step = 0;
+    let s = 0;
     for (let k = 1; k < lane.length; k++) {
       const [a, b] = [lane[k - 1], lane[k]];
       const l = dist(a, b);
       const t: Point = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
       const n: Point = [-t[1], t[0]];
-      for (let s = 0; s < l; s += 23 + random(plan.seed, 'step', li, step++)() * 6) {
+      // On from where the last stretch left
+      for (; s < l; s += 23 + random(plan.seed, 'step', li, step++)() * 6) {
         const p = lerp(a, b, s / l);
         const d = dist(p, centre);
         if (d < OPEN + 6) continue;
@@ -144,7 +173,7 @@ export function buildVillage(ctx: VillageContext): Village {
             const barn: Point = [c[0] + t[0] * 26 + n[0] * side * 6, c[1] + t[1] * 26 + n[1] * side * 6];
             things.push({ kind: 'barn', at: barn, size: 14, angle: Math.atan2(t[1], t[0]) }, { kind: 'haystack', at: [c[0] - t[0] * 22 + n[0] * side * 14, c[1] - t[1] * 22 + n[1] * side * 14], size: 6, angle: 0 });
             taken.push({ c: barn, r: 16 });
-            yards.push(rect([c[0] + n[0] * side * 30, c[1] + n[1] * side * 30], t, 60, 34));
+            addYard(rect([c[0] + n[0] * side * 30, c[1] + n[1] * side * 30], t, 60, 34));
           }
           continue;
         }
@@ -164,10 +193,11 @@ export function buildVillage(ctx: VillageContext): Village {
             if (free(c2, Math.max(w2, h2) / 2, li, back)) addHouse(c2, t, w2, h2, tone2);
           } else if (d > radius * 0.3 && more < 0.8) {
             const y: Point = [c[0] + n[0] * side * (h / 2 + depth / 2 + 1), c[1] + n[1] * side * (h / 2 + depth / 2 + 1)];
-            if (!wet(y) && !taken.some(o => dist(o.c, y) < o.r)) yards.push(rect(y, t, w + 2, depth));
+            if (!wet(y) && !taken.some(o => dist(o.c, y) < o.r)) addYard(rect(y, t, w + 2, depth));
           }
         }
       }
+      s -= l;
     }
   });
 
@@ -177,5 +207,5 @@ export function buildVillage(ctx: VillageContext): Village {
     const rr = OPEN * (0.85 + pr() * 0.3);
     return [centre[0] + Math.cos(a) * rr, centre[1] + Math.sin(a) * rr];
   });
-  return { roads, houses, yards, things, plaza };
+  return { houses, yards, things, plaza };
 }

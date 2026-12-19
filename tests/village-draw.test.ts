@@ -157,8 +157,8 @@ describe('village drawing', () => {
   it('joins roads at their crossings: every edge under every road', () => {
     for (const p of [village(), defaultCity(7)]) {
       const svg = drawCity(p);
-      const edges = [...svg.matchAll(/stroke="#8d7f66" stroke-width="16"/g)].map(m => m.index!);
-      const roads = [...svg.matchAll(/stroke="#efe6cf" stroke-width="12"/g)].map(m => m.index!);
+      const edges = [...svg.matchAll(/stroke="#9b8a69" stroke-width="14.6"/g)].map(m => m.index!);
+      const roads = [...svg.matchAll(/stroke="#f0e5c8" stroke-width="12"/g)].map(m => m.index!);
       expect(edges.length).toBeGreaterThan(1);
       expect(Math.max(...edges)).toBeLessThan(Math.min(...roads));
     }
