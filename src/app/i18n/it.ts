@@ -1434,4 +1434,13 @@ export const IT: Record<string, string> = {
   'Accept after all': 'Accetta comunque',
   'Player Safe · a world is for the DM only, so nothing is shown': 'Vista giocatori · un mondo è solo per il DM, quindi non si mostra nulla',
   'Something went wrong.': 'Qualcosa è andato storto.',
+  'News from {title} ({n})': 'Novità da {title} ({n})',
+  'Facts from {title} ({n})': 'Fatti da {title} ({n})',
+  'small##detail': 'misura piccola',
+  'medium##detail': 'misura media',
+  'large##detail': 'misura grande',
+  'north east': 'nord-est',
+  'north west': 'nord-ovest',
+  'south east': 'sud-est',
+  'south west': 'sud-ovest',
 };

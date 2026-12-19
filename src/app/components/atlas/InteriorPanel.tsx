@@ -61,7 +61,7 @@ export default function InteriorPanel({ inside, tools, places, titleOf, isHidden
     <li key={r.id}>
       <button type="button" className="secondary" aria-pressed={selected === r.id} onClick={() => onSelect(selected === r.id ? null : r.id)}>
         <span>{r.page ? titleOf(r.page) : r.name || t(word(r.kind))}</span>
-        <small>{cramped.has(r.id) ? t('⚠ too small: too many rooms for this floor') : `${t(word(r.kind))}, ${t(r.size)}${r.secret ? `, ${t('secret##f')}` : ''}${r.guess ? ` · ${t('guess')}` : ''}`}</small>
+        <small>{cramped.has(r.id) ? t('⚠ too small: too many rooms for this floor') : `${t(word(r.kind))}, ${t(`${r.size}##detail`)}${r.secret ? `, ${t('secret##f')}` : ''}${r.guess ? ` · ${t('guess')}` : ''}`}</small>
       </button>
       {selected === r.id && (
         <div className="land-details">

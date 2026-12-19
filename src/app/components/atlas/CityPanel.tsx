@@ -222,7 +222,7 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
 
         <h3>{t('Around')}</h3>
         <ul className="atlas-pages land-list">
-          {p.surroundings.map((l: Surrounding) => row(l.id, l.page ? titleOf(l.page) : t(word(l.kind)), `${t(word(l.kind))}, ${t(l.size)}`, l, (
+          {p.surroundings.map((l: Surrounding) => row(l.id, l.page ? titleOf(l.page) : t(word(l.kind)), `${t(word(l.kind))}, ${t(`${l.size}##detail`)}`, l, (
             <>
               <Choice label={t('Kind')} value={l.kind} options={SURROUNDINGS} onChange={kind => onChange(setItem(p, l.id, { kind: kind as Surrounding['kind'] }))} />
               <Choice label={t('Size')} value={l.size} options={['small', 'large']} onChange={size => onChange(setItem(p, l.id, { size: size as Surrounding['size'] }))} />

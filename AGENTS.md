@@ -67,5 +67,9 @@ only when the DM asks what is missing, and what it says is kept only if it quote
 never part of a version. The AI may add a place with no page to a city's plan only by quoting text players know.
 `src/app/utils/atlas.ts` alone decides what players see of them: keep every check there.
 
+The app speaks English and Italian (`src/app/i18n/`): the English text in the code is the key, its Italian is in `it.ts`,
+and every text on screen goes through `t` of `useT()`, with whole sentences and `{names}` for values. The server speaks English only: its messages
+are recognised in `it-messages.ts` when they are shown. Nothing translated is ever saved in a campaign or told to the AI. The tests list what lacks its Italian.
+
 Before a pull request, run `pnpm test`, `pnpm lint` and `pnpm build`. The tests use a fake
 model, so try changes to the AI conversation with the real one, over more than one message.

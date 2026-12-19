@@ -118,7 +118,7 @@ export default function DungeonPanel({ open, tools, places, titleOf, isHidden, s
     <li key={r.id}>
       <button type="button" className="secondary" aria-pressed={selected === r.id} onClick={() => onSelect(selected === r.id ? null : r.id)}>
         <span>{r.page ? titleOf(r.page) : r.name || t(word(r.kind))}</span>
-        <small>{warnings.has(r.id) ? t(warnings.get(r.id)!) : `${t(word(r.kind))}, ${t(r.size)}${r.entrance && r.kind !== 'entrance' ? `, ${t('entrance')}` : ''}${r.secret ? `, ${t('secret##f')}` : ''}${r.guess ? ` · ${t('guess')}` : ''}`}</small>
+        <small>{warnings.has(r.id) ? t(warnings.get(r.id)!) : `${t(word(r.kind))}, ${t(`${r.size}##detail`)}${r.entrance && r.kind !== 'entrance' ? `, ${t('entrance')}` : ''}${r.secret ? `, ${t('secret##f')}` : ''}${r.guess ? ` · ${t('guess')}` : ''}`}</small>
       </button>
       {selected === r.id && (
         <div className="land-details">

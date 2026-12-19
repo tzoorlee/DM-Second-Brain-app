@@ -72,6 +72,8 @@ describe('translate', () => {
 describe('sourceTitle', () => {
   it('translates only the titles the app makes', () => {
     expect(sourceTitle(it_, 'Session 12')).toBe('Sessione 12');
+    expect(sourceTitle(it_, 'News from Valdombra (1)')).toBe('Novità da Valdombra (1)');
+    expect(sourceTitle(it_, 'Facts from Le brume (2)')).toBe('Fatti da Le brume (2)');
     expect(sourceTitle(it_, 'Initial design')).toBe('Design iniziale');
     expect(sourceTitle(it_, 'There is no hope (after session 3)')).toBe('There is no hope (dopo la sessione 3)');
     expect(sourceTitle(it_, 'There is no hope.')).toBe('There is no hope.');
@@ -96,7 +98,7 @@ describe('the dictionary', () => {
     }
     // States of the wiki's pages: the template's words, which the app never writes itself
     const STATES = ['complete', 'completed', 'failed', 'abandoned', 'resolved', 'alive', 'dead', 'missing', 'inactive', 'destroyed', 'retired', 'planned', 'ongoing', 'hidden', 'region history', 'city history', 'faction history'];
-    expect(Object.keys(IT).filter(k => !said.has(k.toLowerCase()) && !STATES.includes(k))).toEqual([]);
+    expect(Object.keys(IT).map(k => k.replace('##detail', '')).filter(k => !said.has(k.toLowerCase()) && !STATES.includes(k))).toEqual([]);
   });
   it('has every text of the pages, also those out of t', () => {
     const bare: string[] = [];

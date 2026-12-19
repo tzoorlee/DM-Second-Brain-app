@@ -3019,6 +3019,11 @@ button.city-label.dungeon-room:hover {
   font-size: 12px;
 }
 
+.language-choice button {
+  flex: none;
+  width: auto;
+}
+
 .language-choice [aria-pressed='true'] {
   color: var(--text-primary);
   font-weight: 600;

@@ -26,7 +26,7 @@ campaign's: an Italian app can open a campaign written in English, and the other
 ## How
 
 - `src/app/i18n/`: the dictionary `it.ts`, split by area; `t(text, values)` with `{name}` for values and a singular and a plural where needed. In pages the language comes from a context that the layout fills from the cookie, so the first paint is already right.
-- Server errors carry the English text and its values apart. They are translated in one place, where the API answers, by the cookie of the request. The AI's tools and the logs read the English.
+- Server errors stay plain English everywhere. The page translates them when it shows them, recognising each by the text around its values (`it-messages.ts`); a test finds every message of the server and wants its Italian. The AI's tools and the logs read the English. (Changed while building: the server never knows the language.)
 - Titles the server makes for the screen (`Session 3`, `Initial design`, the Studio's steps) are translated when shown, never when saved.
 - No file of a campaign is read or written differently.
 
