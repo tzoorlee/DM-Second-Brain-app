@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GET, POST } from '../src/app/api/atlas/region/route';
-import { atlasView, createMap, deleteMap, playersRegion, readImage, readRegion, regionKey, removePlayersImage, saveRegion, setImage, setPin, updateMap } from '../src/app/utils/atlas';
+import { atlasView, createMap, deleteMap, lockMap, playersRegion, readImage, readRegion, regionKey, removePlayersImage, restoreVersion, saveRegion, setImage, setPin, updateMap } from '../src/app/utils/atlas';
 import type { Geography } from '../src/app/utils/region/geography';
 import { isolateEnv, makeCampaign, makeTempDir, writePage } from './helpers';
 
@@ -168,5 +168,59 @@ describe('region maps in the atlas', () => {
     expect(readImage(made.body.id, 'dm', 'players')?.bytes).toEqual(JPG);
     expect((await post({ ...body, playersKey: 'old' })).status).toBe(409);
     expect((await post({ ...body, image: 'AAAA' })).status).toBe(400);
+  });
+
+  // As 0.30.0 left it: no look
+  const makeOld = () => {
+    const data = JSON.parse(fs.readFileSync(file('atlas.json'), 'utf-8'));
+    for (const m of data.maps) for (const v of [m, ...(m.versions ?? [])]) delete v.region.look;
+    fs.writeFileSync(file('atlas.json'), JSON.stringify(data));
+  };
+
+  it('leaves a region drawn before as it is until it is redrawn', () => {
+    const id = save();
+    updateMap(id, { shown: true });
+    expect(only('dm').region!.old).toBeUndefined();
+    const before = only('dm');
+    makeOld();
+    expect(only('dm').region).toEqual({ old: true, outdated: false });
+    expect(only('dm').pins).toEqual(before.pins);
+    expect(readRegion(id)).toEqual(LAND);
+    expect(JSON.stringify(atlasView('player'))).not.toContain('"old"');
+    save(LAND, id);
+    expect(only('dm').region!.old).toBeUndefined();
+    expect(only('dm').shown).toBe(true);
+  });
+
+  it('gives a locked region redrawn a new version, and keeps the old one', () => {
+    const id = save();
+    lockMap(id, { date: '', what: 'Ready' });
+    makeOld();
+    saveRegion({ ...input(LAND, id), image: JPG });
+    expect(only('dm').history!.map(v => [v.n, v.what])).toEqual([[1, 'Ready'], [2, 'New look']]);
+    expect(only('dm').locked).toBe(true);
+    expect(fs.readFileSync(file(`${id}@1.png`))).toEqual(PNG);
+    expect(fs.readFileSync(file(`${id}@2.jpg`))).toEqual(JPG);
+    save(LAND, id);
+    expect(only('dm').history).toHaveLength(2);
+    restoreVersion(id, 1, { date: '', what: 'back' });
+    expect(only('dm').region!.old).toBe(true);
+  });
+
+  it('corrects an old Studio region in place, while it can be corrected', () => {
+    const id = saveRegion({ ...input(LAND), studio: 7 });
+    lockMap(id, { date: '', what: 'Approved' });
+    makeOld();
+    save(LAND, id);
+    expect(only('dm').history!.map(v => v.what)).toEqual(['Approved']);
+    expect(only('dm').region!.old).toBeUndefined();
+  });
+
+  it('keeps its look when the players\' picture is replaced or removed by hand', () => {
+    const id = save();
+    for (const change of [() => setImage(id, 'players', JPG), () => removePlayersImage(id)]) {
+      change();
+      expect(only('dm').region!.old).toBeUndefined();
+    }
   });
 });

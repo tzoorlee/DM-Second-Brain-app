@@ -47,7 +47,7 @@ describe('region drawing', () => {
     const changed = [...before].filter(s => !after.has(s)).concat([...after].filter(s => !before.has(s)));
     expect(before.size).toBeGreaterThan(60);
     expect(changed.length).toBeGreaterThan(0);
-    for (const s of changed) expect(Number(/ x="([-\d.]+)"/.exec(s)![1])).toBeLessThan(450);
+    for (const s of changed) expect(Number(/translate\(([-\d.]+)/.exec(s)![1])).toBeLessThan(450);
   });
 
   it('draws for players as if hidden places had never been there', () => {

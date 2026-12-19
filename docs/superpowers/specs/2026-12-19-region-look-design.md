@@ -1,6 +1,6 @@
 # The look of regions — design
 
-Status: waiting for the DM's approval.
+Status: approved by the DM on 2026-12-19.
 
 Fourth and last step of the pass on the look, after `2026-12-19-city-look-design.md`.
 Version 0.31.0.
