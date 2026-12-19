@@ -322,6 +322,8 @@ const interiorPins = (plan: InteriorPlan, look = INTERIOR_LOOK) =>
 
 const dungeonFile = (id: string) => `${DIR}/${id}-dungeon.json`;
 const playFile = (id: string) => `${DIR}/${id}-play.json`;
+// What the DM chose about the map and its page (atlas-check.ts): DM only, never in a version
+export const checkFile = (id: string) => `${DIR}/${id}-check.json`;
 
 function readDungeonPlan(id: string): DungeonPlan {
   try {
@@ -606,8 +608,15 @@ export function atlasView(mode: SearchMode): AtlasView {
     const holds = (value: unknown) => (p: string) => p !== place && linksTo(value, p);
     return [map.id, pinned(map, p => p === place) ?? pinned(map, holds(location)) ?? mapOf(map, holds(location)) ?? pinned(map, holds(region)) ?? mapOf(map, holds(region))];
   }));
+  // A map named when only the DM knew the place's true name: players read the page's title
+  const nameOf = (map: StoredMap) => {
+    const own = mode === 'player' && map.place !== null ? wiki.find(map.place) : undefined;
+    if (!own || fold(own.title) === fold(map.name)) return map.name;
+    const lines = roomLines(getEntity(own.relativePath, 'dm')?.body ?? '', [{ id: map.id, name: map.name }], map.id);
+    return lines.length && lines.every(l => l.secret) ? own.title : map.name;
+  };
   const insideOf = (on: string, slug: string) =>
-    maps.filter(m => m.place !== slug && above.get(m.id)?.map === on && above.get(m.id)?.page === slug).map(({ id, name }) => ({ id, name }));
+    maps.filter(m => m.place !== slug && above.get(m.id)?.map === on && above.get(m.id)?.page === slug).map(m => ({ id: m.id, name: nameOf(m) }));
   return {
     maps: maps.map(map => {
       const city = cityParts(map, mode, wiki.isPublic);
@@ -616,7 +625,7 @@ export function atlasView(mode: SearchMode): AtlasView {
       const at = map.dungeon ? under.at : inside.at;
       return {
       id: map.id,
-      name: map.name,
+      name: nameOf(map),
       place: map.place === null ? null : page(map.place),
       v: fs.statSync(imagePath(imageFor(map, mode)!), { throwIfNoEntry: false })?.mtimeMs ?? 0,
       above: drawnFrom(map) !== null,
@@ -812,6 +821,7 @@ export function deleteMap(id: string): void {
   if (map.city) removePlan(id);
   if (map.interior) removeInterior(id);
   if (map.dungeon) removeDungeon(id);
+  fs.rmSync(resolveInCampaign(checkFile(id)), { force: true });
   for (const v of map.versions ?? []) for (const name of versionFiles(id, v)) fs.rmSync(resolveInCampaign(`${DIR}/${name}`), { force: true });
 }
 

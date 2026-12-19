@@ -82,6 +82,8 @@ export interface StudioModel {
   proposeInteriorPlan(system: string, prompt: string): Promise<unknown>;
   // The plan of a dungeon, to be checked: see dungeon-ai.ts
   proposeDungeonPlan(system: string, prompt: string): Promise<unknown>;
+  // What a place's page names and its map lacks, to be checked: see map-check-ai.ts
+  findMissing(system: string, prompt: string): Promise<{ name: string; quote: string; why: string }[]>;
   available(): Promise<boolean>;
 }
 
@@ -518,6 +520,8 @@ const MovesSchema = z.object({
 
 const DrawingSchema = z.object({ generator: z.string(), people: z.number().nullable(), choices: z.array(z.string()), reason: z.string() });
 
+const MissingSchema = z.object({ missing: z.array(z.object({ name: z.string(), quote: z.string(), why: z.string() })) });
+
 const point = z.object({ x: z.number(), y: z.number() });
 const why = { guess: z.boolean(), reason: z.string() };
 const GeographyIdeaSchema = z.object({
@@ -664,6 +668,21 @@ export function createAnthropicModel(mode: StudioMode = 'setup'): StudioModel {
       });
       if (!response.parsed_output) throw new Error(`The model gave no suggestion (${response.stop_reason}).`);
       return response.parsed_output;
+    },
+    async findMissing(system, prompt) {
+      const response = await api().beta.messages.parse({
+        model: name,
+        max_tokens: 16000,
+        betas: [FALLBACK_BETA],
+        fallbacks: 'default',
+        thinking: { type: 'adaptive' },
+        system,
+        messages: [{ role: 'user', content: prompt }],
+        output_config: { format: betaZodOutputFormat(MissingSchema) },
+      });
+      // Not an empty list: the map would count as checked
+      if (!response.parsed_output) throw new Error(`The model gave no answer about the map (${response.stop_reason}).`);
+      return response.parsed_output.missing;
     },
     async proposeGeography(system, prompt) {
       // Streamed: a whole region is a long answer

@@ -52,7 +52,7 @@ const bare = (name: string) => {
 };
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const names = (text: string, name: string) => new RegExp(`(?:^|[^\\p{L}\\p{N}])${escape(name)}(?:$|[^\\p{L}\\p{N}])`, 'u').test(text);
+export const names = (text: string, name: string) => new RegExp(`(?:^|[^\\p{L}\\p{N}])${escape(name)}(?:$|[^\\p{L}\\p{N}])`, 'u').test(text);
 
 export function roomLines(body: string, rooms: { id: string; name: string }[], roomId: string): PageLine[] {
   const own = rooms.find(r => r.id === roomId);
