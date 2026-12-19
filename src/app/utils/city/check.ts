@@ -42,7 +42,7 @@ const LooseSquare = z.object({ x: limit, y: limit, ...looseNote });
 const LooseDistrict = z.object({ ...looseNamed, kind: z.enum(DISTRICT_KINDS), x: limit, y: limit, outside: z.boolean().catch(false) });
 const LooseGate = z.object({ ...looseNamed, x: limit, y: limit, road: slug.nullable().catch(null) });
 // The model writes an empty page for a place with none
-const LoosePlace = z.object({ page: z.preprocess(v => (v === '' ? null : v), slug.nullable()), id: z.string().regex(/^a\d{1,3}$/).optional().catch(undefined), x: limit, y: limit, landmark: z.enum(LANDMARKS).catch('none'), ...looseNote });
+const LoosePlace = z.object({ page: z.preprocess(v => (v === '' ? null : v), slug.nullable()), id: z.string().regex(/^a\d{1,3}$/).optional().catch(undefined), x: limit, y: limit, landmark: z.enum(LANDMARKS).catch('none'), quote: z.string().optional().catch(undefined), ...looseNote });
 const LooseSurrounding = z.object({ kind: z.enum(SURROUNDINGS), x: limit, y: limit, size: z.enum(['small', 'large']).catch('large'), page: slug.nullable().catch(null), ...looseNote });
 const Idea = z.object({
   seed: z.int().min(1).max(MAX_SEED).optional().catch(undefined),
@@ -64,8 +64,10 @@ const MIDDLE: Square = { id: 's1', x: 50, y: 50, guess: true, reason: '' };
 // Keeps what can be built from an AI answer, with only pages of the wiki. Throws when there
 // is no plan in it.
 // own: the ids of the places with no page already on the map. Players see a place with no page,
-// so the AI keeps those and adds none: a new one could stand where a hidden page is.
-export function cleanCityPlan(idea: unknown, pages: Set<string>, own: Set<string> = new Set()): { plan: CityPlan; dropped: string[] } {
+// so the AI keeps those, and a new one could stand where a hidden page is.
+// told: whether a text players know says these words. Then the AI may add a place with no page,
+// if it quotes them. Without it, none.
+export function cleanCityPlan(idea: unknown, pages: Set<string>, own: Set<string> = new Set(), told?: (quote: string) => boolean): { plan: CityPlan; dropped: string[] } {
   const { seed, size, walls, water, moat, ...items } = Idea.parse(idea);
   const dropped: string[] = [];
   const keep = <T, U>(list: unknown[], schema: z.ZodType<T>, max: number, what: string, add: (item: T, kept: U[]) => U | string): U[] => {
@@ -100,12 +102,17 @@ export function cleanCityPlan(idea: unknown, pages: Set<string>, own: Set<string
   // A place with no page keeps its id; one given a page loses it. A page not in the wiki leaves
   // a place that had an id with none, as it was.
   const places = keep<z.infer<typeof LoosePlace>, CityPlace>(items.places, LoosePlace, MAX_CITY.places, 'a place', (raw, kept) => {
-    const { id, ...p } = raw;
+    const { id, quote, ...p } = raw;
     if (p.page !== null && pages.has(p.page)) {
       if (kept.some(k => k.page === p.page) || surroundings.some(l => l.page === p.page)) return `${p.page}: a second time`;
       return p;
     }
-    if (id === undefined || !own.has(id)) return p.page !== null ? `${p.page}: not in the wiki` : 'a place without a page the map didn\'t have';
+    if (id === undefined || !own.has(id)) {
+      if (p.page !== null) return `${p.page}: not in the wiki`;
+      // Nothing to see, or nothing players were told: refused
+      if (p.landmark === 'none' || !quote || !told?.(quote)) return 'a place without a page the map didn\'t have';
+      return { ...p, id: freeCityId('a', [...[...own].map(o => ({ id: o })), ...kept]) };
+    }
     if (kept.some(k => k.id === id)) return `${id}: a second time`;
     if (p.page !== null) dropped.push(`${p.page}: not in the wiki`);
     return { ...p, page: null, id };
