@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.34.0-blue)
+![version](https://img.shields.io/badge/version-0.35.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -112,7 +112,30 @@ yours stays in its History. `raw/srd/`, `raw/setting/world/` (the world's design
 world's part of `raw/world-bible.md` always follow the world, so don't write there by hand. Nothing is
 taken while an ingest is open. A picture's version for players comes with it. With `VAULT_PATH` on one
 of these campaigns the app doesn't see its world: open it from `CAMPAIGNS_DIR`. A map drawn for a place that has no page yet stays in the world. What a
-campaign does never changes the world: bringing it there, when you say so, comes in a later version.
+campaign does never changes the world by itself.
+
+### Bring to the world
+
+When you make a campaign, you say whether what happens there can become part of the world. The choice
+can't be changed later. One that stands alone (a one-shot, a trial) never offers what follows; it still
+gets your corrections to the world, but not what other groups do there.
+
+In the others, once a session or an interlude is ingested, **Bring to the world** (in the campaign menu)
+finds what happened that the world would remember. The AI proposes facts, each with its date and its pages,
+without naming the player characters. For each one you choose:
+
+- **Bring**: it goes to the world, with the date it needs to have;
+- **Not now**: it stays in the list;
+- **Only here**: it never leaves the campaign.
+
+You can correct a fact, write one yourself, and send with it a map you changed in play. The chosen ones
+are written in the world, in `raw/facts/<campaign>-NN.md`, and the app opens the world on their ingest: as
+always you discuss, then approve page by page. If it disagrees with what the world already says, for
+example because of another group, the AI asks you. Discard that ingest and the facts go back to their campaign.
+
+In the other campaigns, the pages and maps those facts changed stay as they were, so that the mill doesn't
+burn there before its time. Accepting facts there, one by one, comes in the next version. A campaign made
+later starts from the world with all its facts.
 
 ### A single campaign
 
@@ -554,14 +577,17 @@ Campaigns are named by their folder name (the *id*), never by a path.
   what is open (`active`, with its title), the `worlds` with their campaigns, and the campaigns with
   no world.
 - `POST /api/campaigns` with `{ "name": "...", "world": "<id>" }` creates a campaign in that world
-  and opens it (`409` until the world's design is in its wiki). `POST /api/campaigns/active` with `{ "id": "..." }` opens another campaign,
+  and opens it (`409` until the world's design is in its wiki); with `"alone": true` nothing of it ever goes to the world. `POST /api/campaigns/active` with `{ "id": "..." }` opens another campaign,
   with `{ "world": "...", "campaign": "..." }` one of a world, and with the world alone the world
-  (`404` for an unknown id). `POST /api/worlds` with `{ "name": "..." }` creates a world and opens it. They answer `409` when `VAULT_PATH` is set.
+  (`404` for an unknown id). `POST /api/worlds` with `{ "name": "...", "rules": "5.2.1" }` (or `5.1`, `none`) creates a world and opens it. They answer `409` when `VAULT_PATH` is set.
 
 - `POST /api/world` with `{ "mode": "dm" }` brings into the open campaign what its world changed, and
   answers with what waits for you; with `kind`, `id`, `stamp` and `choice` (`mine`, `world` or `text`) it
   settles one change first. `GET /api/world/image` is the world's picture of a map. Both are for `mode=dm`
   only.
+
+- `POST /api/world/facts` with `{ "mode": "dm", "action": "..." }`: `view`, `look` (asks the AI), `set`,
+  `send` and `take-back`, for Bring to the world.
 
 ## Project structure
 
@@ -574,6 +600,7 @@ This is a Next.js project.
   - `vault.ts` finds and checks the open campaign;
   - `campaigns.ts` lists, opens and creates worlds and campaigns;
   - `world-link.ts` and `world-maps.ts` bring a world's pages and maps into its campaigns;
+  - `world-facts.ts` and `world-batches.ts` bring what was played to the world;
   - `calendar-format.ts` reads and writes the calendar;
   - `template.ts` downloads and unpacks the template;
   - `wiki.ts` reads it;

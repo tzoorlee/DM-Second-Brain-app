@@ -52,6 +52,22 @@ Rules for this interlude ingest:
 In the discussion: the pages you will create or touch, which facts the PCs know and which stay hidden, contradictions with the wiki, then your questions.`;
 }
 
+const factsMessage = (file: string) => `Ingest ${file}: dated facts that happened in a campaign set in this world, and that the DM chose to make part of it. Read it with read_source. Start with the discussion.
+
+${WORLD_INGEST}
+
+Rules for this ingest:
+- Write only what the facts say, on the pages they name and on those they plainly change. They are established: it is history, not design. New pages have canon_status: established, and first_seen and last_updated: design.
+- Each fact goes in the History / Chronology of its pages with its date as written, in the order of the world's calendar (raw/worldbuilding/calendar.md or world/calendar.md lists the months). The current state of a page changes only if nothing later already in the world says otherwise: an old fact can be just history.
+- The people who did it are "a group of adventurers", or what the fact calls them. No page for them.
+- What ordinary people of the world would not know (who was behind it, what was found in a closed place) goes under "## Secrets (DM only)".
+- Never choose between two versions. Where a fact and the world disagree, because of another campaign or of the design, list it first, with both texts and dates, and ask. Until the DM answers, the world's text stays.
+- "**Map**" lines are the app's: it brings those maps by itself. Say nothing about them.
+${WORLD_KNOWN}
+- Update index.md for new pages. The log entry is exactly "## [world] facts — <title> (${file})".
+
+In the discussion: for each fact, the pages you will create or touch; the contradictions; then your questions.`;
+
 const CAMPAIGN_KNOWN = `- Every new page says pg_known: true or false (the app refuses it otherwise). Use true only for the PCs and for what any ordinary person of the starting area knows, such as the campaign hook and truths in the world-bible; when in doubt, false. Events, adventures and quests are always false. A page becomes public when the PCs meet it in a session.
 - A page with pg_known: true never links to a hidden page outside its Secrets.`;
 
@@ -83,6 +99,7 @@ A place's or a person's name is one of the things they may not have learned. Whe
 - public text anywhere else, index.md too, calls it what the PCs call it: [[file-name|what they call it]].${plan ? `\n\n${PLAN_REFERENCE}\n\n<session_plan>\n${plan}\n</session_plan>` : ''}`;
   }
   if (source.kind === 'interlude') return interludeMessage(source);
+  if (source.kind === 'facts') return factsMessage(source.files[0]);
   const where = source.kind === 'design' ? source.files[0] : 'raw/worldbuilding/';
   return `Design ingest of ${source.files.join(', ')}. Start with the discussion.${world ? `\n\n${WORLD_INGEST}` : inWorld && source.kind === 'design-initial' ? inWorldRules(inWorld.when) : ''}
 

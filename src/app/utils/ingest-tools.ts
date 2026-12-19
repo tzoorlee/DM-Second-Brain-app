@@ -208,8 +208,13 @@ function hidesPublicPage(s: IngestState, from: string, to: string, content: stri
 
 const INTERLUDE_LOG = /^## \[[^\]]*\]\s*interlude\s*[—–-]/;
 
-// In an interlude ingest, another kind of entry could make a session look ingested
-function wrongInterludeEntry(s: IngestState, lines: string[]): string | null {
+// In an interlude's or a world's facts, another kind of entry could make something else look
+// ingested
+function wrongEntry(s: IngestState, lines: string[]): string | null {
+  if (kindOf(s.id) === 'facts') {
+    const [file] = sourceFiles(s.id);
+    return lines.every(l => /^## \[world\]\s*facts\s*[—–-]/.test(l) && l.includes(file)) ? null : `This entry must be "## [world] facts — <title> (${file})".`;
+  }
   if (kindOf(s.id) !== 'interlude') return null;
   const [file] = sourceFiles(s.id);
   if (lines.every(l => INTERLUDE_LOG.test(l) && l.includes(file))) return null;
@@ -245,7 +250,7 @@ export function runTool(s: IngestState, name: string, input: Record<string, stri
         }
         if (input.path === 'log.md') {
           const old = (readReal('log.md') ?? '').split(/\r?\n/);
-          const wrong = wrongInterludeEntry(s, input.content.split(/\r?\n/).filter(l => l.startsWith('## [') && !old.includes(l)));
+          const wrong = wrongEntry(s, input.content.split(/\r?\n/).filter(l => l.startsWith('## [') && !old.includes(l)));
           if (wrong) return error(wrong);
         }
         const hides = isPage && hidesPublicPage(s, input.path, input.path, input.content);
@@ -254,6 +259,9 @@ export function runTool(s: IngestState, name: string, input: Record<string, stri
         if (months) return error(months);
         const worldly = isPage && isWorldOpen() && worldPageProblem(input.content);
         if (worldly) return error(worldly);
+        if (isPage && kindOf(s.id) === 'facts' && isNew && matter(input.content, {}).data.canon_status !== 'established') {
+          return error('A page created from facts needs canon_status: established in its frontmatter: it is history, not design.');
+        }
         if (isPage && kindOf(s.id).startsWith('design') && isNew) {
           const missing = designFieldsMissing(input.content);
           if (missing) return error(`A page created by a design ingest needs ${missing} in its frontmatter: it is design, not history.`);
@@ -273,7 +281,7 @@ export function runTool(s: IngestState, name: string, input: Record<string, stri
       }
       case 'append_log': {
         if (!input.line.startsWith('## [')) return error('A log entry starts with "## [": "## [<in-world date> | session-NN] ingest — <title>" for a session, "## [design] design — <title> (raw/worldbuilding/…)" for design, "## [<date_in_world> | <after_session>] interlude — <title> (raw/interludes/…)" for an interlude.');
-        const wrong = wrongInterludeEntry(s, [input.line]);
+        const wrong = wrongEntry(s, [input.line]);
         if (wrong) return error(wrong);
         // Read like a page, so apply sees a hand edit of the real log as a conflict
         const log = readWikiPage(s, 'log.md') ?? '# Log\n';

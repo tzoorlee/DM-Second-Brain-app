@@ -4,6 +4,10 @@ import React, { useState } from 'react';
 import type { CampaignsInfo, CampaignSummary, WorldSummary } from '../utils/campaigns';
 import type { ActiveVault } from '../utils/vault';
 import { openVault, sameVault } from './open-vault';
+import { OPTIONS as RULE_OPTIONS } from './studio/SrdStep';
+
+// The current rules first
+const RULES = [...RULE_OPTIONS].sort((a, b) => Number(b.value === '5.2.1') - Number(a.value === '5.2.1'));
 
 const keyOf = (v: ActiveVault) => `${v.world ?? ''}/${v.campaign ?? ''}`;
 
@@ -12,6 +16,9 @@ const keyOf = (v: ActiveVault) => `${v.world ?? ''}/${v.campaign ?? ''}`;
 export default function CampaignPicker({ info, focus }: { info: CampaignsInfo; focus?: 'new' | 'world' }) {
   const [name, setName] = useState('');
   const [worldName, setWorldName] = useState('');
+  const [rules, setRules] = useState('5.2.1');
+  const [alone, setAlone] = useState(false);
+  const [warning, setWarning] = useState('');
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<{ where: 'list' | 'form' | 'world'; message: string } | null>(null);
   // What was just created: offer the World Studio before the dashboard
@@ -39,8 +46,11 @@ export default function CampaignPicker({ info, focus }: { info: CampaignsInfo; f
     setError(null);
     try {
       const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      if (res.ok) setCreated(what);
-      else setError({ where, message: (await res.json().catch(() => ({}))).error || 'Something went wrong.' });
+      const answer = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setWarning(answer.warning ?? '');
+        setCreated(what);
+      } else setError({ where, message: answer.error || 'Something went wrong.' });
     } catch {
       setError({ where, message: 'The app server is not responding.' });
     }
@@ -49,11 +59,11 @@ export default function CampaignPicker({ info, focus }: { info: CampaignsInfo; f
 
   const createCampaign = (e: React.FormEvent) => {
     e.preventDefault();
-    if (name.trim() && chosen && !pending) create('campaign', '/api/campaigns', { name, world: chosen.id });
+    if (name.trim() && chosen && !pending) create('campaign', '/api/campaigns', { name, world: chosen.id, alone });
   };
   const createWorld = (e: React.FormEvent) => {
     e.preventDefault();
-    if (worldName.trim() && !pending) create('world', '/api/worlds', { name: worldName });
+    if (worldName.trim() && !pending) create('world', '/api/worlds', { name: worldName, rules });
   };
 
   const row = (active: ActiveVault, item: CampaignSummary | WorldSummary, title: React.ReactNode, marker: string) => {
@@ -80,6 +90,7 @@ export default function CampaignPicker({ info, focus }: { info: CampaignsInfo; f
     return (
       <div className="campaign-picker campaign-created" role="status">
         <p><strong>{(created === 'world' ? worldName : name).trim()}</strong> is ready. {created === 'world' ? 'Shape it now?' : 'Prepare it now?'}</p>
+        {warning && <div className="setup-problem" role="alert">{warning}</div>}
         <p className="campaign-form-hint">The World Studio guides you through {created === 'world' ? 'tone, geography, names, calendar and the places and people of the world' : 'its start, house rules and first adventure'}, with an AI partner if you have credentials.</p>
         <div className="campaign-form-row">
           <button type="button" onClick={() => { window.location.href = '/studio'; }}>Open the World Studio</button>
@@ -128,7 +139,15 @@ export default function CampaignPicker({ info, focus }: { info: CampaignsInfo; f
           />
           <button type="submit" disabled={!worldName.trim() || pending !== null}>{pending === 'world' ? 'Creating…' : 'Create'}</button>
         </div>
-        <p className="campaign-form-hint">A world exists on its own, with its wiki, its maps and its Studio. Only the DM sees it.</p>
+        <div className="campaign-form-from">
+          <label>
+            Rules
+            <select value={rules} onChange={e => setRules(e.target.value)} disabled={pending !== null}>
+              {RULES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+            </select>
+          </label>
+        </div>
+        <p className="campaign-form-hint">A world exists on its own, with its wiki, its maps and its Studio. Only the DM sees it. Its campaigns all play by its rules.</p>
         {error?.where === 'world' && <div className="setup-problem" role="alert">{error.message}</div>}
       </form>
 
@@ -157,6 +176,14 @@ export default function CampaignPicker({ info, focus }: { info: CampaignsInfo; f
                 {worlds.map(w => <option key={w.id} value={w.id} disabled={!w.ready}>{w.title}{w.ready ? '' : ' (ingest its design first)'}</option>)}
               </select>
             </label>
+            <label>
+              Can what happens here become part of the world?
+              <select value={alone ? 'no' : 'yes'} onChange={e => setAlone(e.target.value === 'no')} disabled={pending !== null}>
+                <option value="yes">Yes, when I say so, fact by fact</option>
+                <option value="no">No, it stands alone (a one-shot, a trial)</option>
+              </select>
+            </label>
+            <p className="campaign-form-hint">This can’t be changed later.{alone ? ' The campaign still gets your own corrections to the world, but not what other groups do there.' : ''}</p>
           </div>
         )}
         <p className="campaign-form-hint">

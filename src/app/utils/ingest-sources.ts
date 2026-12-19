@@ -1,14 +1,15 @@
 import fs from 'fs';
 import path from 'path';
 import matter from 'gray-matter';
-import { getCampaignRoot } from './vault';
+import { getCampaignRoot, isWorldOpen } from './vault';
 
 // What the app can ingest and where each one stands. A source is a session recap in
 // raw/sessions/, an interlude in raw/interludes/, the initial design (the undated files of
-// raw/worldbuilding/), or one dated design file written after play started. It is ingested once wiki/log.md names
+// raw/worldbuilding/), one dated design file written after play started, or in a world the facts
+// a campaign brought, in raw/facts/. It is ingested once wiki/log.md names
 // it, in progress while the app holds an open ingest for it.
 
-export type SourceKind = 'session' | 'interlude' | 'design-initial' | 'design';
+export type SourceKind = 'session' | 'interlude' | 'facts' | 'design-initial' | 'design';
 
 export interface SourceInfo {
   id: string; // "session-03", "interlude-2026-12-08-the-fire", "design-initial", "design-2026-10-20-the-frozen-north"
@@ -25,14 +26,15 @@ export const INGEST_DIR = '.dm-second-brain/ingest';
 const OPEN_PHASES = ['discuss', 'working', 'review'];
 const WORLDBUILDING = 'raw/worldbuilding';
 const INTERLUDES = 'raw/interludes';
+const FACTS = 'raw/facts';
 const DATED = /^(\d{4}-\d{2}-\d{2})-([a-z0-9-]+)\.md$/;
 const STARTS_DATED = /^\d{4}-\d{2}-\d{2}/;
 
 // Only these ids cross the API; an invalid name's display id ("design-invalid-0") does not
-export const isSourceId = (id: string) => /^(session-\d+|design-initial|(?:design|interlude)-\d{4}-\d{2}-\d{2}-[a-z0-9-]+)$/.test(id);
+export const isSourceId = (id: string) => /^(session-\d+|design-initial|(?:design|interlude)-\d{4}-\d{2}-\d{2}-[a-z0-9-]+|facts-[a-z0-9-]+-\d{2,})$/.test(id);
 
 export const kindOf = (id: string): SourceKind =>
-  id.startsWith('session-') ? 'session' : id.startsWith('interlude-') ? 'interlude' : id === 'design-initial' ? 'design-initial' : 'design';
+  id.startsWith('session-') ? 'session' : id.startsWith('interlude-') ? 'interlude' : id.startsWith('facts-') ? 'facts' : id === 'design-initial' ? 'design-initial' : 'design';
 
 const sessionNumber = (id: string) => Number(id.slice('session-'.length));
 
@@ -94,6 +96,7 @@ function readLog(root = getCampaignRoot()): string {
 const sessionFile = (id: string) => `raw/sessions/${id}.md`;
 const designFile = (id: string) => `${WORLDBUILDING}/${id.slice('design-'.length)}.md`;
 const interludeFile = (id: string) => `${INTERLUDES}/${id.slice('interlude-'.length)}.md`;
+const factsFile = (id: string) => `${FACTS}/${id.slice('facts-'.length)}.md`;
 const RENAME = 'rename it YYYY-MM-DD-<slug>.md';
 
 // An interlude's in-world date and the session it follows, or what to fix in its file
@@ -146,6 +149,17 @@ function listInterludes(log: string, open: string | null): SourceInfo[] {
   return [...found.sort((a, b) => a.after - b.after).map(x => x.source), ...invalid];
 }
 
+// What campaigns brought to the world that is open
+function listFacts(status: (id: string) => SourceInfo['status']): SourceInfo[] {
+  const dir = path.join(getCampaignRoot(), FACTS);
+  if (!isWorldOpen() || !fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter(f => f.endsWith('.md') && isSourceId(`facts-${f.slice(0, -'.md'.length)}`) && isFile(path.join(dir, f))).sort().map(f => {
+    const id = `facts-${f.slice(0, -'.md'.length)}`;
+    const title = /^#\s+(.+)$/m.exec(fs.readFileSync(path.join(dir, f), 'utf-8'))?.[1].trim() ?? f;
+    return { id, kind: 'facts', title, files: [factsFile(id)], status: status(id) };
+  });
+}
+
 const afterOf = (s: SourceInfo) => {
   const info = interludeInfo(s.id);
   return 'after' in info ? info.after : null;
@@ -173,6 +187,7 @@ function isLogged(log: string, id: string): boolean {
   const kind = kindOf(id);
   if (kind === 'session') return log.split('\n').some(l => logsSession(l, id));
   if (kind === 'interlude') return log.includes(interludeFile(id));
+  if (kind === 'facts') return log.includes(factsFile(id));
   if (kind === 'design') return log.includes(designFile(id));
   return log
     .split('\n')
@@ -182,18 +197,18 @@ function isLogged(log: string, id: string): boolean {
 
 export const isSourceIngested = (id: string, root?: string) => isLogged(readLog(root), id);
 
-function phaseOf(id: string): string | null {
+function phaseOf(root: string, id: string): string | null {
   try {
-    return JSON.parse(fs.readFileSync(path.join(getCampaignRoot(), INGEST_DIR, id, 'state.json'), 'utf-8')).phase ?? null;
+    return JSON.parse(fs.readFileSync(path.join(root, INGEST_DIR, id, 'state.json'), 'utf-8')).phase ?? null;
   } catch {
     return null;
   }
 }
 
-export function openIngest(): string | null {
-  const dir = path.join(getCampaignRoot(), INGEST_DIR);
+export function openIngest(root = getCampaignRoot()): string | null {
+  const dir = path.join(root, INGEST_DIR);
   if (!fs.existsSync(dir)) return null;
-  return fs.readdirSync(dir).find(id => isSourceId(id) && OPEN_PHASES.includes(phaseOf(id) ?? '')) ?? null;
+  return fs.readdirSync(dir).find(id => isSourceId(id) && OPEN_PHASES.includes(phaseOf(root, id) ?? '')) ?? null;
 }
 
 // Sessions first (numeric order), then interludes (by the session they follow), then design: the initial design, the dated files in
@@ -227,6 +242,7 @@ export function listSources(): SourceInfo[] {
   wb.invalid.forEach((f, i) =>
     sources.push({ id: `design-invalid-${i}`, kind: 'design', title: f, files: [`${WORLDBUILDING}/${f}`], status: 'invalid-name', note: `${WORLDBUILDING}/${f} can't be ingested: ${RENAME}.` }),
   );
+  sources.push(...listFacts(status));
   // Its file was renamed or deleted: still listed, or nothing else could start
   if (open && !sources.some(s => s.id === open)) {
     const files = sourceFiles(open);
@@ -245,6 +261,7 @@ export function sourceFiles(id: string): string[] {
   const kind = kindOf(id);
   if (kind === 'session') return [sessionFile(id)];
   if (kind === 'interlude') return [interludeFile(id)];
+  if (kind === 'facts') return [factsFile(id)];
   if (kind === 'design') return [designFile(id)];
   return worldbuildingFiles().initial.map(f => `${WORLDBUILDING}/${f}`);
 }
@@ -271,6 +288,8 @@ export function canStart(id: string): { ok: true } | { ok: false; reason: string
     if (missing) return { ok: false, reason: `ingest ${missing.id} first` };
     if (after > Math.max(0, ...sessions.map(s => sessionNumber(s.id)))) return { ok: false, reason: `save the recap of session ${after} first` };
   }
+  // Each group's facts have their dates: none waits for another's
+  if (source.kind === 'facts') return { ok: true };
   const queue = sources.filter(s => queueOf(s) === queueOf(source) && s.status !== 'invalid-name');
   const earlier = queue.slice(0, queue.indexOf(source)).find(s => s.status !== 'ingested');
   if (earlier) return { ok: false, reason: `ingest ${earlier.id} first` };
@@ -286,6 +305,7 @@ export function fallbackLogLine(id: string): string {
     const where = 'after' in info ? `${info.date} | session-${String(info.after).padStart(2, '0')}` : 'unknown date | unknown session';
     return `## [${where}] interlude — applied from the app (${interludeFile(id)})`;
   }
+  if (kind === 'facts') return `## [world] facts — applied from the app (${factsFile(id)})`;
   return `## [design] design — applied from the app (${kind === 'design' ? designFile(id) : `${WORLDBUILDING}/`})`;
 }
 
@@ -294,5 +314,6 @@ export function terminalCommand(id: string): string {
   const kind = kindOf(id);
   if (kind === 'session') return `claude "ingest ${sessionFile(id)}"`;
   if (kind === 'interlude') return `claude "interlude ingest of ${interludeFile(id)}"`;
+  if (kind === 'facts') return `claude "ingest into this world the facts of ${factsFile(id)}, with every page pg_known: false"`;
   return `claude "design ingest of ${kind === 'design' ? designFile(id) : WORLDBUILDING}"`;
 }

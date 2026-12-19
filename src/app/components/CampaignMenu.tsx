@@ -143,6 +143,12 @@ export default function CampaignMenu({ info, onManage }: CampaignMenuProps) {
             <span className="campaign-menu-check" aria-hidden="true">✎</span>
             Ingest
           </Link>
+          {info.joinsWorld && (
+            <Link href="/world/bring" role="menuitem" className="campaign-menu-action campaign-menu-link">
+              <span className="campaign-menu-check" aria-hidden="true">🌍</span>
+              Bring to the world
+            </Link>
+          )}
           <button type="button" role="menuitem" className="campaign-menu-action" onClick={() => manage('list')}>
             <span className="campaign-menu-check" aria-hidden="true" />
             Manage worlds and campaigns…

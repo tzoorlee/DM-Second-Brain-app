@@ -165,7 +165,7 @@ export default function IngestPage() {
         ) : (
           <section className="studio-draft" aria-label="Material">
             <div className="studio-draft-header">
-              <h2>{session?.kind === 'session' ? 'Recap' : session?.kind === 'interlude' ? 'Interlude' : 'Design material'}</h2>
+              <h2>{session?.kind === 'session' ? 'Recap' : session?.kind === 'interlude' ? 'Interlude' : session?.kind === 'facts' ? 'Facts' : 'Design material'}</h2>
               <span className="studio-draft-file">
                 {session && session.files.length > 1 ? `raw/worldbuilding/ · ${session.files.length} files` : session?.files[0]}
               </span>

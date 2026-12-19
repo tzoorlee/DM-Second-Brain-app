@@ -1,6 +1,6 @@
 # World, campaign, session: part 2, what was played goes to the world
 
-Status: waiting for Fabio's approval. Follows
+Status: approved by Fabio on 2026-12-19. Follows
 [part 1](2026-12-19-world-campaign-design.md).
 
 ## Why

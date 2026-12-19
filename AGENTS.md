@@ -23,7 +23,10 @@ own vault in `world/` and its campaigns, whole vaults, in `campaigns/<id>/`. A w
 every route that answers in player mode asks `hiddenFromPlayers()` first, and its ingest writes only
 `pg_known: false`. A campaign follows its world through `world-link.ts` and `world-maps.ts`: they only read the
 world, what arrives is always hidden from players, and what the campaign changed, or its players know, is replaced
-only when the DM says so. `.dm-second-brain/world/` and `world.json` (what it last took) are DM only, never read by the AI. `calendar.md` (`calendar-format.ts`) is a file format, in English whatever the
+only when the DM says so. `.dm-second-brain/world/` and `world.json` (what it last took) are DM only, never read by the AI.
+What was played reaches the world only as facts the DM chose (`world-facts.ts`), through `raw/facts/` and an ingest of the
+world: their English labels are a file format. The recaps never leave their campaign, and one that stands alone (`alone` in
+`world.json`) offers none. Pages and maps that facts changed wait in the other campaigns (`world-batches.ts`). `calendar.md` (`calendar-format.ts`) is a file format, in English whatever the
 campaign's language; the order of its months is what lets two dates be compared.
 
 Session plans (`output/session-NN-plan.md`) are DM-only and not canon: `/api/plan` answers

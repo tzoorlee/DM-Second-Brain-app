@@ -1,11 +1,12 @@
 import fs from 'fs';
 import path from 'path';
 import { CampaignError } from './campaign-error';
-import { fallbackLogLine, INGEST_DIR, isSourceIngested } from './ingest-sources';
+import { fallbackLogLine, INGEST_DIR, isSourceIngested, kindOf, sourceFiles } from './ingest-sources';
 import { Change, IngestState, readReal, readStaged, realFile, saveIngest } from './ingest-state';
 import { WIKILINK } from './links';
 import { writeFileAtomic } from './studio-steps';
 import { getCampaignRoot } from './vault';
+import { afterFactsApplied, beforeFactsApplied } from './world-batches';
 
 // The DM's review of the staged changes, and apply: the one place the ingest writes wiki/.
 
@@ -82,7 +83,7 @@ export function applyIngest(
   s: IngestState,
   keepTheirs: string[] = [],
   takeAgent: string[] = [],
-): { written: string[]; moved: { from: string; to: string }[] } {
+): { written: string[]; moved: { from: string; to: string }[]; notes: string[] } {
   inReview(s);
   const unresolved = conflicts(s).filter(p => !keepTheirs.includes(p) && !takeAgent.includes(p));
   if (unresolved.length) {
@@ -90,6 +91,14 @@ export function applyIngest(
   }
   for (const c of s.changes) if (keepTheirs.includes(c.path)) c.review = 'rejected';
 
+  const facts = kindOf(s.id) === 'facts';
+  if (facts) {
+    if (!fs.existsSync(path.join(getCampaignRoot(), sourceFiles(s.id)[0]))) throw new CampaignError('The file of these facts is gone: discard this ingest.', 409);
+    beforeFactsApplied(s.id, s.changes.filter(c => c.review === 'approved').flatMap(c => {
+      const content = readStaged(s, c.path);
+      return content === null ? [] : [{ path: c.path, content }];
+    }));
+  }
   const written: string[] = [];
   const moved: { from: string; to: string }[] = [];
   for (const c of s.changes.filter(c => c.review === 'approved')) {
@@ -116,5 +125,5 @@ export function applyIngest(
   fs.rmSync(path.join(getCampaignRoot(), INGEST_DIR, s.id, 'staged'), { recursive: true, force: true });
   s.phase = 'applied';
   saveIngest(s);
-  return { written, moved };
+  return { written, moved, notes: facts ? afterFactsApplied(s.id) : [] };
 }

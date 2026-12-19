@@ -20,7 +20,7 @@ import {
 } from './vault';
 import { setField } from './worldbible';
 import { isSourceIngested } from './ingest-sources';
-import { followWorld } from './world-link';
+import { followWorld, openWorld, standAlone } from './world-link';
 import { downloadTemplateArchive, extractTemplate } from './template';
 
 import { CampaignError } from './campaign-error';
@@ -53,6 +53,8 @@ export interface CampaignsInfo {
   active: ActiveVault | null;
   activeTitle: string | null;
   worldTitle: string | null;
+  // What happens in the campaign that is open can go to its world
+  joinsWorld: boolean;
   worlds: WorldSummary[];
   // The campaigns with no world
   campaigns: CampaignSummary[];
@@ -190,6 +192,15 @@ export function openVault(active: ActiveVault): void {
 
 export const setActiveCampaign = (id: string): void => openVault({ world: null, campaign: id });
 
+function joinsWorld(): boolean {
+  try {
+    return getVaultStatus().ok && openWorld()?.alone === false;
+  } catch {
+    // Its link to the world can't be read: the world's page says so
+    return false;
+  }
+}
+
 export function getCampaignsInfo(): CampaignsInfo {
   const mode = getVaultMode();
   const status = getVaultStatus();
@@ -201,6 +212,7 @@ export function getCampaignsInfo(): CampaignsInfo {
     active,
     activeTitle: !status.ok ? null : active?.campaign === null ? world!.title : getCampaignTitle(status.root),
     worldTitle: world?.title ?? null,
+    joinsWorld: joinsWorld(),
     worlds,
     campaigns: listCampaigns(),
   };
@@ -220,6 +232,8 @@ export interface CreateOptions {
   // Id of the world the campaign is set in. Without one it stands alone, as all did before
   // worlds: the app no longer offers it.
   world?: string;
+  // Nothing that happens in it will ever go to the world: a one-shot, a trial
+  alone?: boolean;
 }
 
 // The name as typed, tidied, and the id of its folder in `dir`
@@ -301,6 +315,7 @@ export async function createCampaign(
     const rules = path.join(root, 'raw', 'house-rules.md');
     if (fs.existsSync(rules)) fs.copyFileSync(rules, path.join(tmp, 'raw', 'house-rules.md'));
     followWorld({ world: root, campaign: tmp, title: world.title }, true);
+    if (options.alone) standAlone(tmp);
   });
   writeActive(dir, world ? { world: world.id, campaign: id } : { world: null, campaign: id });
   return { id };

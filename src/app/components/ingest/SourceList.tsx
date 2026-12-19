@@ -49,8 +49,10 @@ function Group({ title, sources, current, onSelect, empty }: SourceListProps & {
 
 // Sessions, interludes and design material, each its own queue
 export default function SourceList({ sources, current, onSelect }: SourceListProps) {
+  const facts = sources.filter(s => s.kind === 'facts');
   return (
     <nav className="studio-steps" aria-label="What to ingest">
+      {facts.length > 0 && <Group title="Facts from campaigns" sources={facts} current={current} onSelect={onSelect} empty="" />}
       <Group
         title="Sessions"
         sources={sources.filter(s => s.kind === 'session')}

@@ -84,6 +84,8 @@ export interface StudioModel {
   proposeDungeonPlan(system: string, prompt: string): Promise<unknown>;
   // What a place's page names and its map lacks, to be checked: see map-check-ai.ts
   findMissing(system: string, prompt: string): Promise<{ name: string; quote: string; why: string }[]>;
+  // What happened in play that can go to the world, to be checked: see world-facts.ts
+  findFacts(system: string, prompt: string): Promise<{ date: string; text: string; pages: string[] }[]>;
   available(): Promise<boolean>;
 }
 
@@ -525,6 +527,8 @@ const DrawingSchema = z.object({ generator: z.string(), people: z.number().nulla
 
 const MissingSchema = z.object({ missing: z.array(z.object({ name: z.string(), quote: z.string(), why: z.string() })) });
 
+const FactsSchema = z.object({ facts: z.array(z.object({ date: z.string(), text: z.string(), pages: z.array(z.string()) })) });
+
 const point = z.object({ x: z.number(), y: z.number() });
 const why = { guess: z.boolean(), reason: z.string() };
 const GeographyIdeaSchema = z.object({
@@ -686,6 +690,21 @@ export function createAnthropicModel(mode: StudioMode = 'setup'): StudioModel {
       // Not an empty list: the map would count as checked
       if (!response.parsed_output) throw new Error(`The model gave no answer about the map (${response.stop_reason}).`);
       return response.parsed_output.missing;
+    },
+    async findFacts(system, prompt) {
+      const response = await api().beta.messages.parse({
+        model: name,
+        max_tokens: 16000,
+        betas: [FALLBACK_BETA],
+        fallbacks: 'default',
+        thinking: { type: 'adaptive' },
+        system,
+        messages: [{ role: 'user', content: prompt }],
+        output_config: { format: betaZodOutputFormat(FactsSchema) },
+      });
+      // Not an empty list: the sessions would count as read
+      if (!response.parsed_output) throw new Error(`The model gave no answer about the facts (${response.stop_reason}).`);
+      return response.parsed_output.facts;
     },
     async proposeGeography(system, prompt) {
       // Streamed: a whole region is a long answer

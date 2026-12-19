@@ -3,7 +3,9 @@ import fs from 'fs';
 import path from 'path';
 import { CampaignError } from './campaign-error';
 import { downloadCapped, extractArchive } from './download';
+import { loadStep, saveStep } from './studio-state';
 import { resolveInCampaign, WORLD_BIBLE, writeFileAtomic } from './studio-steps';
+import { getCampaignRoot } from './vault';
 import { setField } from './worldbible';
 
 export type SrdEdition = '5.1' | '5.2.1';
@@ -65,7 +67,10 @@ export async function downloadSrd(
   download: (url: string) => Promise<Buffer> = url => downloadCapped(url, MAX_SRD_BYTES, 'SRD'),
 ): Promise<{ files: number }> {
   const source = SRD_SOURCES[edition];
+  const root = getCampaignRoot();
   const archive = await download(`https://codeload.github.com/${source.repo}/tar.gz/${source.commit}`);
+  // The DM may have opened another campaign during the download
+  if (getCampaignRoot() !== root) throw new CampaignError('Another campaign was opened during the download: nothing was changed.', 409);
 
   const id = crypto.randomBytes(4).toString('hex');
   const srdDir = path.dirname(resolveInCampaign('raw/srd/README.md'));
@@ -104,3 +109,13 @@ export async function downloadSrd(
 export function setNoSrd(): void {
   setRulesEdition('none');
 }
+
+// The table's choice, as the Studio's step 6 and a new world record it
+export async function chooseRules(choice: SrdEdition | 'none', download?: (url: string) => Promise<Buffer>): Promise<{ files: number }> {
+  const files = choice === 'none' ? 0 : (await downloadSrd(choice, download)).files;
+  if (choice === 'none') setNoSrd();
+  saveStep({ ...loadStep(6), status: 'approved' });
+  return { files };
+}
+
+export const isRules = (value: unknown): value is SrdEdition | 'none' => value === '5.1' || value === '5.2.1' || value === 'none';

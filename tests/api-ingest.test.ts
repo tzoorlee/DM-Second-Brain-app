@@ -47,6 +47,9 @@ const fake: StudioModel = {
   async proposeDungeonPlan() {
     return null;
   },
+  async findFacts() {
+    return [];
+  },
   async findMissing() {
     return [];
   },
@@ -110,7 +113,7 @@ describe('Ingest API', () => {
     const approved = await (await putIngest(json('PUT', { approveAll: true }), ctx(ID))).json();
     expect(approved.changes[0].review).toBe('approved');
     const applied = await (await apply(json('POST', {}), ctx(ID))).json();
-    expect(applied).toEqual({ written: ['npcs/varn.md'], moved: [] });
+    expect(applied).toEqual({ written: ['npcs/varn.md'], moved: [], notes: [] });
     expect(fs.existsSync(path.join(root, 'wiki', 'npcs', 'varn.md'))).toBe(true);
     expect((await (await overview()).json()).sources[0].status).toBe('ingested');
   });

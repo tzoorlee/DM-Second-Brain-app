@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import type Anthropic from '@anthropic-ai/sdk';
-import { INGEST_DIR, isSourceId, sourceFiles } from './ingest-sources';
+import { INGEST_DIR, isSourceId, kindOf, sourceFiles } from './ingest-sources';
 import { writeFileAtomic } from './studio-steps';
 import { getCampaignRoot } from './vault';
 
@@ -174,4 +174,6 @@ export function discardIngest(s: IngestState): void {
   fs.rmSync(stagedDir(s.id), { recursive: true, force: true });
   s.phase = 'discarded';
   saveIngest(s);
+  // Facts go back to their campaign, which still has them
+  if (kindOf(s.id) === 'facts') fs.rmSync(path.join(getCampaignRoot(), sourceFiles(s.id)[0]), { force: true });
 }
