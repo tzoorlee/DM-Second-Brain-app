@@ -232,6 +232,11 @@ h1, h2, h3, h4, h5, h6 {
   padding: 1px 8px;
 }
 
+/* The browser's blue and purple can't be read on a dark background. No weight: any class wins. */
+:where(a) {
+  color: var(--accent-gold);
+}
+
 /* Text fields already show a focus glow */
 button:focus-visible,
 a:focus-visible {
@@ -1182,6 +1187,12 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
   gap: 8px;
   font-size: 13px;
   color: var(--text-primary);
+}
+
+.studio-checklist input {
+  width: auto;
+  flex: none;
+  margin-top: 3px;
 }
 
 .studio-proposal {
@@ -3028,11 +3039,6 @@ button.city-label.dungeon-room:hover {
   color: var(--text-primary);
   font-weight: 600;
   text-decoration: none;
-}
-
-/* A link in the text of the side panel */
-.atlas-side .atlas-hint a {
-  color: var(--accent-gold);
 }
 
 /* Names ready to use: the box above the notes at the table, and the stock in the Studio */

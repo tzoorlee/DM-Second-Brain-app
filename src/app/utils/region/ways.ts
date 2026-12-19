@@ -27,14 +27,23 @@ export interface Bridge {
 // Wider towards the mouth: `t` from 0 to 1
 export const riverWidth = (t: number) => 2 + 7.5 * Math.pow(t, 0.8);
 
+// The area of the water a line's end is in, or reaches
+export function waterAt(layout: Layout, end: Point): number | null {
+  const { top, isWater } = layout;
+  if (isWater(top(end))) return top(end);
+  return nearWater(layout, end)?.water ?? null;
+}
+
 // The nearest water to a point close to it, if it isn't in the water already
-function waterNear({ top, isWater }: Layout, end: Point): Point | null {
+const waterNear = (layout: Layout, end: Point): Point | null => nearWater(layout, end)?.at ?? null;
+
+function nearWater({ top, isWater }: Layout, end: Point): { at: Point; water: number } | null {
   if (top(end) === OUTSIDE || isWater(top(end))) return null;
   for (let reach = 10; reach <= 100; reach += 10) {
     for (let turn = 0; turn < 24; turn++) {
       const angle = (turn * Math.PI) / 12;
       const at = (r: number): Point => [end[0] + Math.cos(angle) * r, end[1] + Math.sin(angle) * r];
-      if (isWater(top(at(reach)))) return at(reach + 12);
+      if (isWater(top(at(reach)))) return { at: at(reach + 12), water: top(at(reach)) };
     }
   }
   return null;

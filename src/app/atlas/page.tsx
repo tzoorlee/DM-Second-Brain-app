@@ -92,7 +92,7 @@ function Atlas() {
   const [playersInterior, setPlayersInterior] = useState<InteriorPlan | null>(null);
   // The same for a dungeon; and, at the table, the open dungeon map's plan, what the party
   // found, and the room clicked
-  const dungeons = useDungeon();
+  const dungeons = useDungeon(answer?.atlas.language);
   const [playersDungeon, setPlayersDungeon] = useState<Seen | null>(null);
   const [table, setTable] = useState<{ id: string; v: number; plan: DungeonPlan; play: DungeonPlay } | null>(null);
   const [room, setRoom] = useState<string | null>(null);
@@ -455,7 +455,7 @@ function Atlas() {
     if (empty) {
       if (choice.what === 'region') openLand({ id: map.id, name: map.name, place: map.place });
       else if (choice.what === 'building') openInterior(map, null, defaultInterior(choice.kind, newSeed(), interiors.language));
-      else if (choice.what === 'dungeon') openDungeon(map, null, defaultDungeon(choice.theme === 'any' ? THEMES_OF[choice.style][0] : choice.theme, newSeed(), choice.style));
+      else if (choice.what === 'dungeon') openDungeon(map, null, defaultDungeon(choice.theme === 'any' ? THEMES_OF[choice.style][0] : choice.theme, newSeed(), choice.style, dungeons.language));
       else openCity(map, null, choice.what === 'castle' ? 'castle' : 'medium');
       return;
     }

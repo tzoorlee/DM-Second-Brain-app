@@ -216,11 +216,11 @@ describe('the stock', () => {
     });
 
     it('gives the session and the editors the campaign’s language', async () => {
-      expect(await (await sessionRoute()).json()).toEqual({ nextSessionNum: 1, title: 'Sessione 01 — Senza titolo' });
+      expect(await (await sessionRoute()).json()).toEqual({ nextSessionNum: 1, language: 'it', vault: namesView().vault, title: 'Sessione 01 — Senza titolo' });
       expect(atlasView('dm').language).toBe('it');
       expect(atlasView('player')).not.toHaveProperty('language');
       put(at('le-brume', 'raw/world-bible.md'), '## Campaign\n- **Output language**: English\n');
-      expect(await (await sessionRoute()).json()).toEqual({ nextSessionNum: 1, title: 'Session 01 — Untitled' });
+      expect(await (await sessionRoute()).json()).toEqual({ nextSessionNum: 1, language: 'en', vault: namesView().vault, title: 'Session 01 — Untitled' });
     });
 
     it('answers the DM only', async () => {

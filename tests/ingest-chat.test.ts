@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bubblesOf, canContinue } from '../src/app/components/ingest/IngestChat';
+import { START_MESSAGE } from '../src/app/i18n/source-title';
 import { idForItemFile, pickSource } from '../src/app/components/ingest/api';
 
 const view = (phase: string, last: 'user' | 'assistant') => ({ phase, messages: [{ role: last, content: 'x' }] }) as never;
@@ -19,6 +20,15 @@ describe('Ingest chat', () => {
       ],
     } as never;
     expect(bubblesOf(v)).toEqual([{ who: 'staged', text: 'npcs/ok.md' }]);
+  });
+
+  it('shows its own words in place of the instructions an ingest starts with', () => {
+    const start = { role: 'user', content: 'Ingest raw/sessions/session-01.md. Rules: ...' };
+    const own = { who: 'dm', text: START_MESSAGE };
+    expect(bubblesOf({ messages: [start, { role: 'assistant', content: 'Ecco.' }, { role: 'user', content: 'Sì.' }] } as never)).toEqual([own, { who: 'ai', text: 'Ecco.' }, { who: 'dm', text: 'Sì.' }]);
+    // The agent never answered: what came after is kept
+    const again = { role: 'user', content: [{ type: 'text', text: start.content }, { type: 'text', text: 'Continue where you left off.' }] };
+    expect(bubblesOf({ messages: [again] } as never)).toEqual([own, { who: 'dm', text: 'Continue where you left off.' }]);
   });
 
   it('offers Continue while working, and in the discussion when the agent owes an answer or failed', () => {

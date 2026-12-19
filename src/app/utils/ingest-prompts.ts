@@ -59,7 +59,7 @@ ${WORLD_INGEST}
 Rules for this ingest:
 - Write only what the facts say, on the pages they name and on those they plainly change. They are established: it is history, not design. New pages have canon_status: established, and first_seen and last_updated: design.
 - Each fact goes in the History / Chronology of its pages with its date as written, in the order of the world's calendar (raw/worldbuilding/calendar.md or world/calendar.md lists the months). The current state of a page changes only if nothing later already in the world says otherwise: an old fact can be just history.
-- The people who did it are "a group of adventurers", or what the fact calls them. No page for them.
+- The people who did it are "a group of adventurers", said in the output language, or what the fact calls them. No page for them.
 - What ordinary people of the world would not know (who was behind it, what was found in a closed place) goes under "## Secrets (DM only)".
 - Never choose between two versions. Where a fact and the world disagree, because of another campaign or of the design, list it first, with both texts and dates, and ask. Until the DM answers, the world's text stays.
 - "**Map**" lines are the app's: it brings those maps by itself. Say nothing about them.
@@ -72,12 +72,12 @@ const newsMessage = (file: string, latest: number) => `Ingest ${file}: dated fac
 
 Rules for this ingest:
 - The player characters were elsewhere and know nothing of them yet. Every fact is hidden:
-  - on a page the players know, write it only under "## Secrets (DM only)", the last section, with its date. All the rest of that page, title and frontmatter too, stays word for word as it is (the app refuses it otherwise). When the fact changes the page's state or its status, say so in the Secrets;
+  - on a page the players know, write it only under "## Secrets (DM only)", the last section, with its date. All the rest of that page, title and frontmatter too, stays word for word as it is (the app refuses it otherwise). When the fact changes the page's state or its status, say so in the Secrets. If the DM says the players know it already, answer in the discussion that this ingest still writes it in the Secrets, and that it becomes public when a session's recap tells it, or when the DM edits the page: never promise to write it in the public text;
   - on a page they don't know, update its current state and its History / Chronology, with the date as written, in the order of the world's calendar. It stays pg_known: false.
 - "Pages" names the pages each fact is about, by file name. Where this campaign has no page with that name, create it with exactly that file name, in the folder of its type, with canon_status: established and pg_known: false. Create other pages only for someone or something a fact names and the DM will need.
 - Write only what the facts say. What this campaign's own wiki says stays true: where a fact disagrees with it, list it first, with both texts and dates, and ask. Until the DM answers, this campaign's text stays.
 - Some pages the players don't know may hold a fact already: they came with the world's own text. Leave those as they are, and don't ask about them. A chronology entry has the date alone, with no session.
-- The people who did it are "a group of adventurers", or what the fact calls them: never this campaign's player characters.${latest ? `\n- last_updated on the hidden pages you touch is session-${String(latest).padStart(2, '0')}, the last session.` : ''}
+- The people who did it are "a group of adventurers", said in the output language, or what the fact calls them: never this campaign's player characters.${latest ? `\n- last_updated on the hidden pages you touch is session-${String(latest).padStart(2, '0')}, the last session.` : ''}
 - In index.md add only lines for new pages. The log entry is exactly "## [world] facts — <title> (${file})".
 
 In the discussion: for each fact, the pages you will create or touch and whether the players know them; the contradictions; then your questions.`;
@@ -120,6 +120,7 @@ A place's or a person's name is one of the things they may not have learned. Whe
 Rules for this design ingest:
 - Every page you create is born with canon_status: prepared and first_seen: design (the app refuses new pages without them).
 ${world ? WORLD_KNOWN : CAMPAIGN_KNOWN}
+- The text outside the Secrets is what the players read the day the page is opened. A tie that is itself a secret (who leads a hidden faction or belongs to it, who works for whom) goes only in the Secrets of both pages, and never in lists such as Key Members or Inhabitants.
 - Do not date events as having happened: this is design, not history.
 - world/calendar.md: when raw/worldbuilding/calendar.md lists months, copy its "## Months" section there word for word, heading included, in English: the app reads it (and refuses the page otherwise). A festival in that list is a day of its own between two months: it belongs to neither, and it has no number. Say so once, outside that section, with the era, the year and the weekdays. With no such file, when the world-bible or the design describes the world's own calendar, write that one instead of the template's; otherwise leave the page as it is.
 - Do not write any part that contradicts an established page${inWorld?.when && source.kind === 'design-initial' ? ', unless raw/worldbuilding/when.md says so' : ''}: list it in the discussion and again in the finish summary.

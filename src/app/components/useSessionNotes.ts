@@ -1,7 +1,8 @@
 'use client';
 
 import { SetStateAction, useCallback, useEffect, useState } from 'react';
-import { DRAFT_KEY, readDraft } from '../utils/session-notes';
+import type { CampaignLanguage } from '../utils/campaign-language';
+import { draftKey, readDraft, takeDraft } from '../utils/session-notes';
 
 interface Draft {
   title: string;
@@ -11,12 +12,12 @@ interface Draft {
   local: boolean;
 }
 
-const stored = () => {
+const stored = (vault: string) => {
   try {
-    return localStorage.getItem(DRAFT_KEY);
+    return takeDraft(localStorage, vault);
   } catch {
     // Storage can be unavailable (private window, blocked site data)
-    return null;
+    return { title: '', notes: '' };
   }
 };
 
@@ -27,17 +28,29 @@ export function useSessionNotes(ready: boolean, onSaved?: () => void) {
   const [draft, setDraft] = useState<Draft>({ title: '', notes: '', local: false });
   // The number the next recap will get; null until known
   const [sessionNum, setSessionNum] = useState<number | null>(null);
+  // The campaign these notes are for; null until known
+  const [vault, setVault] = useState<string | null>(null);
+  // The campaign's, for what the app writes in the notes
+  const [language, setLanguage] = useState<CampaignLanguage>('en');
   const [status, setStatus] = useState<{ type: 'success' | 'error' | null; message: string }>({ type: null, message: '' });
   const [saving, setSaving] = useState(false);
   // After a recap is saved, the way to turn it into wiki pages
   const [saved, setSaved] = useState(false);
 
-  const loadSessionNum = useCallback(async (keepTitle?: string) => {
+  // `restore`: with the draft kept for this campaign. Notes already typed stay, below it.
+  const loadSessionNum = useCallback(async (restore = false) => {
     try {
       const data = await (await fetch('/api/session')).json();
       if (!data.nextSessionNum) return;
       setSessionNum(data.nextSessionNum);
-      setDraft(d => ({ ...d, title: keepTitle || data.title }));
+      setLanguage(data.language);
+      setVault(data.vault);
+      const kept = restore ? stored(data.vault) : { title: '', notes: '' };
+      setDraft(d => ({
+        title: kept.title || data.title,
+        notes: kept.notes && d.notes ? `${kept.notes.trimEnd()}\n${d.notes}` : kept.notes || d.notes,
+        local: d.local,
+      }));
     } catch (e: unknown) {
       console.error('Failed to load next session number', e);
     }
@@ -46,35 +59,31 @@ export function useSessionNotes(ready: boolean, onSaved?: () => void) {
   // Restore any draft, then load the next session number
   useEffect(() => {
     if (!ready) return;
-    const init = async () => {
-      const { title, notes } = readDraft(stored());
-      if (notes) setDraft({ title, notes, local: false });
-      await loadSessionNum(notes ? title : undefined);
-    };
+    const init = async () => loadSessionNum(true);
     init();
   }, [ready, loadSessionNum]);
 
   // Keep the draft in this browser while notes are unsaved
   useEffect(() => {
-    if (!draft.local) return;
+    if (!draft.local || vault === null) return;
     try {
-      if (draft.notes.trim()) localStorage.setItem(DRAFT_KEY, JSON.stringify({ title: draft.title, notes: draft.notes }));
-      else localStorage.removeItem(DRAFT_KEY);
+      if (draft.notes.trim()) localStorage.setItem(draftKey(vault), JSON.stringify({ title: draft.title, notes: draft.notes }));
+      else localStorage.removeItem(draftKey(vault));
     } catch {
       // Storage can be unavailable
     }
-  }, [draft]);
+  }, [draft, vault]);
 
   // Another tab changed the notes, or saved the recap
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key !== DRAFT_KEY) return;
+      if (vault === null || e.key !== draftKey(vault)) return;
       setDraft({ ...readDraft(e.newValue), local: false });
       if (e.newValue === null) loadSessionNum();
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, [loadSessionNum]);
+  }, [loadSessionNum, vault]);
 
   const setTitle = (title: string) => setDraft(d => ({ ...d, title, local: true }));
   const setNotes = (next: SetStateAction<string>) =>
@@ -91,7 +100,7 @@ export function useSessionNotes(ready: boolean, onSaved?: () => void) {
       const res = await fetch('/api/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: draft.title, content: draft.notes }),
+        body: JSON.stringify({ title: draft.title, content: draft.notes, ...(vault === null ? {} : { vault }) }),
       });
       const data = await res.json();
       if (data.success) {
@@ -111,7 +120,7 @@ export function useSessionNotes(ready: boolean, onSaved?: () => void) {
     }
   };
 
-  return { title: draft.title, setTitle, notes: draft.notes, setNotes, sessionNum, saving, saved, status, save };
+  return { title: draft.title, setTitle, notes: draft.notes, setNotes, sessionNum, language, saving, saved, status, save };
 }
 
 export type SessionNotes = ReturnType<typeof useSessionNotes>;

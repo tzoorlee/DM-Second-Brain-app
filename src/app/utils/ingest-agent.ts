@@ -9,8 +9,9 @@ import { runTool, toolsFor } from './ingest-tools';
 import { planForIngest } from './plan-format';
 import { readPlan } from './session-plan';
 import { spacedText, StudioModel } from './studio-ai';
-import { WHEN_STEP, writeFileAtomic } from './studio-steps';
+import { isPlaceholder, WHEN_STEP, writeFileAtomic } from './studio-steps';
 import { getCampaignRoot, isWorldOpen, TEMPLATE_RELEASE, TEMPLATE_REPO, worldOf } from './vault';
+import { getField } from './worldbible';
 
 // The ingest agent: a Messages API loop over the app's own tools (ingest-tools.ts).
 // It discusses the session, then stages every change; the DM reviews them in ingest-apply.ts.
@@ -176,6 +177,13 @@ async function withLock(id: string, rawEmit: Emit, run: (emit: Emit) => Promise<
   }
 }
 
+// Said at the end of the first message too: all of it is in English, and the agent followed it
+function languageNote(): string {
+  const bible = path.join(getCampaignRoot(), 'raw/world-bible.md');
+  const language = fs.existsSync(bible) ? getField(fs.readFileSync(bible, 'utf-8'), 'Campaign', 'Output language') : null;
+  return !isPlaceholder(language) ? `\n\nThe campaign's output language is ${language}: the discussion, your questions and the summary are in it too, whatever the language of these instructions.` : '';
+}
+
 export async function startIngest(id: string, model: StudioModel, emit: Emit): Promise<void> {
   const check = canStart(id);
   if (!check.ok) {
@@ -185,7 +193,7 @@ export async function startIngest(id: string, model: StudioModel, emit: Emit): P
   await withLock(id, emit, async emit => {
     const s = newIngest(id);
     const plan = kindOf(id) === 'session' ? readPlan(Number(id.slice('session-'.length))) : null;
-    addUserText(s.messages, startMessage(getSource(id)!, plan && planForIngest(plan), isWorldOpen(), worldOf() && { when: fs.existsSync(path.join(getCampaignRoot(), WHEN_STEP.file!)) }));
+    addUserText(s.messages, startMessage(getSource(id)!, plan && planForIngest(plan), isWorldOpen(), worldOf() && { when: fs.existsSync(path.join(getCampaignRoot(), WHEN_STEP.file!)) }) + languageNote());
     saveIngest(s);
     await exchange(s, model, emit);
   });

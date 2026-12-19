@@ -31,8 +31,11 @@ export function appNote(t: (text: string, values?: Record<string, string>) => st
   return text;
 }
 
-// In the ingest's chat the app writes two messages for the DM. What the DM wrote stays as it is.
-const SENT = ['Proceed: make all the changes now, then call finish.', 'Continue where you left off.'];
+// In place of the instructions an ingest starts with
+export const START_MESSAGE = 'Read the material, then tell me what you found and what you need to know.';
+
+// In the ingest's chat the app writes these messages for the DM. What the DM wrote stays as it is.
+const SENT = [START_MESSAGE, 'Proceed: make all the changes now, then call finish.', 'Continue where you left off.'];
 export function sentText(t: (text: string) => string, text: string): string {
   const own = SENT.find(m => text === m || text.endsWith(`\n\n${m}`));
   return own ? text.slice(0, -own.length) + t(own) : text;

@@ -55,6 +55,23 @@ describe('What players see', () => {
     expect(stage('session-01')).toEqual([]);
   });
 
+  it('says when a design ingest hides a page, and nothing in a world, which has no players', () => {
+    writePage(root, 'npcs/a.md', { type: 'npc', pg_known: true }, '# a');
+    const hide = () => {
+      const s = newIngest('design-initial');
+      readWikiPage(s, 'npcs/a.md');
+      stagePage(s, 'npcs/a.md', md('pg_known: false'));
+      return highlights(s);
+    };
+    expect(hide()).toEqual({ 'npcs/a.md': 'Players will no longer see this page' });
+    const world = path.join(path.dirname(root), 'w', 'world');
+    fs.mkdirSync(path.dirname(world));
+    fs.renameSync(root, world);
+    fs.writeFileSync(path.join(path.dirname(world), 'dm-second-brain-world.json'), '{}');
+    process.env.VAULT_PATH = world;
+    expect(hide()).toEqual({});
+  });
+
   it('says what to check first in a session: what opens up, secrets that moved, new statuses', () => {
     const secret = '\n\n## Secrets (DM only)\n\n- A spy.\n- Old.';
     const page = (front: string, body: string) => `---\ntype: npc\n${front}\n---\n\n# X\n\n${body}\n`;

@@ -1,3 +1,4 @@
+import type { CampaignLanguage } from '../campaign-language';
 import { z } from 'zod';
 import { ROOM_SIZES } from '../interior/plan';
 import { MAX_SEED, newSeed } from '../watabou';
@@ -105,17 +106,44 @@ const USUAL: Record<DungeonStyle, Partial<Record<Theme, Spot[]>>> = {
 };
 
 const NAMES: Partial<Record<DungeonRoomKind, string>> = { 'guard-post': 'Guard post', 'throne-room': 'Throne room' };
-export const dungeonRoomName = (kind: DungeonRoomKind) => NAMES[kind] ?? kind[0].toUpperCase() + kind.slice(1);
+// A campaign written in Italian: the names are saved with the map
+const NOMI: Record<DungeonRoomKind, string> = {
+  entrance: 'Ingresso',
+  hall: 'Sala',
+  chamber: 'Camera',
+  crypt: 'Cripta',
+  tomb: 'Tomba',
+  shrine: 'Sacrario',
+  'guard-post': 'Posto di guardia',
+  barracks: 'Caserma',
+  cell: 'Cella',
+  storeroom: 'Dispensa',
+  armoury: 'Armeria',
+  treasury: 'Tesoreria',
+  'throne-room': 'Sala del trono',
+  cistern: 'Cisterna',
+  lair: 'Tana',
+  collapsed: 'Sala crollata',
+  cavern: 'Grotta',
+  lake: 'Lago',
+  fungus: 'Grotta dei funghi',
+  nest: 'Nido',
+  dig: 'Scavo',
+  camp: 'Accampamento',
+};
+export const dungeonRoomName = (kind: DungeonRoomKind, language: CampaignLanguage = 'en') => (language === 'it' ? NOMI[kind] : (NAMES[kind] ?? kind[0].toUpperCase() + kind.slice(1)));
 
 // For the DM who starts by hand: the theme's usual rooms, joined from the entrance
-export function defaultDungeon(theme: Theme, seed: number, style: DungeonStyle = THEMES_OF.built.includes(theme) ? 'built' : 'cave'): DungeonPlan {
+export function defaultDungeon(theme: Theme, seed: number, style: DungeonStyle = THEMES_OF.built.includes(theme) ? 'built' : 'cave', language: CampaignLanguage = 'en'): DungeonPlan {
   const own = THEMES_OF[style].includes(theme) ? theme : THEMES_OF[style][0];
   const seen = new Set<DungeonRoomKind>();
   // Two rooms never start with one name
   const nameOf = (kind: DungeonRoomKind) => {
     const again = seen.has(kind);
     seen.add(kind);
-    return again ? `Far ${dungeonRoomName(kind).toLowerCase()}` : dungeonRoomName(kind);
+    const name = dungeonRoomName(kind, language);
+    if (!again) return name;
+    return language === 'it' ? `${name} in fondo` : `Far ${name.toLowerCase()}`;
   };
   const rooms: DungeonRoom[] = USUAL[style][own]!.map(([kind, x, y, size], i) => ({
     id: `r${i + 1}`, kind, name: nameOf(kind), x, y, size, secret: false, entrance: i === 0, page: null, guess: true, reason: '',

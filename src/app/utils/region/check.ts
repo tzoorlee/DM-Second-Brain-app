@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { MAX_SEED, newSeed } from '../watabou';
-import { Area, AREA_KINDS, freeId, Geography, GROUNDS, Line, LINE_KINDS, MARKS, Place, placeKey } from './geography';
+import { Area, AREA_KINDS, freeId, Geography, GROUNDS, Line, LINE_KINDS, linePoints, MARKS, Place, placeKey, Point } from './geography';
+import { distance, HEIGHT, layOut, split, toPixels, WIDTH } from './ground';
+import { waterAt } from './ways';
 
 const MAX = { places: 100, areas: 60, points: 40, lines: 100, via: 30, km: 5000, reason: 300 };
 
@@ -133,10 +135,49 @@ export function forPlayers(g: Geography, isPublic: (page: string) => boolean): G
   // A line's end is a page, or a place with none, which everyone sees
   const reached = (end: string | null) => end === null || g.places.some(p => p.page === null && p.id === end) || isPublic(end);
   const plain = <T extends { guess: boolean; reason: string }>(item: T): T => ({ ...item, guess: false, reason: '' });
-  return {
+  const shown: Geography = {
     ...g,
     places: g.places.filter(p => seen(p.page)).map(plain),
     areas: g.areas.filter(a => seen(a.page)).map(plain),
     lines: g.lines.filter(l => seen(l.page) && reached(l.from) && reached(l.to)).map(plain),
   };
+  return { ...shown, lines: riversWithout(g, shown, a => !seen(a.page)) };
+}
+
+// A river that ends in a hidden lake would stop, wide, in the middle of nowhere, and tell where
+// the lake is. Players see one that springs there, when its other end leads to water they see,
+// to another river or off the map; else they don't see it.
+function riversWithout(full: Geography, shown: Geography, hidden: (area: Area) => boolean): Line[] {
+  const isRiver = (l: Line) => l.kind === 'river';
+  if (!shown.lines.some(isRiver) || !full.areas.some(a => hidden(a) && (a.kind === 'lake' || a.kind === 'sea'))) return shown.lines;
+  const [all, seen] = [layOut(full), layOut(shown)];
+  const trace = (l: Line) => split(linePoints(shown, l).map(toPixels), false);
+  const near = (rivers: { points: Point[] }[], end: Point) => rivers.some(r => r.points.some(p => distance(p, end) < 40));
+  const outOfSight = (end: Point) => {
+    const water = waterAt(all, end);
+    return water !== null && hidden(full.areas[water]) && waterAt(seen, end) === null;
+  };
+  // Drawn by hand, the edge of the map is never hit exactly
+  const atEdge = ([x, y]: Point) => Math.min(x, y, WIDTH - x, HEIGHT - y) < 30;
+  let rivers = shown.lines.filter(isRiver).map(line => {
+    const points = trace(line);
+    const ends: Point[] = [points[0], points[points.length - 1]];
+    return { line, points, ends, lost: ends.map(outOfSight) };
+  });
+  // One that flowed into a river left out is lost there too
+  for (;;) {
+    const whole = rivers.filter(r => !r.lost.includes(true));
+    const leads = (end: Point) => atEdge(end) || waterAt(seen, end) !== null || near(whole, end);
+    const out = rivers.filter(r => r.lost.includes(true) && !r.ends.some((end, i) => !r.lost[i] && leads(end)));
+    if (!out.length) break;
+    rivers = rivers.filter(r => !out.includes(r));
+    const meets = (river: (typeof rivers)[number], end: Point) => near(out, end) && !atEdge(end) && waterAt(seen, end) === null && !near(rivers.filter(r => r !== river), end);
+    rivers = rivers.map(r => ({ ...r, lost: r.ends.map((end, i) => r.lost[i] || meets(r, end)) }));
+  }
+  return shown.lines.flatMap(l => {
+    if (!isRiver(l)) return [l];
+    const river = rivers.find(r => r.line === l);
+    if (!river) return [];
+    return river.lost[1] ? [{ ...l, from: l.to, to: l.from, via: [...l.via].reverse() }] : [l];
+  });
 }

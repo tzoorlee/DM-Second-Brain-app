@@ -1465,6 +1465,7 @@ export const IT: Record<string, string> = {
   'From the world {name}': 'Dal mondo {name}',
   'From the campaign {name}': 'Dalla campagna {name}',
   '({name} is gone from the world: what it said is not known)': '({name} non è più nel mondo: non si sa che cosa diceva)',
+  'Read the material, then tell me what you found and what you need to know.': 'Leggi il materiale, poi dimmi che cosa hai trovato e che cosa ti serve sapere.',
   'Proceed: make all the changes now, then call finish.': 'Procedi: fai adesso tutte le modifiche, poi concludi.',
   'Continue where you left off.': 'Continua da dove eri rimasto.',
 

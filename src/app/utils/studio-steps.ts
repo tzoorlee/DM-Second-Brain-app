@@ -231,7 +231,7 @@ export function readStepContent(n: number): string {
 // The calendar dates are checked against: the world's, for a campaign set in one
 export const calendarText = () => readRel(worldOf() ? 'raw/setting/world/worldbuilding/calendar.md' : CALENDAR_FILE);
 
-const isPlaceholder = (value: string | null) => !value || value.startsWith('(');
+export const isPlaceholder = (value: string | null) => !value || value.startsWith('(');
 
 // Step 1 owns ## Campaign and ## Setting, but step 6 writes "Rules edition" and
 // "Keep as deviation" adds Deviations: a step-1 draft written before those must not undo them
