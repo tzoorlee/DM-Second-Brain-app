@@ -36,7 +36,7 @@ export default function WorldPage() {
   return (
     <div className="world-page">
       <header className="studio-header glass">
-        <Link href="/">← Dashboard</Link>
+        <Link href="/" className="studio-back">← Dashboard</Link>
         <h1>The world has changed</h1>
         <Where />
       </header>
@@ -46,9 +46,9 @@ export default function WorldPage() {
         <main className="glass world-changes">
           {error && <p className="studio-error" role="alert">{error}</p>}
           {news && news.world === null && <p>What is open is not a campaign set in a world, so there is nothing to follow.</p>}
-          {news?.waiting && <p role="note">An ingest is open: <Link href="/ingest">finish or discard it</Link> before taking anything from the world.</p>}
+          {news?.waiting && <p role="note">An ingest is open: <Link href="/ingest" className="link-button">finish or discard it</Link> before taking anything from the world.</p>}
           {news?.problems.map(p => <p key={p} role="note">{p}</p>)}
-          {news?.world && (
+          {news?.world && !(news.waiting && !news.changes.length) && (
             <p role="status">
               {news.changes.length ? `${countOf(news.changes.length, 'thing')} to decide. Your answer holds until the world changes it again.` : 'Nothing to decide: this campaign is up to date with its world.'}
             </p>
@@ -99,6 +99,7 @@ function Change({ change, locked, onSettled }: { change: WorldChange; locked: bo
       <p>
         {page || change.why === 'removed' ? WHY[change.why] : 'You showed, explored, locked or changed this map here, and it changed in the world.'}
         {page?.known && page.why === 'changed' && ' The players can read it.'}
+        {page?.known && ' If you take the world’s, they will read all of it but its Secrets: look at what would change here first.'}
       </p>
       {page && text === null && (
         <>

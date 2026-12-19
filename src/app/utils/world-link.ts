@@ -57,12 +57,20 @@ const fieldOf = (line: string) => PLAY_FIELDS.find(f => new RegExp(`^${f}[ \\t]*
 const keyOf = (text: string) =>
   lf(text).replace(FRONT, (_, yaml: string) => `---\n${yaml.split('\n').filter(l => !fieldOf(l)).join('\n')}\n---`).trimEnd();
 
-// The text with these play fields, whatever it said of them
+// The text with these play fields, whatever it said of them, each where it was
 function withFields(text: string, fields: Record<string, string>): string {
   const clean = lf(text);
   const yaml = FRONT.exec(clean)?.[1];
-  const lines = (yaml ?? '').split('\n').filter(l => l && !(fieldOf(l)! in fields));
-  const front = `---\n${[...lines, ...Object.values(fields)].join('\n')}\n---`;
+  const left = { ...fields };
+  const lines = (yaml ?? '').split('\n').flatMap(line => {
+    const field = fieldOf(line);
+    if (!line || (field && field in fields && !(field in left))) return [];
+    if (!field || !(field in left)) return [line];
+    const mine = left[field];
+    delete left[field];
+    return [mine];
+  });
+  const front = `---\n${[...lines, ...Object.values(left)].join('\n')}\n---`;
   return yaml === undefined ? `${front}\n\n${clean}` : clean.replace(FRONT, () => front);
 }
 

@@ -146,7 +146,7 @@ describe('when the world changes', () => {
     expect(followWorld(link).pages).toEqual([]);
     expect(change(NERINA)).toMatchObject({ why: 'known', known: true });
     settlePage(link, NERINA, change(NERINA).stamp, 'world');
-    expect(read(here('wiki', NERINA))).toMatch(/pg_known: true[\s\S]*Piedisale/);
+    expect(read(here('wiki', NERINA))).toBe(page('Nerina', 'Ostessa a Piedisale.').replace('pg_known: false', 'pg_known: true'));
     expect(worldChanges(link).changes).toEqual([]);
   });
 

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { countOf, WorldNews, worldNews } from './world-api';
 
 // On the dashboard, in DM view: takes what the world changed and asks nothing about, and
@@ -10,21 +10,23 @@ export default function WorldNotice({ onFollowed }: { onFollowed: () => void }) 
   const [news, setNews] = useState<WorldNews | null>(null);
   const [error, setError] = useState('');
 
+  // Once, when the campaign opens. Asking again would lose what arrived the first time:
+  // in development React runs an effect twice.
+  const asked = useRef(false);
+
   useEffect(() => {
-    let gone = false;
+    if (asked.current) return;
+    asked.current = true;
     const load = async () => {
       try {
         const next = await worldNews();
-        if (gone) return;
         setNews(next);
         if (next.followed.pages.length + next.followed.maps.length) onFollowed();
       } catch (err) {
-        if (!gone) setError((err as Error).message);
+        setError((err as Error).message);
       }
     };
     load();
-    return () => { gone = true; };
-    // Once, when the campaign opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
