@@ -176,6 +176,10 @@ describe('the ingest of a world', () => {
     expect(stage('quest', 'false').content).toContain('not a campaign');
     expect(stage('pc', 'false').content).toContain('not a campaign');
     expect(stage('lore', 'false').content).toBe('Staged lore/x.md.');
+    write('raw/worldbuilding/calendar.md', '# Calendar\n\n## Months\n1. Brumaio: 30 days\n- Lanterne: festival\n');
+    const calendar = (months: string) => runTool(s, 'write_page', { path: 'world/calendar.md', content: `${page('world', 'false')}\n${months}\n## Feste\nx\n` });
+    expect(calendar('## Mesi\n1. Brumaio\n').content).toContain('## Months\n1. Brumaio: 30 days\n- Lanterne: festival');
+    expect(calendar('## Months\n1. Brumaio: 30 days\n- Lanterne: festival\n').content).toBe('Staged world/calendar.md.');
     const source = { id: 'design-initial', kind: 'design-initial' as const, title: '', files: ['raw/worldbuilding/places.md'], status: 'not-ingested' as const };
     expect(startMessage(source, null, true)).toContain('This wiki is a WORLD');
     expect(startMessage(source, null, true)).not.toContain('starting area');

@@ -83,7 +83,7 @@ Rules for this design ingest:
 - Every page you create is born with canon_status: prepared and first_seen: design (the app refuses new pages without them).
 ${world ? WORLD_KNOWN : CAMPAIGN_KNOWN}
 - Do not date events as having happened: this is design, not history.
-- world/calendar.md: when raw/worldbuilding/calendar.md lists months, or the world-bible or the design describes the world's own calendar, write that one there instead of the template's, with its festivals and weekdays. Otherwise leave it as it is.
+- world/calendar.md: when raw/worldbuilding/calendar.md lists months, copy its "## Months" section there word for word, heading included, in English: the app reads it (and refuses the page otherwise). A festival in that list is a day of its own between two months: it belongs to neither, and it has no number. Say so once, outside that section, with the era, the year and the weekdays. With no such file, when the world-bible or the design describes the world's own calendar, write that one instead of the template's; otherwise leave the page as it is.
 - Do not write any part that contradicts an established page: list it in the discussion and again in the finish summary.
 - The log entry is exactly "## [design] design — <title> (${where})".
 

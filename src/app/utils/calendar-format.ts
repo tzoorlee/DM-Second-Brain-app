@@ -101,10 +101,19 @@ export function dateWarning(names: string[], date: string): string | null {
   return `"${rest.replace(/-\d{1,3}$/, '')}" is not in the calendar of this world.`;
 }
 
+// The section as it stands in both files
+export const monthsBlock = (calendar: Calendar) => `## Months\n${monthLines(calendar.entries)}`;
+
+// Whether a wiki page holds the months exactly as the calendar lists them
+export function hasMonths(page: string, calendar: Calendar): boolean {
+  const body = getSections(page, ['Months']).Months;
+  return `## Months\n${body.trim()}` === monthsBlock(calendar).trim();
+}
+
 // Puts the months in wiki/world/calendar.md, which is born with those of Harptos. The rest
 // of the page, its Secrets too, stays as it is.
 export function withMonths(page: string, calendar: Calendar): string {
-  const block = `## Months\n${monthLines(calendar.entries)}`;
+  const block = monthsBlock(calendar);
   const parts = page.replace(/\r\n/g, '\n').split(/^(?=## )/m);
   const at = parts.findIndex(p => /^## (Months|Mesi)\b/i.test(p));
   if (at !== -1) parts[at] = `${block}\n`;
