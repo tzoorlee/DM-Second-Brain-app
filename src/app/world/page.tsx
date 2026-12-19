@@ -9,7 +9,7 @@ import { countOf, WorldChange, WorldNews, worldNews } from '../components/world-
 
 const WHY = {
   known: 'The players can read this page. It never changed here, only in the world.',
-  changed: 'It changed here, in play or by your hand, and then in the world.',
+  changed: 'It is not as the world gave it: it changed here, or you kept yours, and then it changed in the world.',
   removed: 'You removed it from this campaign, and the world has changed it since.',
 };
 

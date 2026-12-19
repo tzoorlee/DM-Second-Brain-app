@@ -110,7 +110,8 @@ brings in what asks you nothing, and lists the rest under **The world has change
 An answer holds until the world changes that page again. Taking the world's map adds a version, so
 yours stays in its History. `raw/srd/`, `raw/setting/world/` (the world's design, to read) and the
 world's part of `raw/world-bible.md` always follow the world, so don't write there by hand. Nothing is
-taken while an ingest is open. A map drawn for a place that has no page yet stays in the world. What a
+taken while an ingest is open. A picture's version for players comes with it. With `VAULT_PATH` on one
+of these campaigns the app doesn't see its world: open it from `CAMPAIGNS_DIR`. A map drawn for a place that has no page yet stays in the world. What a
 campaign does never changes the world: bringing it there, when you say so, comes in a later version.
 
 ### A single campaign

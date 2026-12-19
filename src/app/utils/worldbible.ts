@@ -128,12 +128,18 @@ export function setField(markdown: string, heading: 'Campaign' | 'Setting', labe
   });
 }
 
-// The deviations listed, without placeholders such as "(none)"
+const CONTINUES = /^ {4,}\S/;
+
+// The deviations listed, each with the lines it goes on to, without placeholders such as "(none)"
 export function listDeviations(markdown: string): string[] {
   const lines = getSections(markdown, ['Setting']).Setting.split('\n');
   const at = lines.findIndex(l => fieldLine(DEVIATIONS).test(l));
   const items: string[] = [];
-  for (let i = at + 1; at !== -1 && i < lines.length && lines[i].startsWith('  - '); i++) items.push(lines[i].slice(4));
+  for (let i = at + 1; at !== -1 && i < lines.length; i++) {
+    if (lines[i].startsWith('  - ')) items.push(lines[i].slice(4));
+    else if (items.length && CONTINUES.test(lines[i])) items[items.length - 1] += `\n${lines[i]}`;
+    else break;
+  }
   return items.filter(d => !/^\(.*\)$/.test(d));
 }
 
@@ -143,7 +149,7 @@ export function addDeviation(markdown: string, text: string): string {
     const i = lines.findIndex(l => fieldLine(DEVIATIONS).test(l));
     lines[i] = `- **${DEVIATIONS}**:`;
     let end = i + 1;
-    while (end < lines.length && lines[end].startsWith('  - ')) end++;
+    while (end < lines.length && (lines[end].startsWith('  - ') || CONTINUES.test(lines[end]))) end++;
     // Drop placeholders such as "(none)" or "(one per line; ...)"
     const kept = lines.slice(i + 1, end).filter(l => !/^ {2}- \(.*\)$/.test(l));
     return [...lines.slice(0, i + 1), ...kept, `  - ${text}`, ...lines.slice(end)];

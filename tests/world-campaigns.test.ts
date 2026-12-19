@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as createRoute } from '../src/app/api/campaigns/route';
 import { GET as atlasRoute } from '../src/app/api/atlas/route';
 import { GET as searchRoute } from '../src/app/api/search/route';
@@ -15,6 +15,7 @@ import type { CityPlan } from '../src/app/utils/city/plan';
 import type { DungeonPlan, DungeonRoom } from '../src/app/utils/dungeon/plan';
 import { startMessage } from '../src/app/utils/ingest-prompts';
 import { discardIngest, newIngest } from '../src/app/utils/ingest-state';
+import { runTool } from '../src/app/utils/ingest-tools';
 import { isSourceIngested } from '../src/app/utils/ingest-sources';
 import { buildContext, buildSystem } from '../src/app/utils/studio-ai';
 import { getStep, studioSteps, writeStepContent } from '../src/app/utils/studio-steps';
@@ -113,11 +114,19 @@ describe('a new campaign in a world', () => {
     expect(studioSteps().map(s => s.n)).toEqual([1, 13, 5, 8, 10, 11, 9]);
   });
 
+  it('keeps the months of the world in its own calendar', async () => {
+    await make();
+    const ingest = { ...newIngest('design-initial'), phase: 'working' as const };
+    const write = (months: string) => runTool(ingest, 'write_page', { path: 'world/calendar.md', content: page('Calendar', months) });
+    expect(JSON.stringify(write('## Months\n1. Hammer: 30 days'))).toContain('must hold this section');
+  });
+
   it('tells its first ingest what came from the world', () => {
     const source = { id: 'design-initial', kind: 'design-initial' as const, title: '', files: ['raw/worldbuilding/starting-point.md'], status: 'not-ingested' as const };
     expect(startMessage(source, null, false, { when: false })).not.toContain('when.md');
     expect(startMessage(source, null, false, { when: true })).toContain('unless raw/worldbuilding/when.md says so');
     expect(startMessage(source)).not.toContain('set in a world that exists');
+    expect(startMessage({ ...source, id: 'design-2026-01-01-x', kind: 'design' }, null, false, { when: true })).not.toContain('when.md');
   });
 });
 
@@ -192,6 +201,103 @@ describe('when the world changes', () => {
     expect(change(NERINA)).toMatchObject({ why: 'changed', known: false });
     settlePage(link, NERINA, change(NERINA).stamp, 'world');
     expect(read(here('wiki', NERINA))).toContain('pg_known: false');
+  });
+
+  it('a page whose top could open it to the players never arrives', async () => {
+    const odd = {
+      quoted: '---\ntype: npc\n"pg_known": false\n---\n\n# X\n',
+      dashes: '---\ntype: npc\n----\n\n# X\n\nTesto.\n\n---\n\nAltro.\n',
+      broken: '---\ntype: [npc\n---\n\n# X\n',
+    };
+    for (const [name, text] of Object.entries(odd)) put(inWorld(`wiki/lore/${name}.md`), text);
+    put(inWorld('wiki/lore/lines.md'), '---\ntype: npc\npg_known:\n  # hidden\n  false\n---\n\n# Lines\n');
+    put(inWorld('wiki/lore/bare.md'), '\uFEFF# Bare\n\nTesto.\n');
+    put(inWorld('wiki/lore/spaced.md'), '--- \n\ntype: npc\n\npg_known: true\n---\n\n# Spaced\n');
+    await make();
+    for (const name of Object.keys(odd)) expect(fs.existsSync(here(`wiki/lore/${name}.md`))).toBe(false);
+    expect(worldChanges(link).problems).toHaveLength(3);
+    expect((await (await searchRoute(new Request('http://x/api/search?mode=player'))).json()).entities).toEqual([]);
+    // Never changed here, so they follow
+    for (const name of ['lines', 'bare', 'spaced']) put(inWorld(`wiki/lore/${name}.md`), `${read(inWorld(`wiki/lore/${name}.md`))}\nDi più.\n`);
+    expect(followWorld(link).pages.sort()).toEqual(['lore/bare.md', 'lore/lines.md', 'lore/spaced.md']);
+    expect(followWorld(link).pages).toEqual([]);
+    expect((await (await searchRoute(new Request('http://x/api/search?mode=player'))).json()).entities).toEqual([]);
+  });
+
+  it('half a world empties nothing', async () => {
+    await make();
+    const before = hashTree(here());
+    const bible = read(inWorld('raw/world-bible.md'));
+    fs.rmSync(inWorld('raw/world-bible.md'));
+    expect(() => followWorld(link)).toThrow(/stays as it is/);
+    put(inWorld('raw/world-bible.md'), bible);
+    fs.renameSync(inWorld(), `${inWorld()}-old`);
+    expect(() => followWorld(link)).toThrow(/stays as it is/);
+    expect(hashTree(here())).toBe(before);
+  });
+
+  it('a page moved is the same page, wherever it was moved', async () => {
+    await make();
+    const moved = 'characters/allies/nerina.md';
+    inPlay(NERINA, read(here('wiki', NERINA)).replace('pg_known: false', 'pg_known: true'));
+    fs.mkdirSync(inWorld('wiki/characters/allies'));
+    fs.renameSync(inWorld('wiki', NERINA), inWorld('wiki', moved));
+    fs.mkdirSync(here('wiki/lore'), { recursive: true });
+    fs.renameSync(here('wiki', ORVO), here('wiki/lore/orvo.md'));
+    expect(followWorld(link)).toEqual({ pages: [], maps: [] });
+    expect(worldChanges(link).changes).toEqual([]);
+    put(inWorld('wiki', moved), page('Nerina', 'Cambiata.'));
+    put(inWorld('wiki', ORVO), page('Orvo', 'Cambiato.'));
+    expect(followWorld(link).pages).toEqual(['lore/orvo.md']);
+    settlePage(link, moved, change(moved).stamp, 'world');
+    expect(read(here('wiki', NERINA))).toMatch(/pg_known: true[\s\S]*Cambiata/);
+    expect([here('wiki', moved), here('wiki', ORVO)].some(f => fs.existsSync(f))).toBe(false);
+    expect(worldChanges(link).changes).toEqual([]);
+  });
+
+  it('the index keeps lines that only mention a page, and the notes around them', async () => {
+    await make();
+    put(here('wiki/index.md'), '# Le brume\n\n## Quests\n\n- [[scomparsa|La scomparsa]] — cercare [[nerina|Nerina]] e [[nuova|Nuova]]\n\n## NPCs\n\n_(quelli di Portoscuro)_\n\n- [[nerina|Nerina]] — vecchia\n');
+    inPlay(NERINA, page('Nerina', 'Mia.'));
+    changeNerina();
+    put(inWorld('wiki/characters/npcs/nuova.md'), page('Nuova', 'Arriva.'));
+    put(inWorld('wiki/index.md'), '# V\n\n## NPCs\n\n- [[nerina|Nerina]] — nuova riga\n- [[nuova|Nuova]] — arriva\n');
+    followWorld(link);
+    settlePage(link, NERINA, change(NERINA).stamp, 'world');
+    expect(read(here('wiki/index.md'))).toBe('# Le brume\n\n## Quests\n\n- [[scomparsa|La scomparsa]] — cercare [[nerina|Nerina]] e [[nuova|Nuova]]\n\n## NPCs\n\n_(quelli di Portoscuro)_\n\n- [[nerina|Nerina]] — nuova riga\n- [[nuova|Nuova]] — arriva\n');
+  });
+
+  it('an atlas that can’t be read doesn’t stop the pages', async () => {
+    await make();
+    put(inWorld('output/maps/atlas.json'), '{');
+    put(inWorld('wiki/characters/npcs/nuova.md'), page('Nuova', 'Arriva.'));
+    expect(followWorld(link).pages).toEqual(['characters/npcs/nuova.md']);
+    expect(read(here('wiki/log.md'))).toContain('nuova.md');
+    expect(worldChanges(link).problems[0]).toContain("can't be read");
+  });
+
+  it('SRD files come and go with the world’s, the campaign’s own stay', async () => {
+    await make();
+    put(here('raw/srd/mine.md'), 'mia');
+    fs.rmSync(inWorld('raw/srd/elf.md'));
+    put(inWorld('raw/srd/orc.md'), '# Orc');
+    followWorld(link);
+    expect(['mine.md', 'orc.md', 'elf.md'].map(f => fs.existsSync(here('raw/srd', f)))).toEqual([true, true, false]);
+  });
+
+  it('a template page the world never changed arrives hidden too', async () => {
+    const text = page('Calendar', 'Mesi.', 'pg_known: true');
+    ready();
+    put(inWorld('wiki/world/calendar.md'), text);
+    const tmp = path.join(makeTempDir(), 'new');
+    put(path.join(tmp, 'wiki/world/calendar.md'), text);
+    followWorld({ world: inWorld(), campaign: tmp, title: 'Valdombra' }, true);
+    expect(read(path.join(tmp, 'wiki/world/calendar.md'))).toContain('pg_known: false');
+  });
+
+  it('the world bible keeps a deviation of more than one line', () => {
+    const bible = '## Setting\n- **Deviations from the published canon**:\n  - prima\n    e seguito\n  - seconda\n';
+    expect(listDeviations(followBible(bible, '## Setting\n- **World**: Homebrew\n', []))).toEqual(['prima\n    e seguito', 'seconda']);
   });
 
   it('the world bible follows, with the campaign’s own deviations after the world’s', () => {
@@ -287,6 +393,44 @@ describe('maps from the world', () => {
     expect([...readImage(id, 'dm', 'dm')!.bytes]).toEqual([...PNG(1)]);
     setPin(id, 'nerina', 10, 10);
     expect(worldChanges(link).changes).toEqual([]);
+  });
+
+  it('a picture comes with its version for players', async () => {
+    const id = inVault0(() => {
+      const made = createMap('Valle', null, PNG(1));
+      setImage(made, 'players', PNG(5));
+      return made;
+    });
+    await make();
+    expect(atlasView('player').maps).toEqual([]);
+    updateMap(id, { shown: true });
+    expect([...readImage(id, 'player', 'dm')!.bytes]).toEqual([...PNG(5)]);
+    // Shown once, it is asked about even when hidden again
+    updateMap(id, { shown: false });
+    inVault(null, () => setImage(id, 'players', PNG(6)));
+    expect(followWorld(link).maps).toEqual([]);
+    expect(change(id)).toMatchObject({ why: 'changed' });
+  });
+
+  it('a failure half way keeps the campaign’s drawing in the history', async () => {
+    const id = inVault0(() => createMap('Valle', null, PNG(1)));
+    await make();
+    setImage(id, 'dm', PNG(7));
+    inVault(null, () => setImage(id, 'dm', PNG(2)));
+    const rename = fs.renameSync;
+    let saves = 0;
+    const spy = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      if (String(to).endsWith('atlas.json') && ++saves === 2) throw new Error('disk full');
+      rename(from, to);
+    });
+    const { stamp } = change(id);
+    expect(() => settleMap(link, id, stamp, 'world')).toThrow('disk full');
+    spy.mockRestore();
+    const [old] = atlasView('dm').maps[0].history!;
+    expect(old.what).toContain('Before taking');
+    expect([...fs.readFileSync(here(`output/maps/${id}@1.png`))]).toEqual([...PNG(7)]);
+    settleMap(link, id, change(id).stamp, 'world');
+    expect(atlasView('dm').maps[0].history).toHaveLength(2);
   });
 
   it('forget the names the world marked known', async () => {

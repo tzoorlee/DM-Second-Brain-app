@@ -30,48 +30,84 @@ interface Given {
   maps: Record<string, string>;
   // The world's deviations from the published canon, to tell the campaign's own from them
   deviations: string[];
+  // The files of raw/srd that came from the world: the campaign's own are never removed
+  srd: string[];
 }
 
 const read = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf-8') : null);
 
 function readGiven(campaign: string): Given {
   const text = read(path.join(campaign, LINK_FILE));
-  if (text === null) return { version: 1, maps: {}, deviations: [] };
+  if (text === null) return { version: 1, maps: {}, deviations: [], srd: [] };
   try {
-    const { maps, deviations } = JSON.parse(text);
-    if (maps && typeof maps === 'object' && Array.isArray(deviations)) return { version: 1, maps, deviations: deviations.map(String) };
+    const { maps, deviations, srd } = JSON.parse(text);
+    if (maps && typeof maps === 'object' && Array.isArray(deviations)) return { version: 1, maps, deviations: deviations.map(String), srd: Array.isArray(srd) ? srd.map(String) : [] };
   } catch {
     // below
   }
   throw new CampaignError(`${LINK_FILE} can't be read: fix it to follow the world again.`, 500);
 }
 
+// Half a world (a folder renamed, or not synced yet) would empty the campaign's copy of it
+function checkWorld(l: WorldLink): void {
+  if (!fs.existsSync(path.join(l.world, 'wiki')) || !read(path.join(l.world, WORLD_BIBLE))?.trim()) {
+    throw new CampaignError(`the wiki or ${WORLD_BIBLE} of "${l.title}" is missing. This campaign stays as it is.`, 409);
+  }
+}
+
 // ---- Pages
 
 // What play writes on every page: the campaign's, and no change of the text
 const PLAY_FIELDS = ['pg_known', 'canon_status', 'first_seen', 'last_updated'];
-const FRONT = /^---\n([\s\S]*?)\n---[ \t]*(?=\n|$)/;
-const lf = (text: string) => text.replace(/\r\n/g, '\n');
+const FRONT = /^---[ \t]*\n((?:[\s\S]*?\n)?)---[ \t]*(?=\n|$)/;
+const lf = (text: string) => text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
 const fieldOf = (line: string) => PLAY_FIELDS.find(f => new RegExp(`^${f}[ \\t]*:`).test(line));
 
-const keyOf = (text: string) =>
-  lf(text).replace(FRONT, (_, yaml: string) => `---\n${yaml.split('\n').filter(l => !fieldOf(l)).join('\n')}\n---`).trimEnd();
+// The lines of the frontmatter, a field with the lines its value goes on to
+function fieldsIn(yaml: string): string[] {
+  const all: string[] = [];
+  for (const line of yaml.replace(/\n$/, '').split('\n')) {
+    if (all.length && fieldOf(all[all.length - 1]) && /^\s*(\s\S.*|#.*)?$/.test(line)) all[all.length - 1] += `\n${line}`;
+    else all.push(line);
+  }
+  return all;
+}
+
+// What a page says, whatever play wrote on it. Frontmatter with nothing else is none.
+function keyOf(text: string): string {
+  const clean = lf(text);
+  const yaml = FRONT.exec(clean)?.[1];
+  if (yaml === undefined) return clean.trim();
+  const body = clean.replace(FRONT, '').trim();
+  const rest = fieldsIn(yaml).filter(f => f.trim() && !fieldOf(f));
+  return rest.length ? `---\n${rest.join('\n')}\n---\n${body}` : body;
+}
 
 // The text with these play fields, whatever it said of them, each where it was
 function withFields(text: string, fields: Record<string, string>): string {
   const clean = lf(text);
   const yaml = FRONT.exec(clean)?.[1];
   const left = { ...fields };
-  const lines = (yaml ?? '').split('\n').flatMap(line => {
+  const lines = (yaml ? fieldsIn(yaml) : []).flatMap(line => {
     const field = fieldOf(line);
-    if (!line || (field && field in fields && !(field in left))) return [];
-    if (!field || !(field in left)) return [line];
+    if (!field || !(field in fields)) return [line];
+    if (!(field in left)) return [];
     const mine = left[field];
     delete left[field];
     return [mine];
   });
   const front = `---\n${[...lines, ...Object.values(left)].join('\n')}\n---`;
   return yaml === undefined ? `${front}\n\n${clean}` : clean.replace(FRONT, () => front);
+}
+
+// Whether the app reads the page as it was meant: the players see one whose pg_known is
+// anything but false, and frontmatter can be written in more ways than withFields knows
+function saysKnown(text: string, known: boolean): boolean {
+  try {
+    return matter(text, {}).data.pg_known === known;
+  } catch {
+    return false;
+  }
 }
 
 // A page that can't be read is shown to nobody, so it opens to nobody either
@@ -82,7 +118,7 @@ const arriving = (world: string) => withFields(world, { pg_known: 'pg_known: fal
 // The world's text on a page the campaign has: what play wrote on it stays
 function onto(path: string, world: string, mine: string): string {
   const fields: Record<string, string> = { pg_known: `pg_known: ${isKnown(path, mine)}` };
-  for (const line of (FRONT.exec(lf(mine))?.[1] ?? '').split('\n')) {
+  for (const line of fieldsIn(FRONT.exec(lf(mine))?.[1] ?? '')) {
     const field = fieldOf(line);
     if (field && field !== 'pg_known') fields[field] = line;
   }
@@ -95,26 +131,36 @@ export type PageWhy = 'known' | 'changed' | 'removed';
 
 interface PageState {
   path: string;
+  // Where the page is in the campaign: a page moved, here or in the world, is the same page,
+  // as links and maps find it by its file name
+  here: string;
   world: string;
   base: string | null;
   mine: string | null;
-  state: 'same' | 'settled' | 'new' | 'follows' | PageWhy;
+  // odd: what would arrive could not be trusted to be hidden, or can't be read
+  state: 'same' | 'settled' | 'new' | 'follows' | 'odd' | PageWhy;
 }
 
-function comparePages({ world, campaign }: WorldLink): PageState[] {
-  return wikiFilesIn(world).map(f => {
-    const rel = f.relativePath.split(path.sep).join('/');
-    const theirs = fs.readFileSync(f.absolutePath, 'utf-8');
-    const [base, mine] = [read(path.join(campaign, BASE, rel)), read(path.join(campaign, 'wiki', rel))];
-    const key = keyOf(theirs);
+function comparePages({ world, campaign }: WorldLink, first = false): PageState[] {
+  const pathsIn = (root: string) => wikiFilesIn(root).map(f => f.relativePath.split(path.sep).join('/'));
+  const theirs = pathsIn(world);
+  const own = first ? [] : pathsIn(campaign).filter(p => !theirs.includes(p));
+  return theirs.map(rel => {
+    const text = fs.readFileSync(path.join(world, 'wiki', rel), 'utf-8');
+    const there = fs.existsSync(path.join(campaign, 'wiki', rel));
+    const here = there ? rel : own.find(p => path.posix.basename(p) === path.posix.basename(rel)) ?? rel;
+    const mine = first ? null : read(path.join(campaign, 'wiki', here));
+    const base = first ? null : read(path.join(campaign, BASE, rel)) ?? read(path.join(campaign, BASE, here));
+    const key = keyOf(text);
     const state = (): PageState['state'] => {
       if (base !== null && keyOf(base) === key) return 'same';
+      if (mine !== null && keyOf(mine) === key) return 'settled';
+      if (!saysKnown(mine === null ? arriving(text) : onto(here, text, mine), mine !== null && isKnown(here, mine))) return 'odd';
       if (mine === null) return base === null ? 'new' : 'removed';
-      if (keyOf(mine) === key) return 'settled';
       if (base === null || keyOf(mine) !== keyOf(base)) return 'changed';
-      return isKnown(rel, mine) ? 'known' : 'follows';
+      return isKnown(here, mine) ? 'known' : 'follows';
     };
-    return { path: rel, world: theirs, base, mine, state: state() };
+    return { path: rel, here, world: text, base, mine, state: state() };
   });
 }
 
@@ -123,29 +169,38 @@ const setBase = (l: WorldLink, p: PageState) => writeFileAtomic(path.join(l.camp
 
 // The page first, then its base: stopped between the two, the next look finds them equal
 function takePage(l: WorldLink, p: PageState): void {
-  writeFileAtomic(path.join(l.campaign, 'wiki', p.path), p.mine === null || p.state === 'new' ? arriving(p.world) : onto(p.path, p.world, p.mine));
+  writeFileAtomic(path.join(l.campaign, 'wiki', p.here), p.mine === null ? arriving(p.world) : onto(p.here, p.world, p.mine));
   setBase(l, p);
 }
 
 // ---- The index and the log, each vault's own
 
-const lineFor = (slug: string) => new RegExp(`^.*\\[\\[(?:[^\\]|#]*/)?${slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\.md)?[\\]|#].*$`, 'mi');
+// A page's own line is the one whose first link is the page: others may mention it
+const ownLine = (lines: string[], slug: string) =>
+  lines.findIndex(l => {
+    const link = /\[\[([^\]|#]+)/.exec(l)?.[1].trim().replace(/\.md$/, '');
+    return link !== undefined && path.posix.basename(link).toLowerCase() === slug.toLowerCase();
+  });
 
 // The world's line for a page goes under the same heading here. One already here stays,
 // unless `replace`.
 function indexWith(mine: string, world: string, slug: string, replace: boolean): string {
-  const line = lineFor(slug).exec(world)?.[0];
-  if (!line) return mine;
-  if (lineFor(slug).test(mine)) return replace ? mine.replace(lineFor(slug), () => line) : mine;
-  const heading = world.slice(0, world.indexOf(line)).split('\n').reverse().find(l => l.startsWith('## ')) ?? '## World';
+  const theirs = world.split('\n');
+  const from = ownLine(theirs, slug);
+  if (from === -1) return mine;
+  const line = theirs[from];
   const lines = mine.split('\n');
+  const old = ownLine(lines, slug);
+  if (old !== -1) return replace ? lines.with(old, line).join('\n') : mine;
+  const heading = theirs.slice(0, from).reverse().find(l => l.startsWith('## ')) ?? '## World';
   const at = lines.findIndex(l => l.trim() === heading.trim());
   if (at === -1) return `${mine.trimEnd()}\n\n${heading}\n\n${line}\n`;
   let end = lines.findIndex((l, i) => i > at && l.startsWith('## '));
   if (end === -1) end = lines.length;
+  const body = lines.slice(at + 1, end).join('\n').trimEnd();
   // "_(none yet)_" gives way to the first page
-  const kept = lines.slice(at + 1, end).filter(l => l.trim() && !/^_\(.*\)_$/.test(l.trim()));
-  return [...lines.slice(0, at + 1), '', ...kept, line, '', ...lines.slice(end)].join('\n').trimEnd() + '\n';
+  const kept = /^\s*(_\(.*\)_)?$/.test(body) ? '' : body;
+  return [...lines.slice(0, at + 1), kept, line, '', ...lines.slice(end)].join('\n').trimEnd() + '\n';
 }
 
 function updateIndex(l: WorldLink, paths: string[], replace = false): void {
@@ -181,20 +236,20 @@ export function followBible(mine: string, world: string, given: string[]): strin
   return next;
 }
 
-// Copies what differs. With `prune`, what is not in the world goes.
-function mirror(from: string, to: string, prune: boolean): void {
-  if (!fs.existsSync(from)) {
-    if (prune) fs.rmSync(to, { recursive: true, force: true });
-    return;
-  }
-  const files = (dir: string) => (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).map(String) : []).filter(f => fs.statSync(path.join(dir, f), { throwIfNoEntry: false })?.isFile());
-  const theirs = files(from);
+const filesIn = (dir: string) =>
+  (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).map(String) : []).filter(f => fs.statSync(path.join(dir, f), { throwIfNoEntry: false })?.isFile());
+
+// Copies what differs, and removes those of `given` the world no longer has. Returns its files.
+function mirror(from: string, to: string, given: string[]): string[] {
+  const theirs = filesIn(from);
   for (const f of theirs) {
     const bytes = fs.readFileSync(path.join(from, f));
     const target = path.join(to, f);
     if (!fs.existsSync(target) || !fs.readFileSync(target).equals(bytes)) writeFileAtomic(target, bytes);
   }
-  if (prune) for (const f of files(to)) if (!theirs.includes(f)) fs.rmSync(path.join(to, f), { force: true });
+  const here = filesIn(to);
+  for (const f of given) if (here.includes(f) && !theirs.includes(f)) fs.rmSync(path.join(to, f), { force: true });
+  return theirs;
 }
 
 // Where the world's design is in a campaign: reference, not design waiting to be ingested
@@ -204,16 +259,16 @@ function followRaw(l: WorldLink, given: Given): Given {
   const file = path.join(l.campaign, WORLD_BIBLE);
   const [mine, world] = [read(file) ?? '# World Bible\n\n', read(path.join(l.world, WORLD_BIBLE)) ?? ''];
   const next = followBible(mine, world, given.deviations);
-  const edition = (text: string) => getField(text, 'Campaign', 'Rules edition');
-  // The files of another edition don't stay beside the new ones
-  mirror(path.join(l.world, 'raw/srd'), path.join(l.campaign, 'raw/srd'), edition(mine) !== edition(next));
-  mirror(path.join(l.world, 'raw/worldbuilding'), path.join(l.campaign, WORLD_SETTING, 'worldbuilding'), true);
-  mirror(path.join(l.world, 'raw/setting'), path.join(l.campaign, WORLD_SETTING, 'setting'), true);
+  const srd = mirror(path.join(l.world, 'raw/srd'), path.join(l.campaign, 'raw/srd'), given.srd);
+  for (const [from, to] of [['raw/worldbuilding', 'worldbuilding'], ['raw/setting', 'setting']]) {
+    const target = path.join(l.campaign, WORLD_SETTING, to);
+    mirror(path.join(l.world, from), target, filesIn(target));
+  }
   if (next !== mine) writeFileAtomic(file, next);
   const claude = path.join(l.campaign, 'CLAUDE.md');
   const rules = read(claude);
   if (rules !== null && withClaudeConfig(rules, next) !== rules) writeFileAtomic(claude, withClaudeConfig(rules, next));
-  return { ...given, deviations: listDeviations(world) };
+  return { ...given, deviations: listDeviations(world), srd };
 }
 
 // ---- What the app does with them
@@ -223,13 +278,22 @@ const saveGiven = (campaign: string, given: Given) => writeFileAtomic(path.join(
 // Takes from the world all that asks nothing of the DM. `first`: a campaign being made, where
 // the template's own pages give way.
 export function followWorld(l: WorldLink, first = false): { pages: string[]; maps: string[] } {
+  checkWorld(l);
   let given = followRaw(l, readGiven(l.campaign));
   const pages: string[] = [];
-  for (const p of comparePages(l)) {
-    if (p.state === 'settled') setBase(l, p);
-    else if (first ? p.state !== 'same' : p.state === 'new' || p.state === 'follows') {
-      takePage(l, first ? { ...p, mine: null } : p);
-      pages.push(p.path);
+  try {
+    for (const p of comparePages(l, first)) {
+      if (p.state === 'settled') setBase(l, p);
+      else if (p.state === 'new' || p.state === 'follows') {
+        takePage(l, p);
+        pages.push(p.here);
+      }
+    }
+  } finally {
+    // Pages taken count as the world's from now on: their lines are written even if one failed
+    if (pages.length && !first) {
+      updateIndex(l, pages);
+      log(l, pages.join(', '));
     }
   }
   const maps: string[] = [];
@@ -247,9 +311,6 @@ export function followWorld(l: WorldLink, first = false): { pages: string[]; map
     const own = /^# .*$/m.exec(read(path.join(l.campaign, 'wiki', 'index.md')) ?? '')?.[0];
     if (index !== null) writeFileAtomic(path.join(l.campaign, 'wiki', 'index.md'), own ? index.replace(/^# .*$/m, () => own) : index);
     log(l, `${pages.length} pages, ${maps.length} maps`);
-  } else if (pages.length) {
-    updateIndex(l, pages);
-    log(l, pages.join(', '));
   }
   return { pages, maps };
 }
@@ -263,17 +324,20 @@ const sha = (...texts: (string | null)[]) => crypto.createHash('sha256').update(
 const isOpen = (state: string): state is PageWhy => ['known', 'changed', 'removed'].includes(state);
 
 export function worldChanges(l: WorldLink): { changes: WorldChange[]; problems: string[] } {
-  const pages = comparePages(l).flatMap((p): WorldChange[] => {
+  checkWorld(l);
+  const all = comparePages(l);
+  const pages = all.flatMap((p): WorldChange[] => {
     if (!isOpen(p.state)) return [];
     // Shown as they would be here, so that what play wrote is no difference
-    const here = (text: string) => (p.mine === null ? arriving(text) : onto(p.path, text, p.mine));
+    const here = (text: string) => (p.mine === null ? arriving(text) : onto(p.here, text, p.mine));
     return [{
-      kind: 'page', id: p.path, title: titleOf(p), why: p.state, stamp: sha(p.world, p.mine), known: isKnown(p.path, p.mine),
+      kind: 'page', id: p.path, title: titleOf(p), why: p.state, stamp: sha(p.world, p.mine), known: isKnown(p.here, p.mine),
       base: p.base === null ? null : here(p.base), mine: p.mine === null ? null : lf(p.mine), world: here(p.world),
     }];
   });
+  const odd = all.filter(p => p.state === 'odd').map(p => `The top of the world's page ${p.path} can't be read safely, so it doesn't come here: correct its frontmatter in the world.`);
   const { maps, problems } = compareMaps(l.world, l.campaign, readGiven(l.campaign).maps);
-  return { changes: [...pages, ...maps.flatMap(({ id, name, state, stamp }): WorldChange[] => (state === 'changed' || state === 'removed' ? [{ kind: 'map', id, title: name, why: state, stamp }] : []))], problems };
+  return { changes: [...pages, ...maps.flatMap(({ id, name, state, stamp }): WorldChange[] => (state === 'changed' || state === 'removed' ? [{ kind: 'map', id, title: name, why: state, stamp }] : []))], problems: [...odd, ...problems] };
 }
 
 const GONE = () => new CampaignError('This changed meanwhile: look at it again.', 409);
@@ -281,20 +345,22 @@ const GONE = () => new CampaignError('This changed meanwhile: look at it again.'
 // mine: what is here stays until the world's changes again. world: the world's takes its
 // place. A page can also be written by hand, as `text`.
 export function settlePage(l: WorldLink, id: string, stamp: string, choice: 'mine' | 'world' | { text: string }): void {
+  checkWorld(l);
   const p = comparePages(l).find(x => x.path === id && isOpen(x.state));
   if (!p || sha(p.world, p.mine) !== stamp) throw GONE();
   if (choice === 'mine') return setBase(l, p);
   if (choice === 'world') takePage(l, p);
   else {
-    const problem = choice.text.trim() ? pageProblem(p.path, choice.text) : 'The page is empty.';
+    // The path is the page's own, whatever it is called
+    const problem = choice.text.trim() ? pageProblem('lore/page.md', choice.text) : 'The page is empty.';
     if (problem) throw new CampaignError(problem, 400);
     // Only true or false: the app would show players a page with any other value
     if (typeof matter(choice.text, {}).data.pg_known !== 'boolean') throw new CampaignError('Say pg_known: true or false at the top of the page.', 400);
-    writeFileAtomic(path.join(l.campaign, 'wiki', p.path), choice.text.trimEnd() + '\n');
+    writeFileAtomic(path.join(l.campaign, 'wiki', p.here), choice.text.trimEnd() + '\n');
     setBase(l, p);
   }
   updateIndex(l, [p.path], choice === 'world');
-  log(l, p.path);
+  log(l, p.here);
 }
 
 export function settleMap(l: WorldLink, id: string, stamp: string, choice: 'mine' | 'world'): void {

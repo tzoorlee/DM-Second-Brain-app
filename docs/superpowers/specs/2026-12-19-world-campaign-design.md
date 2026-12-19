@@ -165,7 +165,8 @@ opened, for each page:
 - What play writes on every page (`pg_known`, `canon_status`, `first_seen`, `last_updated`) is the
   campaign's, and doesn't count as a change.
 - Maps follow the same table, whole. They arrive as the world has them, locked or not, with one
-  version, not shown, and without the players' picture, which would show what another group knew.
+  version, not shown, and without the players' picture, which would show what another group knew (a picture with no plan
+  keeps its version for players: without it, showing the map would show them the DM's).
   One the campaign locked, changed or showed is never replaced by itself; taking the world's adds
   a version.
 - The world's sections of the world bible always follow: nobody edits them in the campaign.

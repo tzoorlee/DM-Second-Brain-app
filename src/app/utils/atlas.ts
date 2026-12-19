@@ -99,6 +99,9 @@ const MapSchema = z.object({
   // What players see instead of `image`
   playersImage: imageName.nullable(),
   shown: z.boolean(),
+  // It was shown once, even if it is not now: a map from the world then changes only when
+  // the DM says so
+  seen: z.boolean().optional(),
   // How `image` was drawn, to draw it again
   drawing: DrawingSchema.nullable().default(null).catch(null),
   // For a map drawn from its land, <id>-land.json
@@ -246,7 +249,10 @@ function readAtlas(): Atlas {
   }
 }
 
-const saveAtlas = (atlas: Atlas) => writeFileAtomic(resolveInCampaign(FILE), JSON.stringify(atlas, null, 2) + '\n');
+function saveAtlas(atlas: Atlas): void {
+  for (const map of atlas.maps) if (map.shown) map.seen = true;
+  writeFileAtomic(resolveInCampaign(FILE), JSON.stringify(atlas, null, 2) + '\n');
+}
 
 const slugOf = (relativePath: string) => toSlug(path.basename(relativePath, '.md'));
 

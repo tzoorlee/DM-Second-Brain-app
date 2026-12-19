@@ -2,7 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import matter from 'gray-matter';
 import type Anthropic from '@anthropic-ai/sdk';
-import { CALENDAR_FILE, hasMonths, monthsBlock, parseCalendar } from './calendar-format';
+import { calendarText } from './studio-steps';
+import { hasMonths, monthsBlock, parseCalendar } from './calendar-format';
 import { kindOf, sourceFiles } from './ingest-sources';
 import { Change, IngestPhase, IngestState, isWikiPath, readReal, readStaged, readWikiPage, stageMove, stagePage } from './ingest-state';
 import { isReadable, originalOf, playerView } from './player-view';
@@ -178,9 +179,8 @@ function worldPageProblem(content: string): string | null {
 
 // The months the DM listed go in the wiki's calendar as they are: a date is checked against them
 function calendarProblem(p: string, content: string): string | null {
-  const file = path.join(getCampaignRoot(), CALENDAR_FILE);
-  if (p !== 'world/calendar.md' || !fs.existsSync(file)) return null;
-  const calendar = parseCalendar(fs.readFileSync(file, 'utf-8'));
+  if (p !== 'world/calendar.md') return null;
+  const calendar = parseCalendar(calendarText());
   if (!calendar.entries.length || hasMonths(content, calendar)) return null;
   return `world/calendar.md must hold this section exactly as it is, in English, instead of any other list of months or festivals:\n\n${monthsBlock(calendar)}`;
 }
