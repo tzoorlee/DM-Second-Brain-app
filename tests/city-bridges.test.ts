@@ -15,6 +15,27 @@ for (const size of SIZES)
     const plan = generateCity({ what: 'city', size, water: 'river', walls: seed % 2 ? 'yes' : 'no' }, seed);
     towns.push({ name: `${size} ${seed}`, plan, city: buildCity(plan), width: riverWidthFor(plan) });
   }
+// The same towns as a DM changes them: the square, the river or a gate moved
+const edited: typeof towns = [];
+for (const size of SIZES)
+  for (let seed = 1; seed <= 24; seed++) {
+    const base = generateCity({ what: 'city', size, water: 'river', walls: seed % 2 ? 'yes' : 'no' }, seed + 500);
+    const [x, y] = [38 + ((seed * 37) % 25), 36 + ((seed * 53) % 29)];
+    const plan: CityPlan =
+      seed % 3 === 0 ? { ...base, squares: base.squares.map((s, i) => (i ? s : { ...s, x, y }))}
+      : seed % 3 === 1 ? { ...base, water: { ...base.water, angle: (seed * 47) % 360 } }
+      : { ...base, gates: base.gates.map((g, i) => (i ? g : { ...g, x: 100 - g.x, y: 100 - g.y })) };
+    edited.push({ name: `edited ${size} ${seed}`, plan, city: buildCity(plan), width: riverWidthFor(plan) });
+  }
+// Found wrong by a review
+const town = (seed: number, change: (p: CityPlan) => CityPlan) => {
+  const plan = change(generateCity({ what: 'city', size: 'town', water: 'river', walls: seed % 2 ? 'yes' : 'no' }, seed));
+  edited.push({ name: `town ${seed}`, plan, city: buildCity(plan), width: riverWidthFor(plan) });
+};
+town(501, p => ({ ...p, squares: p.squares.map((s, i) => (i ? s : { ...s, x: 64.9, y: 69.5 })) }));
+town(503, p => ({ ...p, water: { ...p.water, angle: 155 } }));
+town(513, p => ({ ...p, water: { ...p.water, angle: 40 } }));
+const all = [...towns, ...edited];
 const ways = (c: City) => [...c.streets, ...c.roads];
 const mid = (b: City['bridges'][number]) => middle(b.deck);
 const seen = ([x, y]: Point) => x > 0 && y > 0 && x < 1500 && y < 1000;
@@ -38,7 +59,7 @@ describe('bridges of a river town', () => {
   });
 
   it('take every way over the water, straight, and no way is in it elsewhere', () => {
-    for (const { name, city, width } of towns) {
+    for (const { name, city, width } of all) {
       for (const way of ways(city))
         for (const p of spaced(way, 4)) {
           if (!seen(p) || toLine(p, city.river!) >= width / 2 + 5) continue;
@@ -58,6 +79,26 @@ describe('bridges of a river town', () => {
         });
   });
 
+  it('lead somewhere on both banks', () => {
+    for (const { name, city } of all)
+      for (const { way } of city.bridges)
+        for (const foot of [way[0], way[3]]) {
+          const other = foot === way[0] ? way[3] : way[0];
+          // On past the foot by 40, or into a square
+          const goes = ways(city).some(w => toLine(foot, w) < 8 && w.some(p => dist(p, foot) > 40 && dist(p, foot) < dist(p, other)));
+          const square = city.cells.some(c => c.square && (inside(foot, c.poly) || toLine(foot, [...c.poly, c.poly[0]]) < 16)) || city.plazas.some(p => inside(foot, p) || toLine(foot, [...p, p[0]]) < 16);
+          expect(goes || square, `${name} ${foot}`).toBe(true);
+        }
+  });
+
+  it('join the two banks of a town with gates on both', () => {
+    for (const { name, plan, city } of towns) {
+      if (!city.wall || !city.river) continue;
+      const square = sideOf([plan.squares[0].x * 15, plan.squares[0].y * 10], city.river);
+      if (city.gates.some(g => sideOf(g.at, city.river!) !== square)) expect(city.bridges.length, name).toBeGreaterThan(0);
+    }
+  });
+
   it('are never close together', () => {
     for (const { name, city } of towns) city.bridges.forEach((a, i) => city.bridges.slice(i + 1).forEach(b => expect(dist(mid(a), mid(b)), name).toBeGreaterThan(120)));
   });
@@ -70,6 +111,17 @@ describe('bridges of a river town', () => {
         for (const t of [...city.trees, ...city.copses]) expect(toLine(t, way), name).toBeGreaterThan(7);
         for (const l of city.landmarks) expect(toLine(l.at, way), name).toBeGreaterThan(l.size * 0.6 + 6);
         for (const f of city.fountains) expect(toLine(f, way), name).toBeGreaterThan(12);
+      }
+  });
+
+  it('have no building on them when a place is put there', () => {
+    for (const { name, plan, city } of towns.filter((_, i) => i % 5 === 0))
+      for (const b of city.bridges) {
+        const [x, y] = mid(b);
+        if (!seen([x, y])) continue;
+        const full = buildCity({ ...plan, places: [{ page: 'inn', x: x / 15, y: y / 10, landmark: 'inn', guess: false, reason: '' }] });
+        const l = full.landmarks[0];
+        expect(toLine(l.at, b.way), name).toBeGreaterThan(l.size * 0.6 + 6);
       }
   });
 

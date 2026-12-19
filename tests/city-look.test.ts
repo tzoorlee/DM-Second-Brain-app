@@ -11,7 +11,7 @@ const note = { guess: false, reason: '' };
 const towns: { name: string; plan: CityPlan; city: City }[] = [];
 for (const size of SIZES)
   for (const water of ['none', 'river', 'coast'] as const)
-    for (let seed = 1; seed <= 6; seed++) {
+    for (let seed = 1; seed <= 12; seed++) {
       const plan = generateCity({ what: 'city', size, water, walls: seed % 2 ? 'yes' : 'no' }, seed);
       towns.push({ name: `${size} ${water} ${seed}`, plan, city: buildCity(plan) });
     }
@@ -34,6 +34,21 @@ describe('the look of a town', () => {
         }
       }
   }, 30_000);
+
+  it('takes no street through the wall but at a gate', () => {
+    for (const { name, city } of towns) {
+      if (!city.wall) continue;
+      for (const s of city.streets) for (const p of spaced(s, 4)) if (!city.gates.some(g => dist(g.at, p) < 30)) expect(inside(p, city.wall) && toLine(p, ringOf(city)) > 6, `${name} ${p}`).toBe(true);
+    }
+  });
+
+  it('plants no tree on a street, a road or a bridge', () => {
+    for (const { name, city } of towns)
+      for (const t of [...city.copses, ...city.trees]) {
+        for (const w of [...city.streets, ...city.roads]) expect(toLine(t, w), `${name} ${t}`).toBeGreaterThan(6);
+        for (const b of city.bridges) expect(toLine(t, b.way), name).toBeGreaterThan(9);
+      }
+  });
 
   it('builds no slivers', () => {
     for (const { name, city } of towns)

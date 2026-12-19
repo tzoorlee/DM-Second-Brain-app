@@ -52,10 +52,21 @@ export function inside(p: Point, poly: Point[]): boolean {
 export function toSegment(p: Point, a: Point, b: Point): number {
   const l = dist(a, b) ** 2;
   const t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / l)) : 0;
-  return dist(p, lerp(a, b, t));
+  return Math.hypot(p[0] - (a[0] + (b[0] - a[0]) * t), p[1] - (a[1] + (b[1] - a[1]) * t));
 }
 
-export const toLine = (p: Point, line: Point[]) => Math.min(...line.slice(1).map((b, i) => toSegment(p, line[i], b)));
+// Called for every point of a map: it makes no lists
+export function toLine(p: Point, line: Point[]): number {
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1], line[i]];
+    // Too far to be nearer, without measuring
+    if (Math.min(a[0], b[0]) - p[0] > best || p[0] - Math.max(a[0], b[0]) > best || Math.min(a[1], b[1]) - p[1] > best || p[1] - Math.max(a[1], b[1]) > best) continue;
+    const d = toSegment(p, a, b);
+    if (d < best) best = d;
+  }
+  return best;
+}
 
 // A convex cell moved in from each border by gap(border)
 export function shrink(poly: Point[], gap: (a: Point, b: Point) => number, seed: Point): Point[] {

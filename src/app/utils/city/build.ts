@@ -264,7 +264,7 @@ export function buildCity(plan: CityPlan, { quick = false } = {}): City {
     const n: Point = [(b[1] - a[1]) / l, (a[0] - b[0]) / l];
     return n[0] * away[0] + n[1] * away[1] < 0 ? [-n[0], -n[1]] : n;
   };
-  const { bridges, cross } = crossings({ river, width: riverWidth, wall, gates: gates.map(g => g.at), size: [CITY_WIDTH, CITY_HEIGHT] });
+  const { bridges, cross, joined } = crossings({ river, width: riverWidth, wall, gates: gates.map(g => g.at), size: [CITY_WIDTH, CITY_HEIGHT] });
 
   // Streets along the cells' borders, inside the town and on land
   const key = (p: Point) => `${Math.round(p[0])},${Math.round(p[1])}`;
@@ -348,7 +348,7 @@ export function buildCity(plan: CityPlan, { quick = false } = {}): City {
     const smooth = curve(s, 4);
     const k = Math.max(1, smooth.findIndex(p => dist(p, foot) > 48));
     return [g.at, foot, ...bend(foot, [-out[0], -out[1]], smooth[k], unit(smooth[k - 1], smooth[k])), ...smooth.slice(k)];
-  }).map(s => cross(s.length > 14 ? s : curve(s, 4)));
+  }).map(s => cross(s.length > 14 ? s : curve(s, 4))).filter(s => s.length > 1);
 
   // What is off the picture has no say in which side of the river a road ends on
   const onSheet = (road: Point[]): Point[] => {
@@ -379,6 +379,8 @@ export function buildCity(plan: CityPlan, { quick = false } = {}): City {
 
   // Landmarks: one to a cell, in its clearest spot over the place's point
   const roads: Point[][] = quick ? [] : village ? villageLanes({ plan, centre, radius, wet, sea, gates: gates.map(g => g.at), cross: lane => cross(onSheet(lane), true) }) : cityRoads();
+  const bySquare = (foot: Point) => (village ? dist(foot, centre) < 50 : cells.some(c => c.square && (inside(foot, c.poly) || toLine(foot, [...c.poly, c.poly[0]]) < 14)));
+  if (!quick) (open ? roads : streets).push(...joined([...streets, ...roads], bySquare));
   const shore = sea?.slice(0, -2) ?? null;
   const ring = wall ? [...wall, wall[0]] : null;
   const taken = new Set<number>();
@@ -417,7 +419,7 @@ export function buildCity(plan: CityPlan, { quick = false } = {}): City {
   const put: { at: Point; size: number }[] = [];
   const beside = (point: Point, size: number): Point => {
     const clear = clearance(roads);
-    for (let d = 0; d <= 90; d += 5) {
+    for (let d = 0; d <= 140; d += 5) {
       for (let k = 0; k < (d ? 16 : 1); k++) {
         const a = (k / 16) * Math.PI * 2;
         const p: Point = [point[0] + Math.cos(a) * d, point[1] + Math.sin(a) * d];
@@ -426,15 +428,21 @@ export function buildCity(plan: CityPlan, { quick = false } = {}): City {
     }
     return point;
   };
+  // Put in the water it stays there, and the DM is told; but never on a bridge
+  const stays = (point: Point, size: number) => (inRiver(point, 0) || (sea !== null && inside(point, sea))) && !bridges.some(b => toLine(point, b.way) < size * 0.6 + DECK + 6);
   const landmarks: City['landmarks'] = (quick ? [] : plan.places)
     .filter(p => p.landmark !== 'none')
     .map(p => {
       const point = P(p.x, p.y);
       // A castle's buildings stand where they are, drawn large, on no block
-      if (fortress) return { key: placeKey(p), at: point, kind: p.landmark, size: LANDMARK_SIZE[p.landmark] * CASTLE_SCALE, cell: cellFor(point), poly: [] as Point[], angle: 0 };
+      if (fortress) {
+        const size = LANDMARK_SIZE[p.landmark] * CASTLE_SCALE;
+        const onBridge = bridges.some(b => toLine(point, b.way) < size * 0.6 + DECK + 6);
+        return { key: placeKey(p), at: onBridge ? beside(point, size) : point, kind: p.landmark, size, cell: cellFor(point), poly: [] as Point[], angle: 0 };
+      }
       if (village) {
         const size = LANDMARK_SIZE[p.landmark] * 0.8;
-        const at = wet(point) ? point : beside(point, size);
+        const at = stays(point, size) ? point : beside(point, size);
         put.push({ at, size });
         return { key: placeKey(p), at, kind: p.landmark, size, cell: cellFor(point), poly: [] as Point[], angle: 0 };
       }
@@ -567,6 +575,8 @@ export function buildCity(plan: CityPlan, { quick = false } = {}): City {
       townCells.some(c => dist(p, c.seed) < spacing * 1.1 + margin) ||
       inRiver(p, margin) ||
       (sea !== null && (inside(p, sea) || toLine(p, shore!) < margin + 8)) ||
+      streets.some(l => toLine(p, l) < margin + 4) ||
+      bridges.some(b => toLine(p, b.way) < DECK + margin) ||
       // Houses stand along a village's lanes
       roads.some(l => toLine(p, l) < (village && dist(p, centre) < radius * 2.4 ? 62 : margin + 4)) ||
       (village && dist(p, centre) < 70),
