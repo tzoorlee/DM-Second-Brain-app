@@ -7,6 +7,13 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.38.2] - 2026-12-19
+
+### Security
+
+- The app answers only on the computer it runs on. Before, the other devices on the same network could open it too, DM secrets included, unless a firewall stopped them. Start it with `pnpm dev` or `pnpm start` as always.
+- A website can no longer reach the app by pointing its own name at your computer.
+
 ## [0.38.1] - 2026-12-19
 
 ### Changed
