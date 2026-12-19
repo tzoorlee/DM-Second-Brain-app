@@ -1,5 +1,5 @@
 import type { Mark, Place, Point } from './geography';
-import { Layout, toPixels } from './ground';
+import { Layout, OUTSIDE, toPixels } from './ground';
 import { INK, STONE } from './symbols';
 
 // Buildings and other marks of places, drawn around their point
@@ -64,7 +64,7 @@ export function ashore({ top, isWater }: Layout, { mark, x, y }: Place): Point {
   for (let reach = 0; reach <= 30; reach += 6) {
     for (let k = 0; k < (reach ? 16 : 1); k++) {
       const q: Point = [at[0] + Math.cos((k * Math.PI) / 8) * reach, at[1] + Math.sin((k * Math.PI) / 8) * reach];
-      if (dry(q)) return q;
+      if (dry(q) && (!reach || top(q) !== OUTSIDE)) return q;
     }
   }
   return at;

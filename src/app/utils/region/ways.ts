@@ -45,11 +45,16 @@ function lineShape(layout: Layout, g: Geography, line: Line): Point[] {
   const river = line.kind === 'river';
   let points = linePoints(g, line).map(toPixels);
   if (river) {
-    let [first, last] = [waterNear(layout, points[0]), waterNear(layout, points[points.length - 1])];
-    // Not out of a lake and into it again
-    const { top } = layout;
-    if (first && top(first) === top(last ?? points[points.length - 1])) first = null;
-    else if (last && top(last) === top(points[0])) last = null;
+    let first = waterNear(layout, points[0]);
+    const last = waterNear(layout, points[points.length - 1]);
+    // Not out of a lake and into it again: then from its point farthest from both
+    const { top, isWater } = layout;
+    const [source, mouth] = [first ?? points[0], last ?? points[points.length - 1]];
+    if (!line.from && isWater(top(source)) && top(source) === top(mouth)) {
+      first = null;
+      const away = points.map(p => Math.min(distance(p, source), distance(p, mouth)));
+      points = points.slice(Math.min(away.indexOf(Math.max(...away)), points.length - 2));
+    }
     points = [...(first ? [first] : []), ...points.slice(first && !line.from ? 1 : 0, last && !line.to ? -1 : undefined), ...(last ? [last] : [])];
   }
   points = split(round(points, false), false);
@@ -96,22 +101,46 @@ function costs({ top, isWater }: Layout): Uint8Array {
   return cost;
 }
 
-// The shortest way on land between two points, or null
-function route(cost: Uint8Array, from: Point, to: Point): Point[] | null {
-  const cell = ([x, y]: Point) => Math.min(DOWN - 1, Math.max(0, Math.floor(y / STEP))) * ACROSS + Math.min(ACROSS - 1, Math.max(0, Math.floor(x / STEP)));
-  // A point on the shore may have water in its square: then the next one
-  const dry = (i: number) => {
-    for (let reach = 0; reach <= 2; reach++) {
-      for (let dy = -reach; dy <= reach; dy++) {
-        for (let dx = -reach; dx <= reach; dx++) {
-          const [x, y] = [(i % ACROSS) + dx, Math.floor(i / ACROSS) + dy];
-          if (Math.max(Math.abs(dx), Math.abs(dy)) === reach && x >= 0 && y >= 0 && x < ACROSS && y < DOWN && cost[y * ACROSS + x]) return y * ACROSS + x;
+// The square of a point. One on the shore may be in the water: then the nearest dry one, or -1.
+function dryCell(cost: Uint8Array, [x, y]: Point): number {
+  const [c, r] = [Math.min(ACROSS - 1, Math.max(0, Math.floor(x / STEP))), Math.min(DOWN - 1, Math.max(0, Math.floor(y / STEP)))];
+  for (let reach = 0; reach <= 2; reach++) {
+    for (let dy = -reach; dy <= reach; dy++) {
+      for (let dx = -reach; dx <= reach; dx++) {
+        const [a, b] = [c + dx, r + dy];
+        if (Math.max(Math.abs(dx), Math.abs(dy)) === reach && a >= 0 && b >= 0 && a < ACROSS && b < DOWN && cost[b * ACROSS + a]) return b * ACROSS + a;
+      }
+    }
+  }
+  return -1;
+}
+
+// Which land each square belongs to: squares of one land are reached from each other on foot
+function landsOf(cost: Uint8Array): Int32Array {
+  const lands = new Int32Array(cost.length).fill(-1);
+  for (let i = 0; i < cost.length; i++) {
+    if (!cost[i] || lands[i] >= 0) continue;
+    const open = [i];
+    lands[i] = i;
+    while (open.length) {
+      const at = open.pop()!;
+      const [c, r] = [at % ACROSS, Math.floor(at / ACROSS)];
+      for (let y = Math.max(0, r - 1); y <= Math.min(DOWN - 1, r + 1); y++) {
+        for (let x = Math.max(0, c - 1); x <= Math.min(ACROSS - 1, c + 1); x++) {
+          const j = y * ACROSS + x;
+          if (!cost[j] || lands[j] >= 0) continue;
+          lands[j] = i;
+          open.push(j);
         }
       }
     }
-    return -1;
-  };
-  const [start, goal] = [dry(cell(from)), dry(cell(to))];
+  }
+  return lands;
+}
+
+// The shortest way on land between two points, or null
+function route(cost: Uint8Array, from: Point, to: Point): Point[] | null {
+  const [start, goal] = [dryCell(cost, from), dryCell(cost, to)];
   if (start < 0 || goal < 0) return null;
   const left = (i: number) => {
     const [dx, dy] = [Math.abs((i % ACROSS) - (goal % ACROSS)), Math.abs(Math.floor(i / ACROSS) - Math.floor(goal / ACROSS))];
@@ -202,31 +231,55 @@ function unbend({ top, isWater }: Layout, line: Point[], river = false): Point[]
   return line;
 }
 
-// A road that would cross water goes around it. An end in the water stays there, and so does a
-// road with no way on land.
-function around(layout: Layout, cost: Uint8Array, line: Point[]): Point[] {
+interface Ground {
+  cost: Uint8Array;
+  lands: Int32Array;
+}
+
+// A road that would cross water goes around it, also past a scrap of land. An end in the water
+// stays there, reached from the nearest shore; a road between two lands crosses.
+function around(layout: Layout, ground: Ground, line: Point[]): Point[] {
   const wet = (p: Point) => layout.isWater(layout.top(p));
   if (!line.some(wet)) return line;
+  // Its last end first, then the other one
+  const there = overland(layout, ground, line);
+  const back = overland(layout, ground, [...there].reverse()).reverse();
+  return settle(layout, split(back, false), 16);
+}
+
+function overland(layout: Layout, { cost, lands }: Ground, line: Point[]): Point[] {
+  const wet = line.map(p => layout.isWater(layout.top(p)));
+  const land = line.map((p, i) => (wet[i] ? -1 : (lands[dryCell(cost, p)] ?? -1)));
   const out: Point[] = [];
-  let changed = false;
   for (let i = 0; i < line.length; i++) {
     out.push(line[i]);
-    if (wet(line[i]) || i + 1 >= line.length || !wet(line[i + 1])) continue;
-    let j = i + 1;
-    while (j < line.length && wet(line[j])) j++;
-    if (j === line.length) continue;
+    if (land[i] < 0 || i + 1 >= line.length || !wet[i + 1]) continue;
+    const j = land.indexOf(land[i], i + 1);
+    if (j < 0 && !wet[line.length - 1]) continue;
+    let [goal, next] = [line[j], j];
+    if (j < 0) {
+      // Nothing more of this land, and the end is in the water: from the shore nearest to it
+      const end = line[line.length - 1];
+      let best = Infinity;
+      for (let k = 0; k < lands.length; k++) {
+        if (lands[k] !== land[i]) continue;
+        const at: Point = [((k % ACROSS) + 0.5) * STEP, (Math.floor(k / ACROSS) + 0.5) * STEP];
+        if (distance(at, end) < best) [best, goal] = [distance(at, end), at];
+      }
+      if (best + 30 > distance(line[i], end)) continue;
+      next = line.length - 1;
+    }
     // From a little before to a little after, for a softer bend
-    let [before, after] = [i, j];
-    while (before > 0 && i - before < 5 && !wet(line[before - 1])) before--;
-    while (after + 1 < line.length && after - j < 5 && !wet(line[after + 1])) after++;
-    const way = route(cost, line[before], line[after]);
+    let [before, after] = [i, next];
+    while (before > 0 && i - before < 5 && land[before - 1] === land[i]) before--;
+    if (j >= 0) while (after + 1 < line.length && after - next < 5 && land[after + 1] === land[i]) after++;
+    const way = route(cost, line[before], j >= 0 ? line[after] : goal);
     if (!way) continue;
     out.splice(Math.max(1, out.length - (i - before)));
-    out.push(...way.slice(1, -1));
-    changed = true;
+    out.push(...way.slice(1, j >= 0 ? -1 : undefined));
     i = after - 1;
   }
-  return changed ? settle(layout, split(out, false), 16) : line;
+  return out;
 }
 
 // --- Beside each other
@@ -244,7 +297,7 @@ class Near<T extends { a: Point; b: Point }> {
   *around([x, y]: Point): Generator<T> {
     for (let dx = -40; dx <= 40; dx += 40) for (let dy = -40; dy <= 40; dy += 40) yield* this.cells.get(this.key(x + dx, y + dy)) ?? [];
   }
-  // The nearest to a point, no farther than `reach` (at most 32)
+  // The nearest to a point, no farther than `reach` (at most 40)
   nearest(p: Point, reach: number): { at: Point; d: number; item: T } | null {
     let found: { at: Point; d: number; item: T } | null = null;
     for (const item of this.around(p)) {
@@ -264,8 +317,8 @@ function onto(p: Point, a: Point, b: Point): Point {
 const loose = (i: number, n: number) => Math.min(1, Math.min(i, n - 1 - i) / 4);
 
 // Within TOGETHER of another road it is the same road; by APART it is on its own again
-const TOGETHER = 18;
-const APART = 32;
+const TOGETHER = 26;
+const APART = 40;
 
 function join({ top, isWater }: Layout, roads: Near<{ a: Point; b: Point }>, line: Point[]): Point[] {
   return line.map((p, i) => {
@@ -325,7 +378,8 @@ function bank(layout: Layout, rivers: Near<Stretch>, line: Point[]): Point[] {
       const [a, b] = [near.item.a, near.item.b];
       const l = distance(a, b) || 1;
       const off = (near.item.width / 2 + 10) * from;
-      moved[i] = [near.at[0] - ((b[1] - a[1]) / l) * off, near.at[1] + ((b[0] - a[0]) / l) * off];
+      const q: Point = [near.at[0] - ((b[1] - a[1]) / l) * off, near.at[1] + ((b[0] - a[0]) / l) * off];
+      if (!isWater(top(q))) moved[i] = q;
     }
     k++;
   }
@@ -338,6 +392,34 @@ function bank(layout: Layout, rivers: Near<Stretch>, line: Point[]): Point[] {
     return isWater(top(q)) ? p : q;
   });
   return settle(layout, pushed, 4);
+}
+
+// A road this near to a bridge is on it; up to SHARED it goes over the same one
+const ON_IT = 7;
+const SHARED = 48;
+
+// A road that crosses a river beside a bridge takes that bridge
+function share(layout: Layout, rivers: Near<Stretch>, bridges: Bridge[], line: Point[]): Point[] {
+  const { top, isWater } = layout;
+  for (const at of crossings(layout, rivers, line).map(c => c.at)) {
+    const near = bridges.reduce<Bridge | null>((best, b) => (distance(b.at, at) < Math.min(SHARED, best ? distance(best.at, at) : Infinity) ? b : best), null);
+    if (!near || distance(near.at, at) < ON_IT) continue;
+    // The line may have changed for the crossing before
+    const here = crossings(layout, rivers, line).find(c => distance(c.at, at) < 1);
+    if (!here) continue;
+    const step = line[here.i][0] * Math.cos(near.turn) + line[here.i][1] * Math.sin(near.turn) - line[here.i - 1][0] * Math.cos(near.turn) - line[here.i - 1][1] * Math.sin(near.turn);
+    const way = (near.reach + 6) * (step < 0 ? -1 : 1);
+    const along = (by: number): Point => [near.at[0] + Math.cos(near.turn) * by, near.at[1] + Math.sin(near.turn) * by];
+    let [before, after] = [here.i - 1, here.i];
+    while (before > 0 && distance(line[before], near.at) < 75) before--;
+    while (after < line.length - 1 && distance(line[after], near.at) < 75) after++;
+    const bent = unbend(layout, settle(layout, split([...line.slice(0, before + 1), along(-way), near.at, along(way), ...line.slice(after)], false), 2));
+    const over = crossings(layout, rivers, bent);
+    // Better only if it needs no other bridge and stays out of the water
+    if (over.length > crossings(layout, rivers, line).length || bent.filter(p => isWater(top(p))).length > line.filter(p => isWater(top(p))).length) continue;
+    if (over.some(c => distance(c.at, near.at) < ON_IT)) line = bent;
+  }
+  return line;
 }
 
 // Points of road in all, far more than a map can show: past them roads are drawn as they are
@@ -363,37 +445,43 @@ export function layWays(layout: Layout, land: Geography, marks: { at: Point }[])
   });
   const banks = new Near<Stretch>();
   const rivers = all.map(({ line, shape }, river): River => {
-    // A river that meets another ends there
-    const meets = banks.nearest(shape[0], 32) ? -1 : shape.findIndex((p, i) => i >= 8 && !wet(p) && banks.nearest(p, 10));
-    const own = meets < 0 ? shape : [...shape.slice(0, meets), banks.nearest(shape[meets], 10)!.at];
+    // A river that meets another ends there. Two from the same spring must part first.
+    const parts = shape.findIndex(p => !banks.nearest(p, 32));
+    const meets = parts < 0 ? -1 : shape.findIndex((p, i) => i >= parts + 8 && !wet(p) && banks.nearest(p, 10));
+    const own = unbend(layout, meets < 0 ? shape : [...shape.slice(0, meets), banks.nearest(shape[meets], 10)!.at], true);
     own.slice(1).forEach((b, i) => banks.add({ a: own[i], b, river, width: riverWidth(i / own.length) }));
-    return { line, shape: unbend(layout, own, true) };
+    return { line, shape: own };
   });
 
   // Roads first: a path joins a road, not the other way
   const raw = g.lines.filter(l => l.kind !== 'river').map(line => ({ line, shape: lineShape(layout, g, line) }));
   const order = [...raw.filter(w => w.line.kind === 'road'), ...raw.filter(w => w.line.kind !== 'road')];
   const ways: Way[] = [];
-  if (raw.reduce((n, w) => n + w.shape.length, 0) > MOST) ways.push(...order);
-  else {
-    const cost = costs(layout);
-    const roads = new Near<{ a: Point; b: Point }>();
-    for (const { line, shape } of order) {
-      const done = unbend(layout, bank(layout, banks, settle(layout, join(layout, roads, around(layout, cost, shape)), 3)));
-      done.slice(1).forEach((b, i) => roads.add({ a: done[i], b }));
-      ways.push({ line, shape: done });
-    }
-  }
-
   const bridges: Bridge[] = [];
-  for (const { shape } of ways) {
+  const bridge = (shape: Point[]) => {
     for (const { i, at, over } of crossings(layout, banks, shape)) {
-      if (bridges.some(b => distance(b.at, at) < 30)) continue;
+      if (bridges.some(b => distance(b.at, at) < ON_IT)) continue;
       const [a, b] = [shape[Math.max(0, i - 2)], shape[Math.min(shape.length - 1, i + 1)]];
       const turn = Math.atan2(b[1] - a[1], b[0] - a[0]);
       const slant = Math.abs(Math.sin(turn - Math.atan2(over.b[1] - over.a[1], over.b[0] - over.a[0])));
       bridges.push({ at, turn, reach: over.width / 2 / Math.max(0.4, slant) + 6 });
     }
+  };
+  if (raw.reduce((n, w) => n + w.shape.length, 0) > MOST) {
+    ways.push(...order);
+    for (const { shape } of order) bridge(shape);
+  } else {
+    const cost = costs(layout);
+    const ground = { cost, lands: landsOf(cost) };
+    const roads = new Near<{ a: Point; b: Point }>();
+    for (const { line, shape } of order) {
+      const alone = unbend(layout, bank(layout, banks, settle(layout, join(layout, roads, around(layout, ground, shape)), 3)));
+      const done = share(layout, banks, bridges, alone);
+      bridge(done);
+      done.slice(1).forEach((b, i) => roads.add({ a: done[i], b }));
+      ways.push({ line, shape: done });
+    }
   }
+
   return { rivers, ways, bridges };
 }

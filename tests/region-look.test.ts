@@ -60,6 +60,9 @@ describe('the look of regions', () => {
       if (at[0] > x * 15 + 1) moved++;
     }
     expect(moved).toBeGreaterThan(3);
+    // At the edge of the map it stays on the map
+    const edge = { ...coast(100), areas: [{ ...coast(100).areas[0], points: [[97, -20], [120, -20], [120, 120], [97, 120]] as Point[] }] };
+    for (let x = 95; x <= 100; x += 0.5) expect(buildLand({ ...edge, places: [{ ...edge.places[0], x }, edge.places[1]] }).marks[0].at[0]).toBeLessThanOrEqual(1500);
   });
 
   it('leaves no trace of hidden places, waters and lines', () => {
