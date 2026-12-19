@@ -60,7 +60,13 @@ export function startMessage(source: SourceInfo, plan?: string | null): string {
 
 The log entry for this session must contain "| ${source.id}]", e.g. "## [<in-world date> | ${source.id}] ingest — <title>".
 
-When the PCs met something whose page has pg_known: false, make the page public (secrets/ pages excepted), and first move to its "## Secrets (DM only)" everything they did not learn.${plan ? `\n\n${PLAN_REFERENCE}\n\n<session_plan>\n${plan}\n</session_plan>` : ''}`;
+When the PCs met something whose page has pg_known: false, make the page public (secrets/ pages excepted), and first move to its "## Secrets (DM only)" everything they did not learn.
+
+A place's or a person's name is one of the things they may not have learned. When a page becomes public and the recap never says that the PCs heard or read its name, ask in the discussion, as one of the numbered questions, what they call it, and propose the words the recap uses for it. Unless the DM says they know the name:
+- the title of the page (its "# " heading) becomes what the PCs call it, and so does any name or alias in its frontmatter, which players read too;
+- the true name is written only under "## Secrets (DM only)", and public text never hints that there is another name;
+- the file keeps its name: links and maps use it;
+- public text anywhere else, index.md too, calls it what the PCs call it: [[file-name|what they call it]].${plan ? `\n\n${PLAN_REFERENCE}\n\n<session_plan>\n${plan}\n</session_plan>` : ''}`;
   }
   if (source.kind === 'interlude') return interludeMessage(source);
   const where = source.kind === 'design' ? source.files[0] : 'raw/worldbuilding/';

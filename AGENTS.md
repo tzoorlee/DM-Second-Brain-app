@@ -50,6 +50,9 @@ Its ink (`ink.ts`) is told only of the shapes shown. A change to how the same pl
 (`draw.ts`): maps saved with another look keep their picture, and wait for the DM to redraw them.
 The dungeon editor sends the AI the dungeon's plan (`<id>-dungeon.json`). What the party found
 (`<id>-play.json`) is DM only, never read by the AI or an ingest, and never part of a version.
+`src/app/utils/atlas-check.ts` compares a map with its page, for the DM only: the AI gets that page and the map's plan
+only when the DM asks what is missing, and what it says is kept only if it quotes the page. `<id>-check.json` is DM only,
+never part of a version. The AI may add a place with no page to a city's plan only by quoting text players know.
 `src/app/utils/atlas.ts` alone decides what players see of them: keep every check there.
 
 Before a pull request, run `pnpm test`, `pnpm lint` and `pnpm build`. The tests use a fake

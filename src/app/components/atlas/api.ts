@@ -1,4 +1,5 @@
 import type { AtlasAction } from '../../api/atlas/route';
+import type { CheckView } from '../../utils/atlas-check';
 import type { AtlasView, ImageVersion, MapView } from '../../utils/atlas';
 import type { Suggestion } from '../../utils/drawing-ai';
 import type { CityProposal } from '../../utils/city-ai';
@@ -64,6 +65,9 @@ export const atlasApi = {
   dungeonPicture: (id: string, playersImage: string, playersKey: string, show: boolean) => post<{ ok: true }>('/api/atlas/dungeon', { action: 'picture', id, playersImage, playersKey, show }),
   setPlay: (id: string, change: PlayChange) => post<{ play: DungeonPlay; seen: Seen; key: string; outdated: boolean }>('/api/atlas/dungeon/play', { id, change }),
   roomLines: (id: string, room: string) => answer<{ lines: PageLine[]; page: string | null }>(fetch(`/api/atlas/dungeon/lines?${new URLSearchParams({ id, room, mode: 'dm' })}`)),
+  readCheck: (id: string) => answer<CheckView>(fetch(`/api/atlas/check?${new URLSearchParams({ id, mode: 'dm' })}`)),
+  ignoreFindings: (id: string, keys: string[]) => post<CheckView>('/api/atlas/check', { action: 'ignore', id, keys }),
+  lookForMissing: (id: string) => post<CheckView>('/api/atlas/check', { action: 'look', id }),
   suggest: (page: string) => post<Suggestion>('/api/atlas/suggest', { page }),
 };
 

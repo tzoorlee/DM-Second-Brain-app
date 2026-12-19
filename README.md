@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.31.1-blue)
+![version](https://img.shields.io/badge/version-0.32.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -392,6 +392,19 @@ temple or a city's sewers are a dungeon page of their own, located in the temple
   Levels not reached are not drawn.
 - What the party found is apart from the drawing, in `<id>-play.json`: it changes on a locked map,
   never makes a version, and stays when a version comes back.
+
+**Map and page**: in **Edit**, on a map the app drew for a page, a list for you only of where the
+two say different things. Nothing changes until you say so.
+
+- A room the page tells players of but the map keeps secret: **Show it**. One players see but only
+  the page's secrets name: **Make it secret** (for a district or a gate, **Hide its name**). A name
+  the page never mentions: **Rename** or **Remove**. The editor opens with the change made: look at
+  it, then save. The pages of the places inside count as the page too.
+- **Look for what is missing** asks the AI what the page names and the map lacks: a lighthouse, a
+  bridge, a cellar. It reads the page and the map's plan, and must quote the page. **Add it with the
+  AI** puts it on the map, for you to check.
+- **Ignore** leaves things as they are: an entry comes back only if the page changes on that point.
+- On a locked map the list only reports: unlock the map to correct it.
 
 **Generate**: a map in a few seconds, with no AI, for the place you are improvising at the table
 or the world you are still writing. **+ Map → Generate**, or **Draw its map → Generate** on a

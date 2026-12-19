@@ -4,6 +4,7 @@ import path from 'path';
 import { POST } from '../src/app/api/atlas/city/propose/route';
 import { createMap } from '../src/app/utils/atlas';
 import { defaultCity } from '../src/app/utils/city/check';
+import { cityWarnings } from '../src/app/utils/city/draw';
 import type { CityPlan } from '../src/app/utils/city/plan';
 import type { StudioModel } from '../src/app/utils/studio-ai';
 import { setStudioModel } from '../src/app/utils/studio-model';
@@ -66,6 +67,47 @@ describe('city proposals', () => {
     expect(body.dropped).toEqual(['atlantis: not in the wiki']);
     for (const text of ['Salt everywhere.', '4000 people', 'A sunken gate', 'id="bottega" type="location" hidden="yes"', 'In the square.', 'id="via-bianca"', 'The white road']) expect(prompts[0]).toContain(text);
     expect(prompts[0]).not.toMatch(/An inn of another city|Hidden atlas name|x{4001}/);
+  });
+
+  describe('buildings the pages name, with no page', () => {
+    const extra = (more: object) => ({ page: null, id: null, x: 45, y: 45, landmark: 'stable', ...note, ...more });
+    const add = async (place: object, body: object) => {
+      idea = { ...IDEA, places: [...IDEA.places, place] };
+      return (await post(body)).body.plan.places.filter((p: { page: string | null }) => p.page === null);
+    };
+    beforeEach(() => writePage(root, 'locations/cities/carda.md', { type: 'city' }, '# Carda\n\nThe old **stables** lean on the wall.\n\n## Secrets (DM only)\nA chapel under the keep.'));
+
+    it('are drawn in a castle, when players know of them', async () => {
+      expect(await add(extra({ quote: 'The old stables lean' }), { castle: true })).toMatchObject([{ id: 'a1', landmark: 'stable' }]);
+      expect(JSON.stringify(await add(extra({ quote: 'The old stables lean' }), { castle: true }))).not.toContain('quote');
+      expect(prompts[0]).toContain('every building of the castle that its page names');
+    });
+
+    it('are refused when only the secrets name them, when not quoted, or with nothing to see', async () => {
+      for (const more of [{ quote: 'A chapel under the keep' }, { quote: 'In the square.' }, { quote: null }, {}, { quote: 'The old stables lean', landmark: 'none' }]) expect(await add(extra(more), { castle: true })).toEqual([]);
+    });
+
+    it('are added to a city only when the DM asks for a change', async () => {
+      const quote = 'The old stables lean';
+      expect(await add(extra({ quote }), {})).toEqual([]);
+      expect(await add(extra({ quote }), { current: CURRENT, request: 'the stables' })).toMatchObject([{ id: 'a1' }]);
+      expect(await add(extra({ quote }), { current: CURRENT, request: null })).toEqual([]);
+    });
+
+    it('stand on the shore, not in the sea', async () => {
+      const sea = { kind: 'coast' as const, angle: 270, harbour: true };
+      idea = { ...IDEA, water: sea, places: [extra({ quote: 'The old stables lean', landmark: 'tower', x: 60, y: 92 })] };
+      const { plan } = (await post({ current: { ...CURRENT, water: sea }, request: 'the lighthouse' })).body;
+      expect(cityWarnings(plan).filter(w => w.problem === 'water')).toEqual([]);
+      expect(plan.places[0].y).toBeGreaterThan(55);
+    });
+
+    it('never take the id of one on the map', async () => {
+      const current = { ...CURRENT, places: [...CURRENT.places, { page: null, id: 'a1', x: 60, y: 40, landmark: 'inn', guess: false, reason: '' }] };
+      idea = { ...IDEA, places: [extra({ quote: 'The old stables lean' }), current.places[1]] };
+      const { body } = await post({ current, request: 'the stables' });
+      expect(body.plan.places.map((p: { id: string }) => p.id)).toEqual(['a2', 'a1']);
+    });
   });
 
   it('never decides by itself what players know', async () => {

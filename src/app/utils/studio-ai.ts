@@ -82,6 +82,8 @@ export interface StudioModel {
   proposeInteriorPlan(system: string, prompt: string): Promise<unknown>;
   // The plan of a dungeon, to be checked: see dungeon-ai.ts
   proposeDungeonPlan(system: string, prompt: string): Promise<unknown>;
+  // What a place's page names and its map lacks, to be checked: see map-check-ai.ts
+  findMissing(system: string, prompt: string): Promise<{ name: string; quote: string; why: string }[]>;
   available(): Promise<boolean>;
 }
 
@@ -518,6 +520,8 @@ const MovesSchema = z.object({
 
 const DrawingSchema = z.object({ generator: z.string(), people: z.number().nullable(), choices: z.array(z.string()), reason: z.string() });
 
+const MissingSchema = z.object({ missing: z.array(z.object({ name: z.string(), quote: z.string(), why: z.string() })) });
+
 const point = z.object({ x: z.number(), y: z.number() });
 const why = { guess: z.boolean(), reason: z.string() };
 const GeographyIdeaSchema = z.object({
@@ -537,7 +541,7 @@ const CityIdeaSchema = z.object({
   squares: z.array(z.object({ ...point.shape, ...why })),
   districts: z.array(z.object({ ...named, kind: z.enum(DISTRICT_KINDS), ...point.shape, outside: z.boolean(), ...why })),
   gates: z.array(z.object({ ...named, ...point.shape, road: z.string().nullable(), ...why })),
-  places: z.array(z.object({ page: z.string().nullable(), id: z.string().nullable(), ...point.shape, landmark: z.enum(LANDMARKS), ...why })),
+  places: z.array(z.object({ page: z.string().nullable(), id: z.string().nullable(), ...point.shape, landmark: z.enum(LANDMARKS), quote: z.string().nullable(), ...why })),
   surroundings: z.array(z.object({ kind: z.enum(SURROUNDINGS), ...point.shape, size: z.enum(['small', 'large']), page: z.string().nullable(), ...why })),
   moat: z.boolean(),
 });
@@ -664,6 +668,21 @@ export function createAnthropicModel(mode: StudioMode = 'setup'): StudioModel {
       });
       if (!response.parsed_output) throw new Error(`The model gave no suggestion (${response.stop_reason}).`);
       return response.parsed_output;
+    },
+    async findMissing(system, prompt) {
+      const response = await api().beta.messages.parse({
+        model: name,
+        max_tokens: 16000,
+        betas: [FALLBACK_BETA],
+        fallbacks: 'default',
+        thinking: { type: 'adaptive' },
+        system,
+        messages: [{ role: 'user', content: prompt }],
+        output_config: { format: betaZodOutputFormat(MissingSchema) },
+      });
+      // Not an empty list: the map would count as checked
+      if (!response.parsed_output) throw new Error(`The model gave no answer about the map (${response.stop_reason}).`);
+      return response.parsed_output.missing;
     },
     async proposeGeography(system, prompt) {
       // Streamed: a whole region is a long answer
