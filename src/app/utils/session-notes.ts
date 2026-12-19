@@ -1,6 +1,7 @@
 // The session notes kept in the browser until the recap is saved. Pure functions.
 
 import type { CampaignLanguage } from './campaign-language';
+import type { Monster } from './monsters-format';
 import type { Person } from './people-format';
 
 // Unsaved session notes survive a reload in this browser, each campaign's on their own
@@ -54,6 +55,14 @@ export function addPerson(notes: string, person: Person, name: string, language:
   const [unknown, wants] = UNKNOWN[language];
   const lines = [`${who}${seen ? ` — ${seen}.` : ''}`];
   if (bare(person.wants)) lines.push(`${unknown}: ${name ? `${name} ` : ''}${wants} ${bare(person.wants)}.`);
+  return `${notes}${notes && !notes.endsWith('\n') ? '\n' : ''}${lines.join('\n')}\n`;
+}
+
+// A monster met: its SRD name, or the DM's own with the SRD one, and apart what the PCs don't know
+export function addMonsterNote(notes: string, srdName: string, own: Monster | null, language: CampaignLanguage = 'en'): string {
+  const lines = own ? [`${own.name} (${srdName})${bare(own.looks) ? ` — ${bare(own.looks)}` : ''}.`] : [`${srdName} (SRD).`];
+  const hidden = own ? [own.behaviour, own.trait].map(bare).filter(Boolean).join('; ') : '';
+  if (hidden) lines.push(`${UNKNOWN[language][0]}: ${own!.name}: ${hidden}.`);
   return `${notes}${notes && !notes.endsWith('\n') ? '\n' : ''}${lines.join('\n')}\n`;
 }
 

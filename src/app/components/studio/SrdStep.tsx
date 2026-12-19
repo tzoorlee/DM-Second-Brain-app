@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { studioApi } from './api';
 import { useT } from '../../i18n/lang';
+import MonstersSection from './MonstersSection';
 
 export const OPTIONS = [
   { value: '5.1', label: 'D&D 2014 rules — SRD 5.1' },
@@ -15,6 +16,7 @@ export default function SrdStep({ current, onChanged }: { current: string | null
   const t = useT();
   const [edition, setEdition] = useState(current?.replace(/^SRD /, '') ?? '5.1');
   const [busy, setBusy] = useState(false);
+  const [downloads, setDownloads] = useState(0);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
 
   const run = async () => {
@@ -23,6 +25,7 @@ export default function SrdStep({ current, onChanged }: { current: string | null
     try {
       const { files } = await studioApi.srd(edition);
       setResult({ ok: true, message: edition === 'none' ? 'Recorded: no SRD.' : t('Downloaded {n} files into raw/srd/.', { n: t.num(files) }) });
+      setDownloads(n => n + 1);
       onChanged();
     } catch (err) {
       setResult({ ok: false, message: (err as Error).message });
@@ -54,6 +57,7 @@ export default function SrdStep({ current, onChanged }: { current: string | null
           {busy ? t('Downloading…') : edition === 'none' ? t('Save choice') : t('Download')}
         </button>
       </div>
+      {/^SRD /.test(current ?? '') && <MonstersSection stamp={downloads} />}
     </section>
   );
 }

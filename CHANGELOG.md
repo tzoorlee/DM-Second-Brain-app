@@ -7,6 +7,18 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.40.0] - 2026-12-19
+
+### Added
+
+- **Monsters** at the table: search the SRD by name, in English or in Italian, by challenge and by type, and open the stat block over the plan. No AI. Use puts the monster in your notes.
+- **Adapt to my world**: the AI gives an SRD monster a name, looks, behaviour and a trait of your world. Its numbers stay those of the SRD: an answer with other numbers is refused. Adapted at the table it stays in the campaign; in the World Studio, step Rules reference (SRD), it belongs to the world and all its campaigns find it. They are in `output/monsters.md`.
+- Stat blocks that are damaged in the SRD files, such as the Wraith of 5.2.1, are recognised and marked.
+
+### Changed
+
+- The **Names and people** box at the table is now **Names, NPCs and monsters**.
+
 ## [0.39.0] - 2026-12-19
 
 ### Added

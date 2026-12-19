@@ -45,6 +45,9 @@ writes there (names used stay in its `.dm-second-brain/names.json`). Its kinds (
 other AI conversation reads it, and the AI that makes names is never told the titles of the wiki: the app leaves out those taken.
 The stock of people (`output/people.md`, `people.ts`) follows the same rules, with `.dm-second-brain/people.json`: `Looks`, `Manner` and `Wants` are a file format, people have no
 name there, and the AI that makes them is never given the geography, the lore pillars or the wiki. What a person wants goes in the notes as something the PCs don't know.
+The monsters the DM adapted (`output/monsters.md`, `monsters.ts`) are DM-only too, read by no ingest and no other AI conversation: `From`, `Looks`, `Behaviour` and `Trait` are a file format. The file is
+of the open vault, world or campaign, and a campaign also reads its world's. Numbers are always read from `raw/srd/`, never saved there nor changed by the AI (`newNumbers` in `srd-monsters.ts`), and a stat block that isn't
+`sound` is shown with a warning, never corrected. `monster-names.ts` is only for the search.
 
 Maps (`output/maps/`) are read only by the Atlas, never by the AI or an ingest:
 map suggestions read the place's wiki page only. Exceptions: the region editor sends the AI

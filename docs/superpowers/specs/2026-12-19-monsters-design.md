@@ -1,6 +1,6 @@
 # Monsters: search and adapt (0.40.0)
 
-Status: waiting for Fabio's approval.
+Status: approved by Fabio on 2026-12-19.
 
 **Why.** A fight the DM didn't prepare, or a line of the plan that says only "Ghoul, 22 HP". The campaign already holds
 some 330 stat blocks in `raw/srd/`, and the app never shows them. And an SRD monster is everyone's: the DM wants the one
@@ -76,7 +76,7 @@ The DM may write what they want ("vive nella cenere"), or nothing. The AI gives 
 - Read from what the app downloads, in both editions: `11_Monsters` and `13_Animals` of 5.2.1, `Monsters` of 5.1. Files the DM adds there,
   in the same form, are found too.
 - Some blocks are damaged at the source: in 5.2.1, the Wraith has the Winter Wolf's numbers above its own, the Winter Wolf is empty, the Werewolf
-  and the Ancient Blue Dragon have lost their first lines. A block is sound when it has exactly one type, AC, HP and challenge. One
+  and the Ancient Blue Dragon have lost their first lines (seven blocks in all; in 5.1, the Young Red Dragon). A block is sound when it has exactly one type, AC, HP and challenge. One
   that isn't is listed as damaged, opens with a warning, and can't be adapted. Nothing is corrected in silence.
 - With no SRD, the choice says so and points to the step that downloads it. The attribution the licence asks for is shown under each block.
 
@@ -88,7 +88,7 @@ The DM may write what they want ("vive nella cenere"), or nothing. The AI gives 
 
 ## Checks
 
-- Every block of both editions is read, or listed as damaged; the four above are.
+- Every block of both editions is read, or listed as damaged; those above are.
 - An answer of the AI with a new number is refused. Written ones ("two") count too, in English and Italian.
 - The file: corrected by hand with no line lost; `From` a monster that isn't there.
 - Players: the routes answer 404, and the box isn't there.

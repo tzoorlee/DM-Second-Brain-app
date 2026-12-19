@@ -30,7 +30,7 @@ export const cleanTitle = (s: string) => oneLine(s).replace(/^#+\s*/, '');
 type Line = { group: string; kind: NameKind | null; name: string | null };
 
 // "Women ###" is the heading "Women"
-function withoutClosing(title: string): string {
+export function withoutClosing(title: string): string {
   let end = title.length;
   while (title[end - 1] === '#') end--;
   return end < title.length && (end === 0 || /\s/.test(title[end - 1])) ? title.slice(0, end).trimEnd() : title;

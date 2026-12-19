@@ -17,6 +17,7 @@ import { briefFor, COHERENCE_SYSTEM, FRONTS_COHERENCE, FRONTS_RULE, IN_WORLD_RUL
 import { beforeFrontsSaved } from './fronts';
 import { keepFrontMarks, parseFronts } from './fronts-format';
 import type { NamesIdea } from './names';
+import type { MonsterIdea } from './monsters';
 import type { PeopleIdea, PersonIdea } from './people';
 import { inheritedContext } from './studio-inherited';
 import { Inconsistency, listSteps, loadStep, Proposal, saveStep, StepState } from './studio-state';
@@ -93,6 +94,8 @@ export interface StudioModel {
   // People for the stock, and one made to measure at the table: see people.ts
   proposePeople(system: string, prompt: string): Promise<PeopleIdea[]>;
   proposePerson(system: string, prompt: string): Promise<PersonIdea & { names: string[] }>;
+  // An SRD monster as it is in this world: see monsters.ts
+  proposeMonster(system: string, prompt: string): Promise<MonsterIdea>;
   available(): Promise<boolean>;
 }
 
@@ -545,6 +548,8 @@ const PeopleSchema = z.object({
 });
 const PersonAskedSchema = PersonSchema.extend({ names: namesList });
 
+const MonsterSchema = z.object({ names: namesList, looks: z.string(), behaviour: z.string(), trait: z.string() });
+
 const FactsSchema = z.object({ facts: z.array(z.object({ date: z.string(), text: z.string(), pages: z.array(z.string()) })) });
 
 const point = z.object({ x: z.number(), y: z.number() });
@@ -770,6 +775,21 @@ export function createAnthropicModel(mode: StudioMode = 'setup'): StudioModel {
         output_config: { format: betaZodOutputFormat(PersonAskedSchema), effort: 'low' },
       });
       if (!response.parsed_output) throw new Error(`The model gave no people (${response.stop_reason}).`);
+      return response.parsed_output;
+    },
+    async proposeMonster(system, prompt) {
+      const response = await api().beta.messages.parse({
+        model: name,
+        max_tokens: 6000,
+        betas: [FALLBACK_BETA],
+        fallbacks: 'default',
+        thinking: { type: 'adaptive' },
+        system,
+        messages: [{ role: 'user', content: prompt }],
+        // At the table the DM is waiting
+        output_config: { format: betaZodOutputFormat(MonsterSchema), effort: 'low' },
+      });
+      if (!response.parsed_output) throw new Error(`The model gave no monster (${response.stop_reason}).`);
       return response.parsed_output;
     },
     async proposeGeography(system, prompt) {

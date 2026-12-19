@@ -6,12 +6,13 @@ import type { PeopleView } from '../../utils/people';
 import { personKey, type Person } from '../../utils/people-format';
 import { namesApi, peopleApi } from '../names-api';
 import { useT } from '../../i18n/lang';
+import MonstersPanel, { type OpenMonster } from './MonstersPanel';
 import NamesPanel from './NamesPanel';
 import PeoplePanel from './PeoplePanel';
 import { keepChoice, lastChoice } from './stock-choice';
 
 const TAB_KEY = 'dm-second-brain:names-tab';
-type Tab = 'names' | 'people';
+type Tab = 'names' | 'people' | 'monsters';
 
 // Groups and kinds with nothing left are not offered
 const without = <T, G extends { kinds: Partial<Record<string, T[]>> }>(groups: G[], gone: (item: T) => boolean): G[] => groups
@@ -21,10 +22,13 @@ const without = <T, G extends { kinds: Partial<Record<string, T[]>> }>(groups: G
 interface NamesBoxProps {
   onUse: (name: string) => void;
   onUsePerson: (person: Person, name: string) => void;
+  onOpenMonster: (monster: OpenMonster) => void;
+  // Changes when a monster is kept
+  monstersStamp: number;
 }
 
-// A name, or a person to play, for someone the DM didn't prepare. In DM view only.
-export default function NamesBox({ onUse, onUsePerson }: NamesBoxProps) {
+// A name, a person to play or a monster, for someone the DM didn't prepare. In DM view only.
+export default function NamesBox({ onUse, onUsePerson, onOpenMonster, monstersStamp }: NamesBoxProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>('names');
@@ -57,7 +61,8 @@ export default function NamesBox({ onUse, onUsePerson }: NamesBoxProps) {
   const toggle = () => {
     setOpen(!open);
     if (open) return;
-    if (!vault && lastChoice(TAB_KEY).tab === 'people') setTab('people');
+    const last = lastChoice(TAB_KEY).tab;
+    if (!vault && (last === 'people' || last === 'monsters')) setTab(last);
     if (!names || !people) load(vault);
   };
 
@@ -73,13 +78,14 @@ export default function NamesBox({ onUse, onUsePerson }: NamesBoxProps) {
   const takePerson = (person: Person) => setPeople(v => v && { ...v, groups: without(v.groups, (p: Person) => personKey(p) === personKey(person)) });
 
   return (
-    <section className="names-box" aria-label={t('Names and people')}>
-      <button type="button" className="atlas-fold" aria-expanded={open} onClick={toggle}>{open ? '▾' : '▸'} {t('Names and people')}</button>
+    <section className="names-box" aria-label={t('Names, NPCs and monsters')}>
+      <button type="button" className="atlas-fold" aria-expanded={open} onClick={toggle}>{open ? '▾' : '▸'} {t('Names, NPCs and monsters')}</button>
       {/* Closed or on the other tab, what was asked of the AI stays */}
       <div hidden={!open}>
         <div className="names-tabs" role="group" aria-label={t('What to look for')}>
           <button type="button" className="secondary" aria-pressed={tab === 'names'} onClick={() => choose('names')}>{t('Names')}</button>
           <button type="button" className="secondary" aria-pressed={tab === 'people'} onClick={() => choose('people')}>{t('NPCs')}</button>
+          <button type="button" className="secondary" aria-pressed={tab === 'monsters'} onClick={() => choose('monsters')}>{t('Monsters')}</button>
         </div>
         {errors[tab] && <p className="studio-error" role="alert">{t(errors[tab])}</p>}
         <div hidden={tab !== 'names'}>
@@ -87,6 +93,9 @@ export default function NamesBox({ onUse, onUsePerson }: NamesBoxProps) {
         </div>
         <div hidden={tab !== 'people'}>
           {people && <PeoplePanel view={people} names={names} taken={taken} onUse={onUsePerson} onTaken={takePerson} onNameTaken={takeName} />}
+        </div>
+        <div hidden={tab !== 'monsters'}>
+          {vault && <MonstersPanel onOpen={onOpenMonster} stamp={monstersStamp} known={vault} />}
         </div>
       </div>
     </section>

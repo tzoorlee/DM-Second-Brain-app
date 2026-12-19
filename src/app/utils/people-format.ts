@@ -24,10 +24,12 @@ const MAX_LINE = 240;
 // A corrected person is another one, so it is offered again
 export const personKey = (p: Person) => [p.who, p.looks, p.manner, p.wants].map(fold).join('|');
 
-const plain = (s: string) => oneLine(s.replace(/\[\[|\]\]|[*_`]/g, ''));
-// A person from the AI, made safe for the file. null when something is missing.
+export const plain = (s: string) => oneLine(s.replace(/\[\[|\]\]|[*_`]/g, ''));
+// One line from the AI, made safe for the file
+export const cleanLine = (s: string) => plain(s).replace(/^(?:[-*#>]+\s+)+/, '');
+// A person from the AI. null when something is missing.
 export function cleanPerson(idea: Person): Person | null {
-  const line = (s: string) => plain(s).replace(/^(?:[-*#>]+\s+)+/, '');
+  const line = cleanLine;
   const person = { who: line(idea.who), looks: line(idea.looks), manner: line(idea.manner), wants: line(idea.wants) };
   if (!Object.values(person).every(Boolean) || person.who.length > MAX_NAME) return null;
   return Object.values(person).some(s => s.length > MAX_LINE) ? null : person;
