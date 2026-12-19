@@ -17,8 +17,8 @@ import { getField, getSections } from './worldbible';
 
 export const NAMES_FILE = 'output/names.md';
 const STATE = '.dm-second-brain/names.json';
-const MAX_TEXT = 200_000;
-const MAX_REQUEST = 500;
+export const MAX_TEXT = 200_000;
+export const MAX_REQUEST = 500;
 const ASKED = 3;
 
 // used: the names taken from the stock here. rules: the naming conventions the AI last read,
@@ -41,21 +41,21 @@ export interface NamesView {
 
 // Whose names these are. Taken once, when a request begins: another campaign may be opened
 // while the AI writes, and nothing of it may come in.
-interface Place {
+export interface Place {
   campaign: string;
   owner: string;
   world: string | null;
   id: string;
 }
 // `id`: the campaign the page was showing
-function placeNow(id?: string): Place {
+export function placeNow(id?: string): Place {
   const campaign = getCampaignRoot();
   const world = worldOf();
   const now = vaultId();
   if (id !== undefined && id !== now) throw new CampaignError('Another campaign was opened meanwhile.', 409);
   return { campaign, owner: world?.root ?? campaign, world: world?.id ?? null, id: now };
 }
-const readIn = (root: string, rel: string) => {
+export const readIn = (root: string, rel: string) => {
   const abs = path.join(root, rel);
   return fs.existsSync(abs) ? fs.readFileSync(abs, 'utf-8') : '';
 };
@@ -71,10 +71,11 @@ function readState(root: string): State {
 }
 const saveState = (root: string, state: State) => writeFileAtomic(path.join(root, STATE), JSON.stringify(state, null, 2) + '\n');
 
-// The examples of the template are not rules
-const conventions = (root: string) =>
-  getSections(readIn(root, 'raw/world-bible.md'), ['Naming Conventions'])['Naming Conventions']
+// A section of the world bible. The examples of the template are not rules.
+export const rulesIn = (root: string, heading: string) =>
+  getSections(readIn(root, 'raw/world-bible.md'), [heading])[heading]
     .split('\n').filter(l => !/^\s*-?\s*\(e\.g\./.test(l)).join('\n').trim();
+export const conventions = (root: string) => rulesIn(root, 'Naming Conventions');
 const rulesMark = (root: string) => crypto.createHash('sha256').update(conventions(root)).digest('hex').slice(0, 16);
 
 // The names drawn on the maps: the maps themselves, their districts, gates and rooms. Read
@@ -104,7 +105,7 @@ function namesOnMaps(root: string): string[] {
 
 // Every name that is already someone's or somewhere's, hidden pages included. It never leaves
 // the server: not even the AI is told why a name was left out.
-function taken({ campaign, owner }: Place): Set<string> {
+export function taken({ campaign, owner }: Place): Set<string> {
   const names = [...new Set([campaign, owner])].flatMap(r => [
     // The file's name too: a page may have no heading
     ...getAllEntities(wikiFilesIn(r)).flatMap(e => [e.title, path.basename(e.relativePath, '.md').replace(/-/g, ' ')]),
@@ -160,7 +161,7 @@ export interface NamesIdea {
 }
 const FIELDS: Record<NameKind, keyof Omit<NamesIdea, 'title'>> = { Women: 'women', Men: 'men', Anyone: 'anyone', Places: 'places', Districts: 'districts', 'Inns and shops': 'shops' };
 
-const languageOf = (root: string) => getField(readIn(root, 'raw/world-bible.md'), 'Campaign', 'Output language') || 'the language of the naming conventions';
+export const languageOf = (root: string) => getField(readIn(root, 'raw/world-bible.md'), 'Campaign', 'Output language') || 'the language of the naming conventions';
 
 type Filled = NamesView & { added: number };
 const running = new Map<string, Promise<Filled>>();

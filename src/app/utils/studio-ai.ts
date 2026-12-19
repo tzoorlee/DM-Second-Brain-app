@@ -17,6 +17,7 @@ import { briefFor, COHERENCE_SYSTEM, FRONTS_COHERENCE, FRONTS_RULE, IN_WORLD_RUL
 import { beforeFrontsSaved } from './fronts';
 import { keepFrontMarks, parseFronts } from './fronts-format';
 import type { NamesIdea } from './names';
+import type { PeopleIdea, PersonIdea } from './people';
 import { inheritedContext } from './studio-inherited';
 import { Inconsistency, listSteps, loadStep, Proposal, saveStep, StepState } from './studio-state';
 import { calendarText, campaignHasSessions, FRONTS_FILE, getStep, isWorldbuildingClosed, keepsMarks, readStepContent, stepCount, stepHasMaps, stepNumber, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent } from './studio-steps';
@@ -89,6 +90,9 @@ export interface StudioModel {
   findFacts(system: string, prompt: string): Promise<{ date: string; text: string; pages: string[] }[]>;
   // Names for the stock, or for a request at the table (quick), to be cleaned: see names.ts
   proposeNames(system: string, prompt: string, quick: boolean): Promise<NamesIdea[]>;
+  // People for the stock, and one made to measure at the table: see people.ts
+  proposePeople(system: string, prompt: string): Promise<PeopleIdea[]>;
+  proposePerson(system: string, prompt: string): Promise<PersonIdea & { names: string[] }>;
   available(): Promise<boolean>;
 }
 
@@ -535,6 +539,12 @@ const NamesSchema = z.object({
   groups: z.array(z.object({ title: z.string(), women: namesList, men: namesList, anyone: namesList, places: namesList, districts: namesList, shops: namesList })),
 });
 
+const PersonSchema = z.object({ who: z.string(), looks: z.string(), manner: z.string(), wants: z.string() });
+const PeopleSchema = z.object({
+  groups: z.array(z.object({ title: z.string(), women: z.array(PersonSchema), men: z.array(PersonSchema), anyone: z.array(PersonSchema) })),
+});
+const PersonAskedSchema = PersonSchema.extend({ names: namesList });
+
 const FactsSchema = z.object({ facts: z.array(z.object({ date: z.string(), text: z.string(), pages: z.array(z.string()) })) });
 
 const point = z.object({ x: z.number(), y: z.number() });
@@ -729,6 +739,38 @@ export function createAnthropicModel(mode: StudioMode = 'setup'): StudioModel {
       });
       if (!response.parsed_output) throw new Error(`The model gave no names (${response.stop_reason}).`);
       return response.parsed_output.groups;
+    },
+    async proposePeople(system, prompt) {
+      // Streamed: people of every group are a long answer
+      const response = await api()
+        .beta.messages.stream({
+          model: name,
+          max_tokens: 64000,
+          betas: [FALLBACK_BETA],
+          fallbacks: 'default',
+          thinking: { type: 'adaptive' },
+          system,
+          messages: [{ role: 'user', content: prompt }],
+          output_config: { format: betaZodOutputFormat(PeopleSchema) },
+        })
+        .finalMessage();
+      if (!response.parsed_output) throw new Error(`The model gave no people (${response.stop_reason}).`);
+      return response.parsed_output.groups;
+    },
+    async proposePerson(system, prompt) {
+      const response = await api().beta.messages.parse({
+        model: name,
+        max_tokens: 4000,
+        betas: [FALLBACK_BETA],
+        fallbacks: 'default',
+        thinking: { type: 'adaptive' },
+        system,
+        messages: [{ role: 'user', content: prompt }],
+        // At the table the DM is waiting
+        output_config: { format: betaZodOutputFormat(PersonAskedSchema), effort: 'low' },
+      });
+      if (!response.parsed_output) throw new Error(`The model gave no people (${response.stop_reason}).`);
+      return response.parsed_output;
     },
     async proposeGeography(system, prompt) {
       // Streamed: a whole region is a long answer

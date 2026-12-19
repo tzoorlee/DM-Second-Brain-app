@@ -1,6 +1,6 @@
 # People ready to play (0.39.0)
 
-Status: waiting for Fabio's approval.
+Status: approved by Fabio on 2026-12-19.
 
 **Why.** The players talk to someone the DM didn't prepare. The app already gives a name; the DM still has
 to make up, on the spot, who that person is and how to play them.
@@ -88,7 +88,7 @@ I PG non lo sanno: Gilda Morra vuole vendere la locanda prima dell'inverno.
 
 ## Checks
 
-- The file: read, written, corrected by hand with no line lost; an entry with a label missing; an empty file.
+- The file: read, written, corrected by hand with no line lost; an entry with a label missing (offered with the others; with none of the three it is not); an empty file.
 - The same person and the same name never twice; another tab; another campaign opened meanwhile.
 - A campaign reads its world's stock and never writes there; one opened with `VAULT_PATH` uses its own.
 - Player mode gets nothing. The stock of names works as before.

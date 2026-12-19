@@ -1,6 +1,7 @@
 // The session notes kept in the browser until the recap is saved. Pure functions.
 
 import type { CampaignLanguage } from './campaign-language';
+import type { Person } from './people-format';
 
 // Unsaved session notes survive a reload in this browser, each campaign's on their own
 export const DRAFT_KEY = 'dm-second-brain:session-draft';
@@ -41,6 +42,20 @@ export function removeRevealed(notes: string, text: string): string {
 
 // A name taken from the stock goes on a line of its own, for the DM to say who it is
 export const addName = (notes: string, name: string) => `${notes}${notes && !notes.endsWith('\n') ? '\n' : ''}${name} — \n`;
+
+const UNKNOWN: Record<CampaignLanguage, [string, string]> = { en: ["The PCs don't know", 'wants'], it: ['I PG non lo sanno', 'vuole'] };
+const bare = (text: string) => text.replace(/[.;\s]+$/, '');
+
+// A person from the stock: who they are, and on a line of its own what they want, which the
+// ingest keeps for the DM until a recap says the players learned it
+export function addPerson(notes: string, person: Person, name: string, language: CampaignLanguage = 'en'): string {
+  const who = name ? `${name}, ${person.who}` : person.who.charAt(0).toUpperCase() + person.who.slice(1);
+  const seen = [person.looks, person.manner].map(bare).filter(Boolean).join('; ');
+  const [unknown, wants] = UNKNOWN[language];
+  const lines = [`${who}${seen ? ` — ${seen}.` : ''}`];
+  if (bare(person.wants)) lines.push(`${unknown}: ${name ? `${name} ` : ''}${wants} ${bare(person.wants)}.`);
+  return `${notes}${notes && !notes.endsWith('\n') ? '\n' : ''}${lines.join('\n')}\n`;
+}
 
 export function readDraft(json: string | null): { title: string; notes: string } {
   let saved: unknown = null;

@@ -15,7 +15,7 @@ import VaultSetup from '../components/VaultSetup';
 import type { CampaignsInfo } from '../utils/campaigns';
 import { ClueMark, parsePlan, setClueMark } from '../utils/plan-format';
 import type { EntitySummary } from '../utils/search';
-import { addName, addRevealed, removeRevealed } from '../utils/session-notes';
+import { addName, addPerson, addRevealed, removeRevealed } from '../utils/session-notes';
 import { getTypeColor } from '../utils/types';
 import { useT } from '../i18n/lang';
 
@@ -270,7 +270,7 @@ export default function TablePage() {
       </main>
 
       <aside className="panel glass table-notes" aria-label={t('Session note taker')}>
-        {dmMode && <NamesBox onUse={name => notes.setNotes(n => addName(n, name))} />}
+        {dmMode && <NamesBox onUse={name => notes.setNotes(n => addName(n, name))} onUsePerson={(person, name) => notes.setNotes(n => addPerson(n, person, name, notes.language))} />}
         <NotesPanel notes={notes} entities={wiki.entities} />
       </aside>
     </div>

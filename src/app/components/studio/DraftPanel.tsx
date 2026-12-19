@@ -9,7 +9,7 @@ import BasicsForm from './BasicsForm';
 import BriefPanel from './BriefPanel';
 import CalendarForm from './CalendarForm';
 import { playersText } from './pitch';
-import NamesStock from './NamesStock';
+import { NamesStock, PeopleStock } from './Stock';
 import RulesChecklist from './RulesChecklist';
 import { useT } from '../../i18n/lang';
 
@@ -175,7 +175,12 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
         spellCheck
       />
 
-      {step.n === 4 && <NamesStock aiAvailable={aiAvailable} approvals={approvals} />}
+      {step.n === 4 && (
+        <>
+          <NamesStock aiAvailable={aiAvailable} approvals={approvals} />
+          <PeopleStock aiAvailable={aiAvailable} approvals={approvals} />
+        </>
+      )}
 
       {step.n === 10 && (
         <div className="studio-approve">

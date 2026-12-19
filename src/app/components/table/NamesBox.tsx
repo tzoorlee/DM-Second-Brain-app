@@ -1,173 +1,95 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { NamesView } from '../../utils/names';
-import { NAME_KINDS, type NameKind } from '../../utils/names-format';
-import { namesApi, noStock, some } from '../names-api';
+import type { PeopleView } from '../../utils/people';
+import { personKey, type Person } from '../../utils/people-format';
+import { namesApi, peopleApi } from '../names-api';
 import { useT } from '../../i18n/lang';
+import NamesPanel from './NamesPanel';
+import PeoplePanel from './PeoplePanel';
+import { keepChoice, lastChoice } from './stock-choice';
 
-const SHOWN = 3;
-// The last group and kind chosen, in this browser
-const CHOICE_KEY = 'dm-second-brain:names';
+const TAB_KEY = 'dm-second-brain:names-tab';
+type Tab = 'names' | 'people';
 
-const lastChoice = (): { group?: string; kind?: string } => {
-  try {
-    return JSON.parse(localStorage.getItem(CHOICE_KEY) ?? '{}') ?? {};
-  } catch {
-    return {};
-  }
-};
+// Groups and kinds with nothing left are not offered
+const without = <T, G extends { kinds: Partial<Record<string, T[]>> }>(groups: G[], gone: (item: T) => boolean): G[] => groups
+  .map(g => ({ ...g, kinds: Object.fromEntries(Object.entries(g.kinds).map(([k, list]) => [k, (list ?? []).filter(x => !gone(x))]).filter(([, list]) => list!.length)) }))
+  .filter(g => Object.keys(g.kinds).length);
 
-// Groups with nothing left are not offered
-const readStock = async () => {
-  const view = await namesApi.read();
-  return { ...view, groups: view.groups.filter(g => Object.keys(g.kinds).length) };
-};
-const free = (v: NamesView, group: string, kind: NameKind) => v.groups.find(g => g.title === group)?.kinds[kind] ?? [];
+interface NamesBoxProps {
+  onUse: (name: string) => void;
+  onUsePerson: (person: Person, name: string) => void;
+}
 
-// A name for someone the DM didn't prepare: three from the stock at once, or made to measure
-// by the AI. In DM view only.
-export default function NamesBox({ onUse }: { onUse: (name: string) => void }) {
+// A name, or a person to play, for someone the DM didn't prepare. In DM view only.
+export default function NamesBox({ onUse, onUsePerson }: NamesBoxProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<NamesView | null>(null);
-  const [group, setGroup] = useState('');
-  const [kind, setKind] = useState<NameKind>('Women');
-  const [shown, setShown] = useState<string[]>([]);
-  // The names of the AI take the place of those of the stock, until the DM goes back
-  const [asked, setAsked] = useState<string[] | null>(null);
-  const [request, setRequest] = useState('');
-  const [asking, setAsking] = useState(false);
-  const [error, setError] = useState('');
-  // Those the AI gave for this request
-  const given = useRef<{ request: string; names: string[] }>({ request: '', names: [] });
+  const [tab, setTab] = useState<Tab>('names');
+  const [names, setNames] = useState<NamesView | null>(null);
+  const [people, setPeople] = useState<PeopleView | null>(null);
+  // A panel begins again only when there was nothing in it
+  const [begun, setBegun] = useState({ names: 0, people: 0 });
+  const [errors, setErrors] = useState<Partial<Record<Tab, string>>>({});
 
-  // Other names than those on screen, as long as there are any
-  const draw = (v: NamesView, g: string, k: NameKind, not: string[] = []) => {
-    const all = free(v, g, k);
-    const others = all.filter(n => !not.includes(n));
-    setShown([...some(others, SHOWN), ...some(all.filter(n => not.includes(n)), Math.max(0, SHOWN - others.length))]);
-    setAsked(null);
+  // One that can't be read must not take the other away
+  const load = async () => {
+    const [n, p] = await Promise.allSettled([namesApi.read(), peopleApi.read()]);
+    if (n.status === 'fulfilled') setNames({ ...n.value, groups: without(n.value.groups, () => false) });
+    if (p.status === 'fulfilled') setPeople(p.value);
+    setBegun(b => ({ names: b.names + (names?.groups.length ? 0 : 1), people: b.people + (people?.groups.length ? 0 : 1) }));
+    const said = (r: PromiseSettledResult<unknown>) => (r.status === 'rejected' ? (r.reason as Error).message : undefined);
+    setErrors({ names: said(n), people: said(p) });
   };
 
-  const choose = (v: NamesView, g: string, k: NameKind | undefined) => {
-    const kinds = v.groups.find(x => x.title === g)?.kinds ?? {};
-    const now = k && kinds[k] ? k : (NAME_KINDS.find(x => kinds[x]) ?? 'Women');
-    setGroup(g);
-    setKind(now);
-    draw(v, g, now);
-    try {
-      localStorage.setItem(CHOICE_KEY, JSON.stringify({ group: g, kind: now }));
-    } catch {
-      // Storage can be unavailable: the choice lasts as long as the page
-    }
-  };
-
-  // Names used, or added to the stock, in another tab
-  const vault = view?.vault;
+  // Used, or added to the stock, in another tab of the browser
+  const vault = (names ?? people)?.vault;
   useEffect(() => {
     if (!vault) return;
     const again = async () => {
-      const next = await readStock().catch(() => null);
+      const [n, p] = await Promise.all([namesApi.read().catch(() => null), peopleApi.read().catch(() => null)]);
       // Another campaign was opened: this page still shows the old one, and its changes are refused
-      if (next?.vault === vault) setView(next);
+      if (n?.vault === vault) setNames({ ...n, groups: without(n.groups, () => false) });
+      if (p?.vault === vault) setPeople(p);
     };
     window.addEventListener('focus', again);
     return () => window.removeEventListener('focus', again);
   }, [vault]);
 
-  const toggle = async () => {
+  const toggle = () => {
     setOpen(!open);
-    if (open || view?.groups.length) return;
-    setError('');
-    try {
-      const full = await readStock();
-      setView(full);
-      const last = lastChoice();
-      const first = full.groups.find(g => g.title === last.group) ?? full.groups[0];
-      if (first) choose(full, first.title, NAME_KINDS.find(k => k === last.kind));
-    } catch (err) {
-      setError((err as Error).message);
-    }
+    if (open) return;
+    if (!vault && lastChoice(TAB_KEY).tab === 'people') setTab('people');
+    if (!names?.groups.length || !people?.groups.length) load();
   };
 
-  const ask = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const wanted = request.trim();
-    if (!wanted || asking || !view) return;
-    if (given.current.request !== wanted) given.current = { request: wanted, names: [] };
-    setAsking(true);
-    setError('');
-    try {
-      const { names } = await namesApi.ask(view.vault, wanted, group, kind, given.current.names);
-      given.current.names.push(...names);
-      setAsked(names);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-    setAsking(false);
+  const choose = (next: Tab) => {
+    setTab(next);
+    keepChoice(TAB_KEY, { tab: next });
   };
 
-  const use = (name: string, button: HTMLButtonElement) => {
-    if (!view) return;
-    // The button goes away: the keyboard stays in the list
-    const item = button.closest('li');
-    const near = item?.nextElementSibling ?? item?.previousElementSibling;
-    (near?.querySelector('button') ?? button.closest('.names-body')?.querySelector<HTMLElement>('.names-more button, input'))?.focus();
-    onUse(name);
-    setView(v => v && { ...v, groups: v.groups.map(g => ({ ...g, kinds: Object.fromEntries(Object.entries(g.kinds).map(([k, names]) => [k, names.filter(n => n !== name)])) })) });
-    setShown(s => s.filter(n => n !== name));
-    setAsked(a => a && a.filter(n => n !== name));
-    // The name is in the notes whatever happens: only its mark in the stock could be missing
-    namesApi.use(view.vault, name).catch(err => setError((err as Error).message));
-  };
-
-  const kinds = view?.groups.find(g => g.title === group)?.kinds ?? {};
-  const left = view ? free(view, group, kind) : [];
-  const names = asked ?? shown.filter(n => left.includes(n));
+  const takeName = (name: string) => setNames(v => v && { ...v, groups: v.groups.map(g => ({ ...g, kinds: Object.fromEntries(Object.entries(g.kinds).map(([k, list]) => [k, list.filter(n => n !== name)])) })) });
+  const takePerson = (person: Person) => setPeople(v => v && { ...v, groups: without(v.groups, (p: Person) => personKey(p) === personKey(person)) });
 
   return (
-    <section className="names-box" aria-label={t('Names')}>
-      <button type="button" className="atlas-fold" aria-expanded={open} onClick={toggle}>{open ? '▾' : '▸'} {t('Names')}</button>
-      {open && (
-        <div className="names-body">
-          {view && view.groups.length > 0 && (
-            <div className="names-choice">
-              <select value={group} disabled={asking} aria-label={t('People or area')} onChange={e => choose(view, e.target.value, kind)}>
-                {view.groups.map(g => <option key={g.title} value={g.title}>{g.title}</option>)}
-              </select>
-              <select value={kind} disabled={asking} aria-label={t('Kind of name')} onChange={e => choose(view, group, e.target.value as NameKind)}>
-                {NAME_KINDS.filter(k => kinds[k] || k === kind).map(k => <option key={k} value={k}>{t(k)}</option>)}
-              </select>
-            </div>
-          )}
-          {names.length > 0 && (
-            <ul className="names-list" aria-live="polite">
-              {names.map(name => (
-                <li key={name}>
-                  <span>{name}</span>
-                  <button type="button" className="secondary" aria-label={t('Use {name}', { name })} onClick={e => use(name, e.currentTarget)}>{t('Use')}</button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {view && !asked && left.length === 0 && <p className="atlas-hint">{t(noStock(view.world))}</p>}
-          {view && view.groups.length > 0 && (
-            <div className="names-more">
-              {asked
-                ? <button type="button" className="secondary" onClick={() => draw(view, group, kind)}>{t('Back to the stock')}</button>
-                : <button type="button" className="secondary" disabled={!left.length} onClick={() => draw(view, group, kind, shown)}>{t('Three more')}</button>}
-            </div>
-          )}
-          {view && (
-            <form className="names-ask" onSubmit={ask}>
-              <input value={request} maxLength={500} onChange={e => setRequest(e.target.value)} placeholder={t('A dwarf innkeeper, a bit shady…')} aria-label={t('Who or what the name is for')} />
-              <button type="submit" className="secondary" disabled={asking || !request.trim()}>{asking ? t('Asking…') : t('Ask the AI')}</button>
-            </form>
-          )}
-          {error && <p className="studio-error" role="alert">{t(error)}</p>}
+    <section className="names-box" aria-label={t('Names and people')}>
+      <button type="button" className="atlas-fold" aria-expanded={open} onClick={toggle}>{open ? '▾' : '▸'} {t('Names and people')}</button>
+      {/* Closed or on the other tab, what was asked of the AI stays */}
+      <div hidden={!open}>
+        <div className="names-tabs" role="group" aria-label={t('What to look for')}>
+          <button type="button" className="secondary" aria-pressed={tab === 'names'} onClick={() => choose('names')}>{t('Names')}</button>
+          <button type="button" className="secondary" aria-pressed={tab === 'people'} onClick={() => choose('people')}>{t('NPCs')}</button>
         </div>
-      )}
+        {errors[tab] && <p className="studio-error" role="alert">{t(errors[tab])}</p>}
+        <div hidden={tab !== 'names'}>
+          {names && <NamesPanel key={begun.names} view={names} onUse={onUse} onTaken={takeName} />}
+        </div>
+        <div hidden={tab !== 'people'}>
+          {people && <PeoplePanel key={begun.people} view={people} names={names} onUse={onUsePerson} onTaken={takePerson} onNameTaken={takeName} />}
+        </div>
+      </div>
     </section>
   );
 }
