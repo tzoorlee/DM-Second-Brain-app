@@ -1,6 +1,7 @@
 # World, campaign, session: part 1, the structure
 
-Status: draft, to be approved by Fabio. The rules it follows were approved on 2026-12-19.
+Status: approved by Fabio on 2026-12-19, without the conversion of existing campaigns: he starts
+again from nothing. Obsidian is one way to read a campaign, never a requirement.
 
 ## Why
 
@@ -11,7 +12,7 @@ other.
 
 Three parts, each its own design and release:
 
-1. **This one**: worlds, campaigns in them, the Studio split in two, the calendar, conversion.
+1. **This one**: worlds, campaigns in them, the Studio split in two, the calendar.
 2. **Porta nel mondo** and **Novità dal mondo**: what was played goes to the world on command,
    reviewed change by change, and reaches the other campaigns, which accept, postpone or ignore it.
 3. The Italian translation and the manual.
@@ -23,18 +24,18 @@ Three parts, each its own design and release:
   found out is its own.
 - Player characters stay in their campaign.
 - Every fact has its date in the world. The app never settles a contradiction by itself.
-- Nobody loses anything: existing campaigns are converted on a copy.
+- Campaigns made before worlds aren't converted. They stay as they are, and still open.
 
 ## Approaches
 
 1. **The world is a vault, and each campaign a whole vault that follows it (chosen).** The app
    keeps for each page the version it got from the world. A page the campaign hasn't changed
-   follows the world; one it has changed is the campaign's own. Every campaign still opens by
-   itself in Obsidian and in Claude Code, as the template promises, and almost none of the app's
-   code has to know of two folders.
+   follows the world; one it has changed is the campaign's own. A group can't spoil
+   another's game, Claude Code still finds a whole campaign in one folder (as does Obsidian, for
+   who wants it), and almost none of the app's code has to know of two.
 2. One wiki shared by all, with each campaign's changes layered over it. Truly a single copy, but
-   the pages of a campaign folder would no longer make a wiki by themselves: links break in
-   Obsidian, Claude Code sees half of it, and every read in the app changes.
+   the pages of a campaign folder would no longer make a wiki by themselves: Claude Code sees half
+   of it, and every read in the app changes.
 3. One wiki shared by all and changed by all. Simplest, but the rejected option B: two groups at
    the same date spoil each other's game.
 
@@ -87,8 +88,8 @@ Where one thing holds both kinds, it is split by field, not by section:
 ## What the DM does
 
 **The picker** lists worlds, each with its campaigns under it. **+ New world**; in a world,
-**+ New campaign**. Below, campaigns with no world, each with **Give it a world**. "Start from the
-world of another campaign" goes away: one gives that campaign a world, then starts another in it.
+**+ New campaign**: a new campaign is always in a world. Below, the campaigns made before worlds,
+which open as today. "Start from the world of another campaign" goes away.
 
 **The top of every page** says where one is: `Valdombra › Le brume`. Clicking *Valdombra* opens
 the world.
@@ -173,40 +174,10 @@ opened, for each page:
 
 Part 2 widens this list with what other groups did, with its dates.
 
-## Conversion: Give it a world
-
-For a campaign with no world. The app asks the world's name, shows what goes where, and makes
-`<world>/world/` and `<world>/campaigns/<campaign>/` beside the old folder.
-
-- The campaign is copied whole: sessions, drafts, maps, versions, git history.
-- The world gets places, factions, NPCs, deities, creatures, items and lore **as they are now**,
-  and the events that happened (`established`): it is this world's history. Player characters,
-  quests, adventures and events only prepared stay out. The pages of `secrets/` are a checklist,
-  all ticked: a plot about the characters themselves is unticked by the DM.
-- It gets too the world's fields of the world bible, the SRD, `raw/setting/`, and the undated
-  design but the starting point. Its log gets one design line, so nothing waits to be ingested
-  again, and the Studio steps this covers start approved.
-- **Tidy up the world**: those pages carry traces of the group that played: the characters' names,
-  links to them, "session 3", a title that is only what the characters call a person whose name
-  they never learned. The app takes out the links and the session fields by itself. The rest the
-  AI rewrites as the history of the world ("a band of strangers freed Nello"), with the true name
-  as title, and the DM reviews it page by page, as in an ingest. Until it is done, or declined,
-  **+ New campaign** in that world says why it would be better to wait.
-- The converted campaign keeps its own titles and texts: its pages count as changed in play from
-  the start wherever they differ from the world's, and nothing is offered back to it.
-- The world's pages are all `pg_known: false`; what the players of that campaign know stays in
-  the campaign.
-- The old folder isn't touched. The picker shows it as *converted to Valdombra* and no longer
-  opens it by mistake; deleting it is up to the DM.
-- If anything fails, the new folder goes, and everything is as before.
-
-The conversion itself uses no AI; tidying up does, and costs about as much as a long ingest.
-
 ## Secrets
 
 - A page arriving from the world is always hidden from the players.
-- No session file, player character's page or log line of a campaign goes to the world. What its
-  pages still say of the group is what **Tidy up the world** is for.
+- No session file, player character's page or log line of a campaign goes to the world.
 - A world is served only with `mode=dm`; the player mode of every API answers 404 there.
 - `.dm-second-brain/world.json` is DM only, never read by the AI.
 
@@ -217,6 +188,7 @@ side (the ingest review already does it).
 
 ## Out, for now
 
+- Converting the campaigns made before worlds.
 - Porta nel mondo, Novità between campaigns, comparing dates: part 2.
 - Moving a campaign from one world to another; a world inside a world.
 - Two people working at once.
@@ -226,15 +198,12 @@ side (the ingest review already does it).
 - The two lists of steps; saved drafts keep their numbers (Calendar takes 12).
 - A new campaign leaks nothing: no page, map, name or found room known to its players.
 - Each row of the table of changes, for pages and maps.
-- Conversion of a copy of the trial campaign: in the campaign, same pages and same player view
-  before and after; no link in the world to a page it hasn't; the old folder byte for byte the same, a failure halfway leaves nothing.
 - `VAULT_PATH` and campaigns with no world work as before.
-- By hand, with the real model: a world made from nothing, two campaigns in it, a session in one;
-  a world tidied up after conversion.
+- By hand, with the real model: a world made from nothing, two campaigns in it, a session in one.
 
 ## Order of building
 
 One release each, so that each can be tried: (a) folders, picker and an open world, with the two
 Studios, the calendar and the new topics; (b) new campaigns in a world and **The world has
-changed**; (c) **Give it a world** and **Tidy up**. Until (c) the campaigns of today stay as they are,
-and starting from the world of another campaign stays too.
+changed**. Until (b) a new campaign is made as today, and so is one that starts from the world of
+another.
