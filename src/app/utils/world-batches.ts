@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { CampaignError } from './campaign-error';
-import { INGEST_DIR, isSourceIngested, sourceFiles } from './ingest-sources';
+import { INGEST_DIR, isSourceIngested, openIngest, sourceFiles } from './ingest-sources';
 import { writeFileAtomic } from './studio-steps';
 import { getCampaignRoot, isValidCampaignId, WORLD_CAMPAIGNS } from './vault';
 import { wikiFilesIn } from './wiki';
@@ -91,8 +91,14 @@ export interface Batch {
   campaign: string;
   // The facts in it, known even if the file is deleted
   facts: string[];
-  // before and after: the page's text, missing in what 0.35.0 wrote and, before, for a page moved since
-  pages: { path: string; key: string; was: string | null; before?: string | null; after?: string }[];
+  // As they were when it was applied. Missing, as before and after, in what 0.35.0 wrote.
+  sent?: SentFact[];
+  // All of it is in the world
+  done?: boolean;
+  // before and after: the page's text. from: where the page was, when it moved.
+  pages: { path: string; key: string; was: string | null; from?: string; before?: string | null; after?: string }[];
+  // index.md, to put it back
+  index?: { before: string; after: string };
   // hash: null until the map is in, or when it stopped half way. drawing: the campaign's.
   maps: { id: string; hash: string | null; was: string | null; drawing: string | null }[];
 }
@@ -109,6 +115,13 @@ export function readBatches(world: string): Batch[] {
   // Read as nothing, pages would reach campaigns before their time
   throw new CampaignError(`${RECORD} in the world can't be read: fix it to follow the world again.`, 500);
 }
+
+// Whether a file's facts are in the world. While its ingest is open they are not: an apply
+// that stopped half way may have written any part of it.
+export const isBatchIn = (world: string, b: Batch): boolean => openIngest(world) !== b.id && (b.done === true || isSourceIngested(b.id, world));
+
+// Those that count: what a discarded ingest left behind is the DM's own text by now
+export const liveBatches = (world: string): Batch[] => readBatches(world).filter(b => openIngest(world) === b.id || isBatchIn(world, b));
 
 const saveBatches = (world: string, batches: Batch[]) => writeFileAtomic(path.join(world, RECORD), JSON.stringify({ version: 1, batches }, null, 2) + '\n');
 const saveBatch = (world: string, batch: Batch) => saveBatches(world, [...readBatches(world).filter(b => b.id !== batch.id), batch]);
@@ -133,15 +146,18 @@ const sourceOf = (world: string, id: string) => readFactsFile(fs.readFileSync(pa
 // stopped half way, what it had already written stays in the record.
 export function beforeFactsApplied(id: string, pages: { path: string; from?: string; content: string }[]): void {
   const world = getCampaignRoot();
-  const { campaign, ids, maps } = sourceOf(world, id);
+  const { campaign, ids, maps, facts } = sourceOf(world, id);
   const old = readBatches(world).find(b => b.id === id);
   const now = pages.filter(p => p.path !== 'index.md' && p.path !== 'log.md').map(p => {
     const first = old?.pages.find(x => x.path === p.path);
     const before = first ? first.before : textAt(world, p.from ?? p.path);
-    return { path: p.path, key: pageKey(p.content), was: first ? first.was : keyOrNull(before ?? null), before: p.from ? undefined : before, after: p.content };
+    const from = first?.from ?? p.from;
+    return { path: p.path, key: pageKey(p.content), was: first ? first.was : keyOrNull(before ?? null), ...(from ? { from } : {}), before, after: p.content };
   });
+  const index = pages.find(p => p.path === 'index.md');
   saveBatch(world, {
-    id, campaign, facts: ids,
+    id, campaign, facts: ids, sent: facts,
+    index: index ? { before: old?.index?.before ?? textAt(world, 'index.md') ?? '', after: index.content } : old?.index,
     pages: [...(old?.pages ?? []).filter(p => !now.some(x => x.path === p.path)), ...now],
     maps: maps.map(map => ({ id: map, hash: null, was: quietly(() => mapHash(world, map)), drawing: null })),
   });
@@ -153,31 +169,39 @@ export function movePages(moves: { from: string; to: string }[]): void {
   if (!moves.length || !fs.existsSync(path.join(world, RECORD))) return;
   saveBatches(world, readBatches(world).map(b => ({
     ...b,
-    pages: [...b.pages, ...moves.flatMap(m => b.pages.filter(p => p.path === m.from && !b.pages.some(x => x.path === m.to)).map(p => ({ ...p, path: m.to, before: undefined })))],
+    pages: [...b.pages, ...moves.flatMap(m => b.pages.filter(p => p.path === m.from && !b.pages.some(x => x.path === m.to)).map(p => ({ ...p, path: m.to, from: m.from })))],
   })));
 }
 
 // A discarded ingest leaves the world as it was: what an apply that stopped half way had
-// written goes back, unless the DM changed it since. Then it still waits.
-export function factsDiscarded(id: string): void {
+// written goes back, unless the DM changed it since. Then it is the DM's text. Returns false,
+// and does nothing, when the file had been applied whole before.
+export function factsDiscarded(id: string): boolean {
   const world = getCampaignRoot();
   const batch = readBatches(world).find(b => b.id === id);
-  if (!batch) return;
-  for (const p of batch.pages) {
+  if (batch?.done) return false;
+  const wiki = (p: string) => path.join(world, 'wiki', p);
+  for (const p of batch?.pages ?? []) {
     if (p.before === undefined || p.after === undefined || textAt(world, p.path) !== p.after) continue;
-    const file = path.join(world, 'wiki', p.path);
-    if (p.before === null) fs.rmSync(file, { force: true });
-    else writeFileAtomic(file, p.before);
+    const home = p.from ?? p.path;
+    if (p.before !== null && (home === p.path || textAt(world, home) === null)) writeFileAtomic(wiki(home), p.before);
+    if (p.before === null || home !== p.path) fs.rmSync(wiki(p.path), { force: true });
   }
-  const pages = batch.pages.filter(p => keyOrNull(textAt(world, p.path)) !== p.was);
-  saveBatches(world, readBatches(world).flatMap(b => (b.id !== id ? [b] : pages.length ? [{ ...b, pages, maps: [] }] : [])));
+  if (batch?.index && textAt(world, 'index.md') === batch.index.after) writeFileAtomic(wiki('index.md'), batch.index.before);
+  const log = textAt(world, 'log.md');
+  const file = factsFileOf(id);
+  if (log?.includes(file)) writeFileAtomic(wiki('log.md'), log.split('\n').filter(l => !l.includes(file)).join('\n'));
+  if (batch) saveBatches(world, readBatches(world).filter(b => b.id !== id));
+  return true;
 }
 
 // Once the pages are in, the maps that go with the facts. Returns what the DM should know.
 export function afterFactsApplied(id: string): string[] {
   const world = getCampaignRoot();
   const batch = readBatches(world).find(b => b.id === id);
-  if (!batch?.maps.length || !isValidCampaignId(batch.campaign)) return [];
+  if (!batch) return [];
+  saveBatch(world, { ...batch, done: true });
+  if (!batch.maps.length || !isValidCampaignId(batch.campaign)) return [];
   const from = path.join(path.dirname(world), WORLD_CAMPAIGNS, batch.campaign);
   const pages = new Set(wikiFilesIn(world).map(f => path.basename(f.relativePath, '.md')));
   const notes: string[] = [];
@@ -200,6 +224,6 @@ export function afterFactsApplied(id: string): string[] {
       return quietly(() => mapHash(world, map)) === before ? null : m;
     }
   });
-  saveBatch(world, { ...batch, maps: maps.filter(m => m !== null) });
+  saveBatch(world, { ...batch, done: true, maps: maps.filter(m => m !== null) });
   return notes;
 }

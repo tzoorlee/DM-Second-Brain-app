@@ -155,7 +155,7 @@ A fact later than the campaign's present waits for its date. The present is the 
 ingested, or the start date before the first. If the app can't compare the two dates, it says so and asks.
 
 If the page is still as the world gave it and the players don't know it, it arrives by itself with the
-world's text. Otherwise the accepted facts go through an ingest of this campaign, which you review: on a page
+world's text, once every fact brought to the world together with this one is accepted. Otherwise the accepted facts go through an ingest of this campaign, which you review: on a page
 the players know, only its Secrets can change.
 
 A campaign made later starts from the world with all its facts.

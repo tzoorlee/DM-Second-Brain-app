@@ -177,7 +177,8 @@ export function discardIngest(s: IngestState): void {
   s.phase = 'discarded';
   saveIngest(s);
   if (kindOf(s.id) !== 'facts') return;
-  if (isWorldOpen()) factsDiscarded(s.id);
+  // Applied before, and started again: its facts are in the world
+  if (isWorldOpen() && !factsDiscarded(s.id)) return;
   // Facts go back to their campaign, which still has them. A file the DM corrected here stays,
   // to start again from it.
   if (!corrected) fs.rmSync(path.join(getCampaignRoot(), sourceFiles(s.id)[0]), { force: true });

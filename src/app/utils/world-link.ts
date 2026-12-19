@@ -9,8 +9,8 @@ import { isReadable, playerView } from './player-view';
 import { withClaudeConfig, WORLD_BIBLE, writeFileAtomic } from './studio-steps';
 import { getCampaignRoot, WORLD_CAMPAIGNS, worldOf } from './vault';
 import { wikiFilesIn } from './wiki';
-import { Batch, readBatches } from './world-batches';
-import { factsIn, ingestedHere, isIngestedThere, markWritten, newsView, readAnswers, WorldNewsView } from './world-news';
+import { Batch, isBatchIn, liveBatches } from './world-batches';
+import { factsIn, ingestedHere, mapMark, markWritten, newsView, pageMark, readAnswers, WorldNewsView } from './world-news';
 import { compareMaps, drawingOf, mapHash, MapWhy, takeMap } from './world-maps';
 import { addDeviation, getField, getSections, listDeviations, removeSections, replaceSections, setField, WORLD_BIBLE_HEADINGS } from './worldbible';
 
@@ -73,16 +73,21 @@ export function openWorld(): { link: WorldLink; alone: boolean } | null {
 
 type BatchPage = Batch['pages'][number];
 const nameOf = (p: string) => path.posix.basename(p);
-const pageMark = (b: Batch, p: BatchPage) => `${b.id} ${p.path}`;
-const mapMark = (b: Batch, id: string) => `${b.id} map:${id}`;
+// The page before the facts, when it can be compared with the campaign's: not when it changed name
+const beforeOf = (p: BatchPage) => (typeof p.before === 'string' && (!p.from || nameOf(p.from) === nameOf(p.path)) ? p.before : null);
+// The page of the world a change is about: where it was written, or moved since
+const findPage = (theirs: string[], p: BatchPage) => (theirs.includes(p.path) ? p.path : theirs.find(t => nameOf(t) === nameOf(p.path)));
 
 // What facts changed and this campaign has not gone through yet: each page with the first
 // change that waits, and the maps
-function waitsFor(given: Given, batches: Batch[]): { pages: Map<string, BatchPage>; keys: Set<string>; maps: Set<string> } {
+function waitsFor(given: Given, batches: Batch[], theirs: string[] = []): { pages: Map<string, BatchPage>; keys: Set<string>; maps: Set<string> } {
   const left = batches.filter(b => !given.facts.includes(b.id));
   const open = left.flatMap(b => b.pages.filter(p => !given.settled.includes(pageMark(b, p))));
   const pages = new Map<string, BatchPage>();
-  for (const p of open) if (!pages.has(nameOf(p.path))) pages.set(nameOf(p.path), p);
+  for (const p of open) {
+    const rel = findPage(theirs, p);
+    if (rel && !pages.has(rel)) pages.set(rel, p);
+  }
   return {
     pages,
     // Renamed by hand in the world, a page is known by what it says
@@ -209,18 +214,18 @@ function pageState({ campaign }: WorldLink, rel: string, text: string, own: stri
 }
 
 function comparePages(l: WorldLink, first = false): PageState[] {
-  const waits = first ? null : waitsFor(readGiven(l.campaign), readBatches(l.world));
   const theirs = pathsIn(l.world);
+  const waits = first ? null : waitsFor(readGiven(l.campaign), liveBatches(l.world), theirs);
   const own = first ? [] : pathsIn(l.campaign).filter(p => !theirs.includes(p));
   return theirs.map(rel => {
     const text = fs.readFileSync(path.join(l.world, 'wiki', rel), 'utf-8');
-    const wait = waits?.pages.get(nameOf(rel));
+    const wait = waits?.pages.get(rel);
     // Until its facts are answered, the world's page is the one before them
-    const then = pageState(l, rel, wait?.before ?? text, own, first);
-    if (wait ? typeof wait.before !== 'string' || then.state === 'same' || then.state === 'settled' : waits?.keys.has(pageKey(text)) && then.state !== 'same' && then.state !== 'settled') {
-      return { ...then, state: 'waits' };
-    }
-    return then;
+    const before = wait ? beforeOf(wait) : null;
+    const then = pageState(l, rel, before ?? text, own, first);
+    const quiet = then.state === 'same' || then.state === 'settled';
+    const holds = wait ? before === null || quiet || then.state === 'odd' : waits?.keys.has(pageKey(text)) && !quiet;
+    return holds ? { ...then, state: 'waits' } : then;
   });
 }
 
@@ -244,14 +249,15 @@ const ownLine = (lines: string[], slug: string) =>
 
 // The world's line for a page goes under the same heading here. One already here stays,
 // unless `replace`.
-function indexWith(mine: string, world: string, slug: string, replace: boolean): string {
+// `title`: the line has the page's title alone, since the world's may tell of facts not here.
+function indexWith(mine: string, world: string, slug: string, replace: boolean, title: string | null): string {
   const theirs = world.split('\n');
   const from = ownLine(theirs, slug);
   if (from === -1) return mine;
-  const line = theirs[from];
+  const line = title === null ? theirs[from] : `- [[${slug}|${title}]]`;
   const lines = mine.split('\n');
   const old = ownLine(lines, slug);
-  if (old !== -1) return replace ? lines.with(old, line).join('\n') : mine;
+  if (old !== -1) return replace && title === null ? lines.with(old, line).join('\n') : mine;
   const heading = theirs.slice(0, from).reverse().find(l => l.startsWith('## ')) ?? '## World';
   const at = lines.findIndex(l => l.trim() === heading.trim());
   if (at === -1) return `${mine.trimEnd()}\n\n${heading}\n\n${line}\n`;
@@ -267,7 +273,13 @@ function updateIndex(l: WorldLink, paths: string[], replace = false): void {
   const file = path.join(l.campaign, 'wiki', 'index.md');
   const [mine, world] = [read(file), read(path.join(l.world, 'wiki', 'index.md'))];
   if (mine === null || world === null) return;
-  const next = paths.reduce((text, p) => indexWith(text, lf(world), path.basename(p, '.md'), replace), lf(mine));
+  const theirs = pathsIn(l.world);
+  const titleOnly = (p: string) => {
+    const rel = theirs.includes(p) ? p : theirs.find(t => nameOf(t) === nameOf(p));
+    const base = rel ? read(path.join(l.campaign, BASE, rel)) : null;
+    return rel && base !== null && pageKey(base) !== pageKey(fs.readFileSync(path.join(l.world, 'wiki', rel), 'utf-8')) ? /^# (.+)$/m.exec(base)?.[1].trim() ?? path.basename(p, '.md') : null;
+  };
+  const next = paths.reduce((text, p) => indexWith(text, lf(world), path.basename(p, '.md'), replace, titleOnly(p)), lf(mine));
   if (next !== lf(mine)) writeFileAtomic(file, next);
 }
 
@@ -351,74 +363,111 @@ function goThroughFacts(l: WorldLink, start: Given, batches: Batch[], taken: str
       taken.push(p.here);
     } else setBase(l, p);
   };
-  // A page or a map goes no further than the first file that waits
-  const stopped = new Set<string>();
-  for (const b of left) {
-    const isOwn = b.campaign === path.basename(l.campaign);
+  // Nothing tells what is the DM's in the world's page: shown whole, for the DM to choose
+  const askAbout = (p: PageState) => setBase(l, { ...p, world: '' });
+  type Verdict = 'own' | 'ignored' | 'accepted' | 'mixed' | 'ask';
+  const verdictOf = (b: Batch, some: { id: string }[]): Verdict => {
+    if (!isBatchIn(l.world, b)) return 'ask';
+    if (b.campaign === path.basename(l.campaign)) return 'own';
+    if (given.alone) return 'ignored';
+    const said = some.map(f => answers[f.id]?.answer);
+    if (!said.length || said.some(a => a !== 'accept' && a !== 'ignore')) return 'ask';
+    return said.every(a => a === 'accept') ? 'accepted' : said.every(a => a === 'ignore') ? 'ignored' : 'mixed';
+  };
+  const files = left.map(b => {
     const facts = factsIn(l.world, b);
-    type Verdict = 'own' | 'ignored' | 'accepted' | 'mixed' | 'ask';
-    const verdictOf = (some: typeof facts): Verdict => {
-      if (!isIngestedThere(l.world, b)) return 'ask';
-      if (isOwn) return 'own';
-      if (given.alone) return 'ignored';
-      const said = some.map(f => answers[f.id]?.answer);
-      if (!said.length || said.some(a => a !== 'accept' && a !== 'ignore')) return 'ask';
-      return said.every(a => a === 'accept') ? 'accepted' : said.every(a => a === 'ignore') ? 'ignored' : 'mixed';
-    };
-    const verdict = verdictOf(facts);
     const accepted = facts.filter(f => answers[f.id]?.answer === 'accept').map(f => f.id);
-    const isWritten = accepted.every(id => ingested.has(id));
+    return { b, facts, accepted, verdict: verdictOf(b, facts), isWritten: accepted.every(id => ingested.has(id)) };
+  });
+  const quiet = (p: PageState) => ['same', 'settled', 'new', 'follows'].includes(p.state);
 
+  // A page goes no further than the first file that waits
+  const stopped = new Set<string>();
+  files.forEach(({ b, verdict, accepted, isWritten }, at) => {
     const pageDone = (p: BatchPage): boolean => {
-      const rel = theirs.find(t => nameOf(t) === nameOf(p.path)) ?? theirs.find(t => pageKey(fs.readFileSync(path.join(l.world, 'wiki', t), 'utf-8')) === p.key);
+      const live = (t: string) => fs.readFileSync(path.join(l.world, 'wiki', t), 'utf-8');
+      const found = findPage(theirs, p);
+      const rel = found ?? theirs.find(t => pageKey(live(t)) === p.key);
       // Gone from the world since
       if (rel === undefined) return verdict !== 'ask';
+      // 0.35.0 noted no text: the next file may say how this one left the page
+      const later = files.slice(at + 1).flatMap(f => f.b.pages.filter(x => nameOf(x.path) === nameOf(p.path)).map(page => ({ page, verdict: f.verdict })));
+      const after = p.after ?? (later[0] && beforeOf(later[0].page)) ?? null;
+      const then = pageState(l, rel, after ?? live(rel), own);
+      // Stopped, the last time, before noting it
+      if (verdict !== 'ask' && after !== null && then.base !== null && pageKey(then.base) === pageKey(after)) return true;
       // First the world as it was before the facts: its corrections are asked about on their own
-      if (typeof p.before === 'string' && nameOf(rel) === nameOf(p.path)) {
-        const before = pageState(l, rel, p.before, own);
-        if (!['same', 'settled', 'new', 'follows'].includes(before.state)) return false;
-        if (before.state !== 'same') take(before);
+      const text = found === undefined ? null : beforeOf(p);
+      if (text !== null) {
+        const before = pageState(l, rel, text, own);
+        // One that can't be read was corrected with the facts
+        if (before.state !== 'odd') {
+          if (!quiet(before)) return false;
+          if (before.state !== 'same') take(before);
+        }
       }
       if (verdict === 'ask') return false;
-      const after = pageState(l, rel, p.after ?? fs.readFileSync(path.join(l.world, 'wiki', rel), 'utf-8'), own);
-      const asksNothing = ['same', 'settled', 'new', 'follows'].includes(after.state);
-      // 0.35.0 noted no text: a correction it can't tell from the facts is asked about
-      if (verdict === 'own' && p.before === undefined && !asksNothing && (after.base === null ? null : pageKey(after.base)) !== p.was) return true;
-      if ((verdict === 'own' || verdict === 'accepted') && asksNothing) take(after);
-      else if (verdict === 'own' || verdict === 'ignored' || isWritten) setBase(l, after);
+      const now = pageState(l, rel, after ?? live(rel), own);
+      if (after === null) {
+        if (later.some(x => x.verdict === 'ask')) return false;
+        const isPure = verdict === 'own' || verdict === 'accepted' ? later.every(x => x.verdict === 'own' || x.verdict === 'accepted') : false;
+        if (isPure && quiet(now)) {
+          take(now);
+          return true;
+        }
+        if (verdict !== 'own' && verdict !== 'ignored' && !isWritten) return false;
+        // Only these facts were added to what this campaign last took, or the DM is asked
+        const base = now.base === null ? null : pageKey(now.base);
+        if (base === p.was && p.key === pageKey(now.world)) setBase(l, now);
+        else if (now.state !== 'same') askAbout(now);
+        return true;
+      }
+      if ((verdict === 'own' || verdict === 'accepted') && quiet(now)) take(now);
+      else if (verdict === 'own' || verdict === 'ignored' || isWritten) setBase(l, now);
       else return false;
       return true;
     };
-    const mapDone = (m: Batch['maps'][number]): boolean => {
-      const carriers = facts.filter(f => f.map === m.id);
-      const said = verdictOf(carriers.length ? carriers : facts);
-      if (said === 'ask') return false;
-      if (said === 'own') {
-        if (m.hash && (given.maps[m.id] ?? null) === m.was) given = { ...given, maps: { ...given.maps, [m.id]: m.hash } };
-        if (m.hash && m.drawing) given = { ...given, drawings: { ...given.drawings, [m.id]: m.drawing } };
-      } else if (said !== 'accepted') {
-        // What is here stays, until the world's changes again
-        const hash = m.hash ?? mapHash(l.world, m.id);
-        if (hash) given = { ...given, maps: { ...given.maps, [m.id]: hash } };
-      }
-      return true;
-    };
-    const go = (name: string, mark: string, done: () => boolean) => {
-      if (given.settled.includes(mark) || stopped.has(name)) return;
-      if (done()) given = { ...given, settled: [...given.settled, mark] };
+    for (const p of b.pages) {
+      const [name, mark] = [nameOf(p.path), pageMark(b, p)];
+      if (given.settled.includes(mark) || stopped.has(name)) continue;
+      if (pageDone(p)) given = { ...given, settled: [...given.settled, mark] };
       else stopped.add(name);
-    };
-    for (const p of b.pages) go(nameOf(p.path), pageMark(b, p), () => pageDone(p));
-    for (const m of b.maps) go(`map:${m.id}`, mapMark(b, m.id), () => mapDone(m));
+    }
+    if (accepted.length || verdict !== 'ask') saveGiven(l.campaign, given);
+  });
 
+  // A map comes whole, with all that was drawn on it: it waits for every fact that changed it
+  const maps = files.flatMap(({ b, facts }) => b.maps.filter(m => !given.settled.includes(mapMark(b, m.id))).map(m => {
+    const carriers = facts.filter(f => f.map === m.id);
+    return { m, mark: mapMark(b, m.id), verdict: verdictOf(b, carriers.length ? carriers : facts) };
+  }));
+  for (const id of new Set(maps.map(x => x.m.id))) {
+    const of = maps.filter(x => x.m.id === id);
+    if (of.some(x => x.verdict === 'ask')) continue;
+    let hash: string | null = given.maps[id] ?? null;
+    let takes = false;
+    let asks = false;
+    for (const { m, verdict } of of) {
+      if (verdict === 'own' && m.hash && m.drawing) given = { ...given, drawings: { ...given.drawings, [id]: m.drawing } };
+      if (verdict === 'accepted') takes = true;
+      else if (verdict === 'mixed') asks = true;
+      else if (hash === m.was && !takes) hash = m.hash ?? (verdict === 'own' ? hash : mapHash(l.world, id));
+      // Ignored, with a map accepted or corrected by the DM under it
+      else if (verdict === 'ignored') asks = true;
+    }
+    // No map has an empty hash: the two are shown to the DM
+    const next = asks ? '' : hash;
+    given = { ...given, maps: next === null ? given.maps : { ...given.maps, [id]: next }, settled: [...given.settled, ...of.map(x => x.mark)] };
+  }
+
+  for (const { b, verdict, accepted, isWritten } of files) {
     const marks = [...b.pages.map(p => pageMark(b, p)), ...b.maps.map(m => mapMark(b, m.id))];
     // With no page in the world, an accepted fact is written here only by an ingest
-    if (verdict !== 'ask' && marks.every(m => given.settled.includes(m)) && (b.pages.length || verdict === 'own' || verdict === 'ignored' || isWritten)) {
-      markWritten(l.campaign, verdict === 'own' ? [] : accepted);
-      given = { ...given, facts: [...given.facts, b.id], settled: given.settled.filter(m => !marks.includes(m)) };
-    }
-    saveGiven(l.campaign, given);
+    if (verdict === 'ask' || !marks.every(m => given.settled.includes(m)) || !(b.pages.length || verdict === 'own' || verdict === 'ignored' || isWritten)) continue;
+    if (verdict !== 'own') markWritten(l.campaign, accepted);
+    given = { ...given, facts: [...given.facts, b.id], settled: given.settled.filter(m => !marks.includes(m)) };
   }
+  saveGiven(l.campaign, given);
   return given;
 }
 
@@ -430,7 +479,7 @@ export const standAlone = (campaign: string) => saveGiven(campaign, { ...readGiv
 export function followWorld(l: WorldLink, first = false): { pages: string[]; maps: string[] } {
   checkWorld(l);
   let given = followRaw(l, readGiven(l.campaign));
-  const batches = readBatches(l.world);
+  const batches = liveBatches(l.world);
   const pages: string[] = [];
   try {
     given = first ? { ...given, facts: batches.map(b => b.id) } : goThroughFacts(l, given, batches, pages);
@@ -491,12 +540,12 @@ export function worldChanges(l: WorldLink): { changes: WorldChange[]; problems: 
     const here = (text: string) => (p.mine === null ? arriving(text) : onto(p.here, text, p.mine));
     return [{
       kind: 'page', id: p.path, title: titleOf(p), why: p.state, stamp: sha(p.world, p.mine), known: isKnown(p.here, p.mine),
-      base: p.base === null ? null : here(p.base), mine: p.mine === null ? null : lf(p.mine), world: here(p.world),
+      base: p.base ? here(p.base) : null, mine: p.mine === null ? null : lf(p.mine), world: here(p.world),
     }];
   });
   const odd = all.filter(p => p.state === 'odd').map(p => `The top of the world's page ${p.path} can't be read safely, so it doesn't come here: correct its frontmatter in the world.`);
   const given = readGiven(l.campaign);
-  const { maps, problems } = compareMaps(l.world, l.campaign, given.maps, waitsFor(given, readBatches(l.world)).maps);
+  const { maps, problems } = compareMaps(l.world, l.campaign, given.maps, waitsFor(given, liveBatches(l.world)).maps);
   return { changes: [...pages, ...maps.flatMap(({ id, name, state, stamp }): WorldChange[] => (state === 'changed' || state === 'removed' ? [{ kind: 'map', id, title: name, why: state, stamp }] : []))], problems: [...odd, ...problems], held: [...all, ...maps].filter(x => x.state === 'waits').length };
 }
 
@@ -504,7 +553,7 @@ export function worldChanges(l: WorldLink): { changes: WorldChange[]; problems: 
 export const newsOf = (l: WorldLink): WorldNewsView => {
   const given = readGiven(l.campaign);
   if (given.alone) return { present: null, facts: [], writing: null };
-  return newsView(l, given.facts, id => getCampaignTitle(path.join(path.dirname(l.world), WORLD_CAMPAIGNS, id), id));
+  return newsView(l, { had: given.facts, settled: given.settled }, id => getCampaignTitle(path.join(path.dirname(l.world), WORLD_CAMPAIGNS, id), id));
 };
 
 const GONE = () => new CampaignError('This changed meanwhile: look at it again.', 409);
@@ -532,7 +581,7 @@ export function settlePage(l: WorldLink, id: string, stamp: string, choice: 'min
 
 export function settleMap(l: WorldLink, id: string, stamp: string, choice: 'mine' | 'world'): void {
   const given = readGiven(l.campaign);
-  const m = compareMaps(l.world, l.campaign, given.maps, waitsFor(given, readBatches(l.world)).maps).maps.find(x => x.id === id && (x.state === 'changed' || x.state === 'removed'));
+  const m = compareMaps(l.world, l.campaign, given.maps, waitsFor(given, liveBatches(l.world)).maps).maps.find(x => x.id === id && (x.state === 'changed' || x.state === 'removed'));
   if (!m || m.stamp !== stamp) throw GONE();
   if (choice === 'world') takeMap(l.world, l.campaign, id, { what: `From the world ${l.title}`, before: 'Before taking the world’s', keepHistory: true });
   const drawing = choice === 'world' ? drawingOf(l.campaign, id) : null;

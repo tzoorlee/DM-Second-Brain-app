@@ -79,7 +79,7 @@ const STATE = {
 };
 
 // The facts other groups brought to the world, and the DM's answer to each
-function News({ news: { news, waiting }, onSettled }: { news: WorldNews; onSettled: (news: WorldNews) => void }) {
+function News({ news: { campaign, news, waiting }, onSettled }: { news: WorldNews; onSettled: (news: WorldNews) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const run = async (call: () => Promise<void>) => {
@@ -93,7 +93,7 @@ function News({ news: { news, waiting }, onSettled }: { news: WorldNews; onSettl
       setBusy(false);
     }
   };
-  const answer = (id: string, value: NewsAnswer) => run(async () => onSettled(await answerFact(id, value)));
+  const answer = (id: string, value: NewsAnswer) => run(async () => onSettled(await answerFact(campaign, id, value)));
   const of = (...states: NewsFact['state'][]) => news.facts.filter(f => states.includes(f.state));
   const ask = of('ask');
   const wait = of('later', 'postponed');
@@ -127,8 +127,8 @@ function News({ news: { news, waiting }, onSettled }: { news: WorldNews; onSettl
       {write.length > 0 && (
         <div className="world-due">
           <p>Accepted, to be written in this campaign, where its pages are no longer as the world gave them, or other facts on them wait:</p>
-          <ul className="world-facts-closed">{write.map(f => <li key={f.id}>{line(f)} {button(f, 'ignore', 'Ignore it instead')}</li>)}</ul>
-          <button type="button" disabled={off} onClick={() => run(async () => { window.location.href = `/ingest?source=${(await writeFacts()).source}`; })}>Write {countOf(write.length, 'accepted fact')}</button>{' '}
+          <ul className="world-facts-closed">{write.map(f => <li key={f.id}>{line(f)} {f.arrived ? <span className="campaign-form-hint">Some of its pages are already here.</span> : button(f, 'ignore', 'Ignore it instead')}</li>)}</ul>
+          <button type="button" disabled={off} onClick={() => run(async () => { window.location.href = `/ingest?source=${(await writeFacts(campaign)).source}`; })}>Write {countOf(write.length, 'accepted fact')}</button>{' '}
           <span className="campaign-form-hint">It opens their ingest: the AI proposes, and you review page by page.</span>
         </div>
       )}

@@ -68,7 +68,7 @@ const states = () => newsOf(link()).facts.map(f => f.state);
 const answer = (text: string, value: NewsAnswer, vault = 'altri') => {
   open(vault);
   const view = newsOf(link());
-  answerNews(link().campaign, view, view.facts.find(f => f.text === text)!.id, value);
+  answerNews(link(), view, view.facts.find(f => f.text === text)!.id, value);
 };
 const mill = (vault = 'altri') => read(at(vault, 'wiki', MILL));
 
@@ -348,9 +348,229 @@ describe('the route', () => {
     const first = await post({ mode: 'dm' });
     expect(first.body).toMatchObject({ newsToLook: 1, held: 1 });
     const fact = first.body.news.facts[0].id;
-    expect((await post({ mode: 'dm', fact, answer: 'forse' })).status).toBe(400);
-    expect((await post({ mode: 'dm', fact: 'f-0', answer: 'accept' })).status).toBe(404);
-    expect((await post({ mode: 'dm', write: true })).status).toBe(400);
-    expect((await post({ mode: 'dm', fact, answer: 'accept' })).body).toMatchObject({ newsToLook: 0, held: 0, followed: { pages: [MILL] } });
+    const campaign = first.body.campaign;
+    expect(campaign).toBe('altri');
+    // Another tab opened another campaign: the ids of the facts are the same there
+    expect((await post({ mode: 'dm', campaign: 'terzi', fact, answer: 'ignore' })).status).toBe(409);
+    expect((await post({ mode: 'dm', campaign, fact, answer: 'forse' })).status).toBe(400);
+    expect((await post({ mode: 'dm', campaign, fact: 'f-0', answer: 'accept' })).status).toBe(404);
+    expect((await post({ mode: 'dm', campaign, write: true })).status).toBe(400);
+    expect((await post({ mode: 'dm', campaign, fact, answer: 'accept' })).body).toMatchObject({ newsToLook: 0, held: 0, followed: { pages: [MILL] } });
+  });
+});
+
+// What the review found
+describe('no fact stays half answered', () => {
+  const record = () => JSON.parse(read(at('world', '.dm-second-brain/facts.json')));
+  const edit = (change: (batches: ReturnType<typeof record>['batches']) => void) => {
+    const r = record();
+    change(r.batches);
+    put(at('world', '.dm-second-brain/facts.json'), JSON.stringify(r));
+  };
+  // As 0.35.0 wrote it
+  const strip = () => edit(all => all.forEach((b: Record<string, unknown>) => {
+    delete b.sent;
+    delete b.done;
+    delete b.index;
+    (b.pages as Record<string, unknown>[]).forEach(p => {
+      delete p.before;
+      delete p.after;
+    });
+  }));
+  const knowPort = () => put(at('altri', 'wiki', PORT), page('Porto', 'Quieto.', KNOWN));
+  const world = (p: string, text: string) => put(at('world', 'wiki', p), text);
+
+  it('too late to ignore once part of it arrived', () => {
+    knowPort();
+    bring('brume', [{ text: FIRE }], { [MILL]: page('Mulino', 'Rovine.'), [PORT]: page('Porto', 'Fumo.') });
+    answer(FIRE, 'accept');
+    expect(visit()).toMatchObject({ pages: [MILL], held: 1 });
+    expect(newsOf(link()).facts).toMatchObject([{ state: 'accepted', arrived: true }]);
+    expect(() => answer(FIRE, 'ignore')).toThrow(/already in this campaign/);
+  });
+
+  it('records with no text bring no other fact along', () => {
+    burn();
+    bring('terzi', [{ text: 'Un ponte.' }], { [MILL]: page('Mulino', 'Rovine, con un ponte.') });
+    strip();
+    answer(FIRE, 'accept');
+    expect(visit()).toMatchObject({ pages: [], held: 1 });
+    expect(visit('brume')).toMatchObject({ pages: [], held: 1 });
+    answer('Un ponte.', 'accept');
+    expect(visit()).toMatchObject({ pages: [MILL], held: 0 });
+  });
+
+  it('records with no text: a correction is asked about, also where the campaign stands alone', async () => {
+    await createCampaign('Sola', fixture, { world: 'valdombra', alone: true });
+    burn();
+    strip();
+    world(MILL, page('Mulino', 'Rovine, corrette.'));
+    answer(FIRE, 'ignore');
+    for (const vault of ['altri', 'sola']) {
+      expect(visit(vault)).toMatchObject({ pages: [], changes: [{ id: MILL, why: 'changed', base: null }], held: 0 });
+      expect(mill(vault)).toContain('Macina.');
+    }
+  });
+
+  it('the file deleted in the world changes nothing; with no record of it, the DM still answers', () => {
+    burn();
+    fs.rmSync(at('world', 'raw/facts/brume-01.md'));
+    open('altri');
+    expect(newsOf(link()).facts).toMatchObject([{ text: FIRE, state: 'ask' }]);
+    strip();
+    expect(newsOf(link()).facts).toMatchObject([{ text: expect.stringContaining('is gone'), state: 'ask', undated: true }]);
+  });
+
+  const stopAt = (end: string, run: () => void) => {
+    const rename = fs.renameSync;
+    const spy = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      if (String(to).endsWith(end)) throw new Error('disk full');
+      rename(from, to);
+    });
+    try {
+      expect(run).toThrow('disk full');
+    } finally {
+      spy.mockRestore();
+    }
+  };
+  const half = (end: string, pages: Record<string, string>) => {
+    open('brume');
+    setFact(null, { text: FIRE, date: '812-Ches-3', answer: 'bring' });
+    const id = sendFacts();
+    open('world');
+    const s = ingest(id, pages);
+    stopAt(end, () => applyIngest(s));
+    return s;
+  };
+
+  it('what a discarded ingest left, corrected by the DM, is the DM’s text', () => {
+    const s = half('porto.md', { [MILL]: page('Mulino', 'Rovine.'), [PORT]: page('Porto', 'Fumo.') });
+    expect(visit()).toMatchObject({ pages: [], held: 2 });
+    expect(newsOf(link()).facts).toEqual([]);
+    world(MILL, page('Mulino', 'Mie parole.'));
+    open('world');
+    discardIngest(s);
+    expect(visit()).toMatchObject({ pages: [MILL], held: 0 });
+    expect(mill()).toContain('Mie parole.');
+  });
+
+  it('an ingest that stopped is no news, and discarded leaves index and log as they were', () => {
+    const [index, log] = ['index.md', 'log.md'].map(f => read(at('world', 'wiki', f)));
+    const s = half('state.json', { [MILL]: page('Mulino', 'Rovine.'), 'index.md': '# Valdombra — Index\n\n## Locations\n\n- [[mulino|Mulino]] — bruciato\n' });
+    open('altri');
+    expect(newsOf(link()).facts).toEqual([]);
+    open('world');
+    s.phase = 'review';
+    discardIngest(s);
+    expect(read(at('world', 'wiki/index.md'))).toBe(index);
+    expect(read(at('world', 'wiki/log.md')).trim()).toBe(log.trim());
+    expect(read(at('world', 'wiki', MILL))).toContain('Macina.');
+  });
+
+  it('discarding one applied before undoes nothing', () => {
+    burn();
+    const log = at('world', 'wiki/log.md');
+    fs.writeFileSync(log, read(log).split('\n').filter(l => !l.includes('raw/facts/')).join('\n'));
+    open('world');
+    discardIngest(newIngest('facts-brume-01'));
+    expect(read(at('world', 'wiki', MILL))).toContain('Rovine.');
+    expect(fs.existsSync(at('world', 'raw/facts/brume-01.md'))).toBe(true);
+    open('altri');
+    expect(states()).toEqual(['ask']);
+  });
+
+  it('a page whose text before can’t be read is not held for ever', () => {
+    world(MILL, '---\n"pg_known": false\ntype: location\n---\n\n# Mulino\n\nMacina ancora.\n');
+    burn();
+    expect(visit()).toMatchObject({ problems: [], held: 1 });
+    answer(FIRE, 'accept');
+    expect(visit()).toMatchObject({ pages: [MILL], held: 0 });
+  });
+
+  it('a page the facts moved still asks about the correction made before', () => {
+    put(at('altri', 'wiki', MILL), page('Mulino', 'Visto.', KNOWN));
+    world(MILL, page('Mulino', 'Macina grano.'));
+    open('brume');
+    setFact(null, { text: FIRE, date: '812-Ches-3', answer: 'bring' });
+    const id = sendFacts();
+    open('world');
+    const s = { ...newIngest(id), phase: 'working' as const } as IngestState;
+    runTool(s, 'read_page', { path: MILL });
+    runTool(s, 'move_page', { from: MILL, to: 'locations/regions/mulino.md' });
+    runTool(s, 'write_page', { path: 'locations/regions/mulino.md', content: page('Mulino', 'Rovine.') });
+    s.phase = 'review';
+    applyIngest(approveAll(s));
+    answer(FIRE, 'ignore');
+    expect(visit().changes).toMatchObject([{ why: 'changed', world: expect.stringContaining('Macina grano.') }]);
+  });
+
+  it('the index says nothing of a fact that waits', () => {
+    world('locations/places/torre.md', page('Torre', 'Alta.'));
+    put(at('world', 'wiki/index.md'), '# Valdombra — Index\n\n## Locations\n\n- [[mulino|Mulino]]\n- [[torre|Torre]] — crollata\n');
+    bring('brume', [{ text: 'La torre crolla.' }], { 'locations/places/torre.md': page('Torre', 'Crollata.') });
+    expect(visit().pages).toEqual(['locations/places/torre.md']);
+    const index = read(at('altri', 'wiki/index.md'));
+    expect(index).toContain('- [[torre|Torre]]');
+    expect(index).not.toContain('crollata');
+  });
+
+  it('what the DM corrected in the waiting file stays when others join it', () => {
+    open('altri');
+    put(at('altri', 'wiki', MILL), page('Mulino', 'x', KNOWN));
+    put(at('altri', 'wiki', PORT), page('Porto', 'x', KNOWN));
+    burn();
+    bring('terzi', [{ text: 'Porto chiuso.' }], { [PORT]: page('Porto', 'Chiuso.') });
+    answer(FIRE, 'accept');
+    const id = writeNews(link(), newsOf(link()));
+    const file = at('altri', 'raw/facts/world-01.md');
+    fs.writeFileSync(file, read(file).replace(FIRE, 'Il mulino è annerito.'));
+    answer('Porto chiuso.', 'accept');
+    expect(writeNews(link(), newsOf(link()))).toBe(id);
+    expect(read(file)).toContain('annerito');
+    expect(read(file)).toContain('Porto chiuso.');
+    answer('Porto chiuso.', 'ignore');
+    expect(read(file)).toContain('annerito');
+    expect(read(file)).not.toContain('Porto chiuso.');
+  });
+
+  it('of two pages with one name, the fact is about its own', () => {
+    world('factions/mulino.md', page('I Mulino', 'Famiglia.'));
+    visit();
+    burn();
+    answer(FIRE, 'accept');
+    expect(visit()).toMatchObject({ pages: [MILL], changes: [], held: 0 });
+    expect(read(at('altri', 'wiki/factions/mulino.md'))).toContain('Famiglia.');
+  });
+});
+
+describe('a map with more than one change', () => {
+  const draw = (vault: string, map: string, n: number) => fs.writeFileSync(at(vault, 'output/maps', `${map}.png`), PNG(n));
+  const setup = () => {
+    open('world');
+    const map = createMap('Mulino', 'mulino', PNG(1));
+    for (const vault of ['altri', 'brume', 'terzi']) visit(vault);
+    return map;
+  };
+
+  it('accepted once and ignored once, is shown to the DM', () => {
+    const map = setup();
+    draw('brume', map, 2);
+    draw('terzi', map, 3);
+    bring('brume', [{ text: FIRE, map }], { [MILL]: page('Mulino', 'Rovine.') });
+    bring('terzi', [{ text: 'Un ponte.', map }], { [PORT]: page('Porto', 'Ponte.') });
+    answer(FIRE, 'accept');
+    expect(visit()).toMatchObject({ maps: [], changes: [] });
+    expect(states()).toEqual(['written', 'ask']);
+    answer('Un ponte.', 'ignore');
+    expect(visit()).toMatchObject({ maps: [], changes: [{ kind: 'map', id: map }], held: 0 });
+  });
+
+  it('ignored, with the DM’s own drawing under it, is shown too', () => {
+    const map = setup();
+    draw('world', map, 5);
+    draw('brume', map, 2);
+    bring('brume', [{ text: FIRE, map }], { [MILL]: page('Mulino', 'Rovine.') });
+    answer(FIRE, 'ignore');
+    expect(visit()).toMatchObject({ maps: [], changes: [{ kind: 'map', id: map }], held: 0 });
   });
 });

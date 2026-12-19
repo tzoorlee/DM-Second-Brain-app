@@ -11,10 +11,10 @@ export async function worldNews(answer?: { kind: 'page' | 'map'; id: string; sta
 }
 
 // The answer to a fact another group brought
-export const answerFact = (fact: string, answer: NewsAnswer) => post<WorldNews>('/api/world', { fact, answer });
+export const answerFact = (campaign: string | null, fact: string, answer: NewsAnswer) => post<WorldNews>('/api/world', { campaign, fact, answer });
 
 // Writes the accepted facts for an ingest of this campaign
-export const writeFacts = () => post<{ source: string }>('/api/world', { write: true });
+export const writeFacts = (campaign: string | null) => post<{ source: string }>('/api/world', { campaign, write: true });
 
 async function post<T>(url: string, what: object): Promise<T> {
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'dm', ...what }) });
