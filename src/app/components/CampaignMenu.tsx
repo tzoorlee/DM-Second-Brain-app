@@ -5,6 +5,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { CampaignsInfo, CampaignSummary } from '../utils/campaigns';
 import type { ActiveVault } from '../utils/vault';
 import { openVault, sameVault } from './open-vault';
+import { useT } from '../i18n/lang';
+import LanguageChoice from './LanguageChoice';
 
 interface CampaignMenuProps {
   info: CampaignsInfo | null;
@@ -17,11 +19,12 @@ const keyOf = (v: ActiveVault) => `${v.world ?? ''}/${v.campaign ?? ''}`;
 // The open campaign's name in the wiki panel header. With CAMPAIGNS_DIR it opens a
 // menu to switch campaign; with VAULT_PATH the campaign is fixed and nothing opens.
 export default function CampaignMenu({ info, onManage }: CampaignMenuProps) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState('');
   const menuRef = useRef<HTMLDivElement>(null);
-  const title = info?.activeTitle || 'Campaign Wiki';
+  const title = info?.activeTitle || t('Campaign Wiki');
   const worldOpen = info?.active?.campaign === null;
   const switchable = info?.mode === 'campaigns-dir';
 
@@ -42,7 +45,7 @@ export default function CampaignMenu({ info, onManage }: CampaignMenuProps) {
 
   const label = (
     <span className="campaign-switcher-text">
-      <span className="campaign-switcher-label">{worldOpen ? '🌍 World' : info?.worldTitle ? `🌍 ${info.worldTitle} ›` : '📖 Campaign'}</span>
+      <span className="campaign-switcher-label">{worldOpen ? t('🌍 World') : info?.worldTitle ? `🌍 ${info.worldTitle} ›` : t('📖 Campaign')}</span>
       <span className="campaign-heading">{title}</span>
     </span>
   );
@@ -51,9 +54,10 @@ export default function CampaignMenu({ info, onManage }: CampaignMenuProps) {
     return (
       <div className="campaign-fixed">
         <h2 className="campaign-switcher campaign-switcher-fixed">{label}</h2>
-        <Link href="/table" className="campaign-studio-link">At the table</Link>
-        <Link href="/studio" className="campaign-studio-link">World Studio</Link>
-        <Link href="/ingest" className="campaign-studio-link">Ingest</Link>
+        <Link href="/table" className="campaign-studio-link">{t('At the table')}</Link>
+        <Link href="/studio" className="campaign-studio-link">{t('World Studio')}</Link>
+        <Link href="/ingest" className="campaign-studio-link">{t('Ingest')}</Link>
+        <LanguageChoice />
       </div>
     );
   }
@@ -91,7 +95,7 @@ export default function CampaignMenu({ info, onManage }: CampaignMenuProps) {
       >
         <span className="campaign-menu-check" aria-hidden="true">{current ? '✓' : ''}</span>
         <span className="campaign-menu-item-text">
-          <span className="campaign-title">{pending === keyOf(active) ? 'Opening…' : title}</span>
+          <span className="campaign-title">{pending === keyOf(active) ? t('Opening…') : title}</span>
           {active.world === null && <span className="campaign-id">{active.campaign}</span>}
         </span>
       </button>
@@ -122,38 +126,34 @@ export default function CampaignMenu({ info, onManage }: CampaignMenuProps) {
           {supported(info.campaigns).map(c => choice({ world: null, campaign: c.id }, c.title))}
           <div className="campaign-menu-separator" role="separator" />
           <button type="button" role="menuitem" className="campaign-menu-action" onClick={() => manage('world')}>
-            <span className="campaign-menu-check" aria-hidden="true">+</span>
-            New world
+            <span className="campaign-menu-check" aria-hidden="true">+</span>{t('New world')}
           </button>
           <button type="button" role="menuitem" className="campaign-menu-action" onClick={() => manage('new')}>
-            <span className="campaign-menu-check" aria-hidden="true">+</span>
-            New campaign
+            <span className="campaign-menu-check" aria-hidden="true">+</span>{t('New campaign')}
           </button>
           {!worldOpen && (
             <Link href="/table" role="menuitem" className="campaign-menu-action campaign-menu-link">
-              <span className="campaign-menu-check" aria-hidden="true">⚔</span>
-              At the table
+              <span className="campaign-menu-check" aria-hidden="true">⚔</span>{t('At the table')}
             </Link>
           )}
           <Link href="/studio" role="menuitem" className="campaign-menu-action campaign-menu-link">
-            <span className="campaign-menu-check" aria-hidden="true">✦</span>
-            World Studio
+            <span className="campaign-menu-check" aria-hidden="true">✦</span>{t('World Studio')}
           </Link>
           <Link href="/ingest" role="menuitem" className="campaign-menu-action campaign-menu-link">
-            <span className="campaign-menu-check" aria-hidden="true">✎</span>
-            Ingest
+            <span className="campaign-menu-check" aria-hidden="true">✎</span>{t('Ingest')}
           </Link>
           {info.joinsWorld && (
             <Link href="/world/bring" role="menuitem" className="campaign-menu-action campaign-menu-link">
-              <span className="campaign-menu-check" aria-hidden="true">🌍</span>
-              Bring to the world
+              <span className="campaign-menu-check" aria-hidden="true">🌍</span>{t('Bring to the world')}
             </Link>
           )}
           <button type="button" role="menuitem" className="campaign-menu-action" onClick={() => manage('list')}>
             <span className="campaign-menu-check" aria-hidden="true" />
-            Manage worlds and campaigns…
+            {t('Manage worlds and campaigns…')}
           </button>
-          {error && <div className="campaign-menu-error" role="alert">{error}</div>}
+          <div className="campaign-menu-separator" role="separator" />
+          <LanguageChoice />
+          {error && <div className="campaign-menu-error" role="alert">{t(error)}</div>}
         </div>
       )}
     </div>

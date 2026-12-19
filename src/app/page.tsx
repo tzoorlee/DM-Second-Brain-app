@@ -14,6 +14,7 @@ import NotesPanel from './components/NotesPanel';
 import { useSessionNotes } from './components/useSessionNotes';
 import type { CampaignsInfo } from './utils/campaigns';
 import { getStatusColor, getTypeColor, TYPE_LABELS } from './utils/types';
+import { useT } from './i18n/lang';
 
 type PanelId = 'wiki' | 'sheet' | 'notes';
 
@@ -27,6 +28,7 @@ const distinctValues = (entities: EntitySummary[], field: 'type' | 'status' | 'c
   [...new Set(entities.map(e => e.frontmatter[field]?.toLowerCase()).filter((v): v is string => !!v))].sort();
 
 export default function Dashboard() {
+  const t = useT();
   // The ranked, filtered results shown in the browser
   const [found, setFound] = useState<{ mode: SecretsMode; entities: EntitySummary[] }>({ mode: 'player', entities: [] });
   const [searchQuery, setSearchQuery] = useState('');
@@ -114,8 +116,8 @@ export default function Dashboard() {
   return (
     <div className="dashboard-grid">
       {/* Shown only on narrow screens, where one panel fits at a time */}
-      <nav className="mobile-tabs glass" aria-label="Panels">
-        {([['wiki', '📖 Wiki'], ['sheet', '🛡️ Sheet'], ['notes', worldOpen ? '🌍 World' : '✍️ Notes']] as const).map(([id, label]) => (
+      <nav className="mobile-tabs glass" aria-label={t('Panels')}>
+        {([['wiki', t('📖 Wiki')], ['sheet', t('🛡️ Sheet')], ['notes', worldOpen ? t('🌍 World') : t('✍️ Notes')]] as const).map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -129,62 +131,62 @@ export default function Dashboard() {
       </nav>
 
       {/* COLUMN 1: WIKI BROWSER */}
-      <section className={panelClass('wiki')} aria-label="Campaign wiki">
+      <section className={panelClass('wiki')} aria-label={t('Campaign wiki')}>
         <div className="panel-header">
           <CampaignMenu info={campaigns} onManage={(view) => setManaging(view)} />
         </div>
-        {vault.warning && <div className="vault-warning" role="note">{vault.warning}</div>}
+        {vault.warning && <div className="vault-warning" role="note">{t(vault.warning)}</div>}
         {dmMode && campaigns?.active?.world && !worldOpen && <WorldNotice onFollowed={() => { wiki.reload(); fetchResults(); }} />}
         <div className="panel-content" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <input
               type="search"
-              placeholder="Search lore, characters, cities..."
-              aria-label="Search the wiki"
+              placeholder={t('Search lore, characters, cities...')}
+              aria-label={t('Search the wiki')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
             <select
               value={selectedType}
               onChange={(e) => setSelectedType(e.target.value)}
-              aria-label="Filter by type"
+              aria-label={t('Filter by type')}
               style={{ fontSize: '12px', padding: '6px' }}
             >
-              <option value="all">All Types</option>
+              <option value="all">{t('All Types')}</option>
               {typeOptions.map(type => (
-                <option key={type} value={type}>{TYPE_LABELS[type] ?? type}</option>
+                <option key={type} value={type}>{t(TYPE_LABELS[type] ?? type)}</option>
               ))}
             </select>
             <div style={{ display: 'flex', gap: '8px' }}>
               <select
                 value={selectedCanon}
                 onChange={(e) => setSelectedCanon(e.target.value)}
-                aria-label="Filter by canon status"
+                aria-label={t('Filter by canon status')}
                 style={{ fontSize: '12px', padding: '6px' }}
-                title="prepared = designed, still malleable · established = confirmed in play"
+                title={t('prepared = designed, still malleable · established = confirmed in play')}
               >
-                <option value="all">Any Canon</option>
+                <option value="all">{t('Any Canon')}</option>
                 {canonOptions.map(canon => (
-                  <option key={canon} value={canon}>{canon}</option>
+                  <option key={canon} value={canon}>{t(canon)}</option>
                 ))}
               </select>
               <select
                 value={selectedStatus}
                 onChange={(e) => setSelectedStatus(e.target.value)}
-                aria-label="Filter by status"
+                aria-label={t('Filter by status')}
                 style={{ fontSize: '12px', padding: '6px' }}
               >
-                <option value="all">Any Status</option>
+                <option value="all">{t('Any Status')}</option>
                 {statusOptions.map(status => (
-                  <option key={status} value={status}>{status}</option>
+                  <option key={status} value={status}>{t(status)}</option>
                 ))}
               </select>
             </div>
             <div className="result-meta">
-              <span aria-live="polite">{results.length} {results.length === 1 ? 'page' : 'pages'}</span>
+              <span aria-live="polite">{t.n(results.length, '{n} page', '{n} pages')}</span>
               {hasActiveFilters && (
                 <button type="button" className="link-button" onClick={clearFilters}>
-                  Clear filters
+                  {t('Clear filters')}
                 </button>
               )}
             </div>
@@ -193,7 +195,7 @@ export default function Dashboard() {
           <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {results.length === 0 ? (
               <div style={{ color: 'var(--text-muted)', fontSize: '13px', textAlign: 'center', marginTop: '20px' }}>
-                {worldOpen && !dmMode ? WORLD_PLAYER_SAFE : hasActiveFilters ? 'No pages match these filters.' : 'The wiki is empty so far.'}
+                {worldOpen && !dmMode ? t(WORLD_PLAYER_SAFE) : hasActiveFilters ? t('No pages match these filters.') : t('The wiki is empty so far.')}
               </div>
             ) : (
               results.map((entity) => {
@@ -209,14 +211,14 @@ export default function Dashboard() {
                     <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                       <span style={{ fontWeight: 600, fontSize: '14px' }}>{entity.title}</span>
                       <span className="badge" style={{ background: getTypeColor(type), color: '#fff' }}>
-                        {type || 'unknown'}
+                        {t(type || 'unknown')}
                       </span>
                     </span>
                     {(status || canon) && (
                       <span style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'flex', gap: '6px' }}>
-                        {status && <span style={{ color: getStatusColor(status) }}>{status}</span>}
+                        {status && <span style={{ color: getStatusColor(status) }}>{t(status)}</span>}
                         {status && canon && <span aria-hidden="true">·</span>}
-                        {canon && <span style={{ color: getCanonColor(canon) }}>{canon}</span>}
+                        {canon && <span style={{ color: getCanonColor(canon) }}>{t(canon)}</span>}
                       </span>
                     )}
                   </button>
@@ -228,21 +230,21 @@ export default function Dashboard() {
       </section>
 
       {/* COLUMN 2: ENTITY VIEWER */}
-      <section className={panelClass('sheet')} aria-label="Entity sheet">
+      <section className={panelClass('sheet')} aria-label={t('Entity sheet')}>
         <div className="panel-header" style={{ gap: '12px', flexWrap: 'wrap' }}>
-          <h2 style={{ fontSize: '18px', color: '#c084fc' }}>🛡️ Entity Sheet</h2>
-          <Link href="/atlas" className="campaign-studio-link" style={{ marginLeft: 'auto' }}>Atlas</Link>
+          <h2 style={{ fontSize: '18px', color: '#c084fc' }}>{t('🛡️ Entity Sheet')}</h2>
+          <Link href="/atlas" className="campaign-studio-link" style={{ marginLeft: 'auto' }}>{t('Atlas')}</Link>
           <ModeSwitch wiki={wiki} />
         </div>
-        {!dmMode && <div className="mode-banner">{worldOpen ? WORLD_PLAYER_SAFE : 'Player Safe · DM secrets are hidden'}</div>}
+        {!dmMode && <div className="mode-banner">{worldOpen ? t(WORLD_PLAYER_SAFE) : t('Player Safe · DM secrets are hidden')}</div>}
         <div className="panel-content" style={{ padding: '24px' }}>
           {selectedEntity ? (
             <EntitySheet wiki={wiki} from="dashboard" />
           ) : (
             <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', textAlign: 'center', gap: '8px' }}>
               <span style={{ fontSize: '48px' }} aria-hidden="true">⚔️</span>
-              <h3>No Entity Selected</h3>
-              <p style={{ fontSize: '13px' }}>Pick a page from the wiki list<br />or search for a name to begin.</p>
+              <h3>{t('No Entity Selected')}</h3>
+              <p style={{ fontSize: '13px' }}>{t('Pick a page from the wiki list')}<br />{t('or search for a name to begin.')}</p>
             </div>
           )}
         </div>
@@ -250,19 +252,19 @@ export default function Dashboard() {
 
       {/* COLUMN 3: LIVE NOTE TAKER */}
       {worldOpen ? (
-        <section className={panelClass('notes')} aria-label="The world">
-          <div className="panel-header"><h2 style={{ fontSize: '18px' }}>🌍 The world</h2></div>
+        <section className={panelClass('notes')} aria-label={t('The world')}>
+          <div className="panel-header"><h2 style={{ fontSize: '18px' }}>{t('🌍 The world')}</h2></div>
           <div className="panel-content world-panel">
-            <p>A world has no sessions and no players: it is yours alone. Its campaigns are where people play.</p>
-            <Link href="/studio" className="studio-ingest-link">Shape it in the World Studio →</Link>
-            <Link href="/atlas" className="studio-ingest-link">Draw its maps in the Atlas →</Link>
-            <Link href="/ingest" className="studio-ingest-link">Turn the design into wiki pages →</Link>
+            <p>{t('A world has no sessions and no players: it is yours alone. Its campaigns are where people play.')}</p>
+            <Link href="/studio" className="studio-ingest-link">{t('Shape it in the World Studio →')}</Link>
+            <Link href="/atlas" className="studio-ingest-link">{t('Draw its maps in the Atlas →')}</Link>
+            <Link href="/ingest" className="studio-ingest-link">{t('Turn the design into wiki pages →')}</Link>
           </div>
         </section>
       ) : (
-        <section className={panelClass('notes')} aria-label="Session note taker">
+        <section className={panelClass('notes')} aria-label={t('Session note taker')}>
           <NotesPanel notes={notes} entities={allEntities}>
-            <Link href="/table" className="campaign-studio-link">At the table</Link>
+            <Link href="/table" className="campaign-studio-link">{t('At the table')}</Link>
           </NotesPanel>
         </section>
       )}

@@ -4,6 +4,7 @@ import { FormEvent, useState } from 'react';
 import type { EntitySummary } from '../../utils/search';
 import { IMAGE_TYPES } from './api';
 import { placesIn, slugOf } from './geometry';
+import { useT } from '../../i18n/lang';
 
 interface MapFormProps {
   entities: EntitySummary[];
@@ -20,6 +21,7 @@ interface MapFormProps {
 
 // A map's name and the place it shows
 export default function MapForm({ entities, initial, withFile, busy, submitLabel, onSubmit, other, onCancel }: MapFormProps) {
+  const t = useT();
   const [name, setName] = useState(initial?.name ?? '');
   const [place, setPlace] = useState(initial?.place ?? '');
   const [file, setFile] = useState<File | null>(null);
@@ -32,16 +34,16 @@ export default function MapForm({ entities, initial, withFile, busy, submitLabel
     <form className="atlas-form" onSubmit={submit}>
       {withFile && (
         <label>
-          Picture (PNG, JPEG or WebP, up to 30 MB)
+          {t('Picture (PNG, JPEG or WebP, up to 30 MB)')}
           <input type="file" accept={IMAGE_TYPES} onChange={e => setFile(e.target.files?.[0] ?? null)} />
         </label>
       )}
       <label>
-        Name
+        {t('Name')}
         <input value={name} maxLength={100} onChange={e => setName(e.target.value)} />
       </label>
       <label>
-        It is the map of
+        {t('It is the map of')}
         <select
           value={place}
           onChange={e => {
@@ -50,15 +52,15 @@ export default function MapForm({ entities, initial, withFile, busy, submitLabel
             if (title && !name.trim()) setName(title);
           }}
         >
-          <option value="">The whole world</option>
+          <option value="">{t('The whole world')}</option>
           {place && !places.some(p => slugOf(p.relativePath) === place) && <option value={place}>{place}</option>}
           {places.map(p => <option key={p.relativePath} value={slugOf(p.relativePath)}>{p.title}</option>)}
         </select>
       </label>
       <div className="atlas-actions">
-        <button type="submit" disabled={busy || !name.trim() || (withFile && !file)}>{submitLabel}</button>
-        {other && <button type="button" className="secondary" disabled={busy || !name.trim()} onClick={() => other.onSubmit(name, place || null)}>{other.label}</button>}
-        {onCancel && <button type="button" className="secondary" onClick={onCancel}>Cancel</button>}
+        <button type="submit" disabled={busy || !name.trim() || (withFile && !file)}>{t(submitLabel)}</button>
+        {other && <button type="button" className="secondary" disabled={busy || !name.trim()} onClick={() => other.onSubmit(name, place || null)}>{t(other.label)}</button>}
+        {onCancel && <button type="button" className="secondary" onClick={onCancel}>{t('Cancel')}</button>}
       </div>
     </form>
   );

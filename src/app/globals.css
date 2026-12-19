@@ -3010,3 +3010,17 @@ button.city-label.dungeon-room:hover {
 .world-changes section + h2 {
   margin-top: 28px;
 }
+
+.language-choice {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.language-choice [aria-pressed='true'] {
+  color: var(--text-primary);
+  font-weight: 600;
+  text-decoration: none;
+}

@@ -3,9 +3,11 @@
 import { useEffect, useState } from 'react';
 import type { CampaignsInfo } from '../utils/campaigns';
 import { openVault } from './open-vault';
+import { useT } from '../i18n/lang';
 
 // What is open, in the header of every page: "Valdombra › Le brume". The world's name opens it.
 export default function Where() {
+  const t = useT();
   const [info, setInfo] = useState<CampaignsInfo | null>(null);
   const [error, setError] = useState('');
 
@@ -33,10 +35,10 @@ export default function Where() {
   };
   return (
     <span className="where">
-      <button type="button" className="link-button" onClick={open} title="Open the world">🌍 {info.worldTitle}</button>
+      <button type="button" className="link-button" onClick={open} title={t('Open the world')}>🌍 {info.worldTitle}</button>
       <span aria-hidden="true"> › </span>
       {info.activeTitle}
-      {error && <span role="alert"> · {error}</span>}
+      {error && <span role="alert"> · {t(error)}</span>}
     </span>
   );
 }

@@ -1,12 +1,15 @@
 'use client';
 
 import { diffLines } from 'diff';
+import { useT } from '../../i18n/lang';
 
 const CONTEXT = 3;
 
 interface Row {
   kind: 'added' | 'removed' | 'same' | 'skip';
   text: string;
+  // How many lines are skipped
+  n?: number;
 }
 
 // Line diff of a page: added lines green, removed red, and unchanged runs collapsed
@@ -26,20 +29,21 @@ export function diffRows(before: string, after: string): Row[] {
     }
     let j = i;
     while (j < rows.length && rows[j].kind === 'same' && !near[j]) j++;
-    out.push({ kind: 'skip', text: `… ${j - i} unchanged line${j - i === 1 ? '' : 's'}` });
+    out.push({ kind: 'skip', text: '', n: j - i });
     i = j - 1;
   }
   return out;
 }
 
 export default function DiffView({ before, after }: { before: string | null; after: string | null }) {
+  const t = useT();
   const rows = diffRows(before ?? '', after ?? '');
   return (
-    <pre className="ingest-diff" aria-label="Changes to the page">
+    <pre className="ingest-diff" aria-label={t('Changes to the page')}>
       {rows.map((r, i) => (
         <div key={i} className={`ingest-diff-${r.kind}`}>
           <span aria-hidden="true">{r.kind === 'added' ? '+ ' : r.kind === 'removed' ? '− ' : '  '}</span>
-          {r.text || ' '}
+          {r.n ? t.n(r.n, '… {n} unchanged line', '… {n} unchanged lines') : r.text || ' '}
         </div>
       ))}
     </pre>

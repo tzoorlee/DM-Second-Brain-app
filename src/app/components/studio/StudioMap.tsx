@@ -13,6 +13,7 @@ import GeneratePanel from '../atlas/GeneratePanel';
 import { saveCity, saveDungeon, saveInterior, saveRegion } from '../atlas/region-picture';
 import { drawDungeon } from '../../utils/dungeon/draw';
 import { canChange, mapKind, mapState, stepMaps } from './studio-map';
+import { useT } from '../../i18n/lang';
 
 interface StudioMapProps {
   // The step or item the maps belong to
@@ -65,6 +66,7 @@ const STATE_LINE = {
 
 // The Map tab of a Studio step: maps drawn next to the draft, kept in the Atlas
 export default function StudioMap({ step, aiAvailable, stamp, selected, onSelect, onMaps }: StudioMapProps) {
+  const t = useT();
   const [view, setView] = useState<AtlasView | null>(null);
   const [proposed, setProposal] = useState<Proposal | null>(null);
   const [busy, setBusy] = useState('');
@@ -169,29 +171,29 @@ export default function StudioMap({ step, aiAvailable, stamp, selected, onSelect
       await reload();
     });
 
-  if (!view || selected === undefined) return <div className="studio-map">{error && <p className="studio-error" role="alert">{error}</p>}</div>;
+  if (!view || selected === undefined) return <div className="studio-map">{error && <p className="studio-error" role="alert">{t(error)}</p>}</div>;
 
   if (!map) {
     return (
       <form className="studio-map studio-map-new" onSubmit={create}>
-        <h2>A new map for this step</h2>
-        <p className="atlas-hint">The app draws it from a few choices, with no AI. It is kept in the Atlas, hidden from players, with no page until the ingest writes one.</p>
+        <h2>{t('A new map for this step')}</h2>
+        <p className="atlas-hint">{t('The app draws it from a few choices, with no AI. It is kept in the Atlas, hidden from players, with no page until the ingest writes one.')}</p>
         <div className="atlas-form">
           <label>
-            Name
-            <input value={name} maxLength={100} onChange={e => setName(e.target.value)} placeholder="Ashford" autoFocus />
+            {t('Name')}
+            <input value={name} maxLength={100} onChange={e => setName(e.target.value)} placeholder={t('Ashford')} autoFocus />
           </label>
         </div>
         <GeneratePanel value={choice} onChange={setChoice} />
         {choice.what === 'region' && (
           <label className="studio-map-check">
-            <input type="checkbox" checked={world} onChange={e => setWorld(e.target.checked)} /> This is the whole world
+            <input type="checkbox" checked={world} onChange={e => setWorld(e.target.checked)} />{' '}{t('This is the whole world')}
           </label>
         )}
-        {error && <p className="studio-error" role="alert">{error}</p>}
+        {error && <p className="studio-error" role="alert">{t(error)}</p>}
         <div className="studio-map-buttons">
-          <button type="submit" disabled={!name.trim() || busy !== ''}>{busy || 'Generate'}</button>
-          {maps.length > 0 && <button type="button" className="secondary" onClick={() => onSelect(maps[0].id)}>Cancel</button>}
+          <button type="submit" disabled={!name.trim() || busy !== ''}>{t(busy) || t('Generate')}</button>
+          {maps.length > 0 && <button type="button" className="secondary" onClick={() => onSelect(maps[0].id)}>{t('Cancel')}</button>}
         </div>
       </form>
     );
@@ -206,44 +208,44 @@ export default function StudioMap({ step, aiAvailable, stamp, selected, onSelect
     <div className="studio-map">
       <div className="studio-map-picture">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={proposal ? svgUrl(svgOf(proposal.made)) : imageUrl(map, 'dm')} alt={`Map of ${map.name}`} />
+        <img src={proposal ? svgUrl(svgOf(proposal.made)) : imageUrl(map, 'dm')} alt={t('Map of {name}', { name: map.name })} />
       </div>
       {proposal ? (
         <div className="studio-map-proposal">
           {proposal.notes.length > 0 && (
             <ul className="atlas-hint">
-              {proposal.notes.map(n => <li key={n}>{n}</li>)}
+              {proposal.notes.map(n => <li key={n}>{t(n)}</li>)}
             </ul>
           )}
           <div className="studio-map-buttons">
-            <button type="button" disabled={busy !== ''} onClick={() => keep(map, proposal)}>{busy || 'Keep'}</button>
-            <button type="button" className="secondary" disabled={busy !== ''} onClick={() => setProposal(null)}>Discard</button>
+            <button type="button" disabled={busy !== ''} onClick={() => keep(map, proposal)}>{t(busy) || t('Keep')}</button>
+            <button type="button" className="secondary" disabled={busy !== ''} onClick={() => setProposal(null)}>{t('Discard')}</button>
           </div>
         </div>
       ) : (
         <div className="studio-map-buttons">
-          {free && drawn && <button type="button" className="secondary" disabled={busy !== ''} onClick={() => another(map)}>Another</button>}
+          {free && drawn && <button type="button" className="secondary" disabled={busy !== ''} onClick={() => another(map)}>{t('Another')}</button>}
           {free && drawn && (
-            <button type="button" className="secondary" disabled={busy !== '' || !aiAvailable} title={aiAvailable ? 'Fit this map to what the draft says about it' : 'AI not available'} onClick={() => match(map)}>
-              Make it match the draft
+            <button type="button" className="secondary" disabled={busy !== '' || !aiAvailable} title={aiAvailable ? t('Fit this map to what the draft says about it') : t('AI not available')} onClick={() => match(map)}>
+              {t('Make it match the draft')}
             </button>
           )}
-          {state === 'locked-correctable' && <button type="button" className="secondary" disabled={busy !== ''} onClick={() => act('Unlocking…', { action: 'unlock', id: map.id })}>Change map</button>}
-          {state === 'correcting' && <button type="button" disabled={busy !== ''} onClick={() => act('Saving…', { action: 'finish-correction', id: map.id })}>Finish correction</button>}
-          {state === 'correcting' && <button type="button" className="secondary" disabled={busy !== ''} onClick={() => act('Cancelling…', { action: 'cancel', id: map.id })}>Cancel changes</button>}
-          <a className="studio-map-atlas" href={`/atlas?${new URLSearchParams({ map: map.id, step: String(step) })}`} target="_blank" rel="noreferrer">Edit in the Atlas ↗</a>
-          {busy && <span className="atlas-hint">{busy}</span>}
+          {state === 'locked-correctable' && <button type="button" className="secondary" disabled={busy !== ''} onClick={() => act('Unlocking…', { action: 'unlock', id: map.id })}>{t('Change map')}</button>}
+          {state === 'correcting' && <button type="button" disabled={busy !== ''} onClick={() => act('Saving…', { action: 'finish-correction', id: map.id })}>{t('Finish correction')}</button>}
+          {state === 'correcting' && <button type="button" className="secondary" disabled={busy !== ''} onClick={() => act('Cancelling…', { action: 'cancel', id: map.id })}>{t('Cancel changes')}</button>}
+          <a className="studio-map-atlas" href={`/atlas?${new URLSearchParams({ map: map.id, step: String(step) })}`} target="_blank" rel="noreferrer">{t('Edit in the Atlas ↗')}</a>
+          {busy && <span className="atlas-hint">{t(busy)}</span>}
         </div>
       )}
-      {STATE_LINE[state] && <p className="atlas-hint">{STATE_LINE[state]}</p>}
+      {STATE_LINE[state] && <p className="atlas-hint">{t(STATE_LINE[state])}</p>}
       {map.tie && (
         <p className="studio-map-tie">
-          This map is called {map.name}: tie it to the page {map.tie.title}?{' '}
-          <button type="button" disabled={busy !== ''} onClick={() => act('Tying…', { action: 'update', id: map.id, place: map.tie!.page })}>Tie</button>{' '}
-          <button type="button" className="secondary" disabled={busy !== ''} onClick={() => act('Saving…', { action: 'not-this-one', id: map.id, page: map.tie!.page })}>Not this one</button>
+          {t.x('This map is called {name}: tie it to the page {title}?', { name: map.name, title: map.tie.title })}
+          <button type="button" disabled={busy !== ''} onClick={() => act('Tying…', { action: 'update', id: map.id, place: map.tie!.page })}>{t('Tie')}</button>{' '}
+          <button type="button" className="secondary" disabled={busy !== ''} onClick={() => act('Saving…', { action: 'not-this-one', id: map.id, page: map.tie!.page })}>{t('Not this one')}</button>
         </p>
       )}
-      {error && <p className="studio-error" role="alert">{error}</p>}
+      {error && <p className="studio-error" role="alert">{t(error)}</p>}
     </div>
   );
 }

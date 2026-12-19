@@ -16,6 +16,7 @@ import { ClueMark, parsePlan, setClueMark } from '../utils/plan-format';
 import type { EntitySummary } from '../utils/search';
 import { addRevealed, removeRevealed } from '../utils/session-notes';
 import { getTypeColor } from '../utils/types';
+import { useT } from '../i18n/lang';
 
 type VaultInfo = { ok: true; world?: boolean } | { ok: false; problem: string; message: string };
 
@@ -26,6 +27,7 @@ interface PlanAnswer {
 
 // The DM's screen during play: the session plan, the notes, and a search always at hand
 export default function TablePage() {
+  const t = useT();
   const [vault, setVault] = useState<VaultInfo | null>(null);
   const [campaigns, setCampaigns] = useState<CampaignsInfo | null>(null);
   const [answer, setAnswer] = useState<PlanAnswer | null>(null);
@@ -129,9 +131,9 @@ export default function TablePage() {
     return (
       <main className="setup-screen">
         <div className="setup-card glass">
-          <h1>At the table</h1>
-          <p>A world has no sessions. Open one of its campaigns to play.</p>
-          <Link href="/">Back to the dashboard</Link>
+          <h1>{t('At the table')}</h1>
+          <p>{t('A world has no sessions. Open one of its campaigns to play.')}</p>
+          <Link href="/">{t('Back to the dashboard')}</Link>
         </div>
       </main>
     );
@@ -189,7 +191,7 @@ export default function TablePage() {
       notes.setNotes(n => (revealed ? addRevealed(n, text) : removeRevealed(n, text)));
     } catch (err) {
       mark(revealed ? 'open' : 'revealed');
-      setPlanError(`The clue was not saved. ${(err as Error).message}`);
+      setPlanError(`${t('The clue was not saved.')} ${t((err as Error).message)}`);
     }
     setPending(null);
   };
@@ -197,15 +199,15 @@ export default function TablePage() {
   return (
     <div className={`table-screen tab-${tab}`}>
       <header className="table-header glass">
-        <Link href="/" className="studio-back">← Dashboard</Link>
-        <h1>{session !== null && `Session ${session}`}</h1>
+        <Link href="/" className="studio-back">{t('← Dashboard')}</Link>
+        <h1>{session !== null && t('Session {session}', { session })}</h1>
         <Where />
         <div className="table-search">
           <input
             ref={searchRef}
             type="search"
-            placeholder="Search the wiki…  ( / )"
-            aria-label="Search the wiki"
+            placeholder={t('Search the wiki…  ( / )')}
+            aria-label={t('Search the wiki')}
             role="combobox"
             aria-expanded={results.length > 0}
             aria-controls="table-results"
@@ -227,46 +229,46 @@ export default function TablePage() {
                   onClick={() => pick(page)}
                 >
                   <span>{page.title}</span>
-                  <span style={{ color: getTypeColor(page.frontmatter.type) }}>{page.frontmatter.type}</span>
+                  <span style={{ color: getTypeColor(page.frontmatter.type) }}>{t(page.frontmatter.type ?? '')}</span>
                 </div>
               ))}
             </div>
           )}
         </div>
-        <Link href="/atlas?from=table" className="campaign-studio-link">Atlas</Link>
+        <Link href="/atlas?from=table" className="campaign-studio-link">{t('Atlas')}</Link>
         <ModeSwitch wiki={{ ...wiki, setMode: changeMode }} />
       </header>
 
-      <nav className="mobile-tabs glass" aria-label="Panels">
-        {(['plan', 'notes'] as const).map(t => (
-          <button key={t} type="button" className={tab === t ? undefined : 'secondary'} aria-pressed={tab === t} onClick={() => setTab(t)}>
-            {t === 'plan' ? 'Plan' : 'Notes'}
+      <nav className="mobile-tabs glass" aria-label={t('Panels')}>
+        {(['plan', 'notes'] as const).map(id => (
+          <button key={id} type="button" className={tab === id ? undefined : 'secondary'} aria-pressed={tab === id} onClick={() => setTab(id)}>
+            {id === 'plan' ? t('Plan') : t('Notes')}
           </button>
         ))}
       </nav>
 
-      <main className="panel glass table-plan" aria-label="Session plan">
-        {!dmMode && <div className="mode-banner">Player Safe · DM secrets are hidden</div>}
+      <main className="panel glass table-plan" aria-label={t('Session plan')}>
+        {!dmMode && <div className="mode-banner">{t('Player Safe · DM secrets are hidden')}</div>}
         <div className="panel-content" inert={entity !== null}>
           {planError && <p className="studio-error" role="alert">{planError}</p>}
-          {locked && plan && <p className="plan-note">Session {answer?.session} is saved: its plan is now read-only.</p>}
+          {locked && plan && <p className="plan-note">{t.x('Session {session} is saved: its plan is now read-only.', { session: answer?.session })}</p>}
           {plan ? (
             <PlanView plan={plan} pending={pending} locked={locked} onTick={tick} linkProps={wiki.linkProps} />
           ) : !dmMode ? (
-            <p className="plan-note">Player Safe is on: the plan is hidden.</p>
+            <p className="plan-note">{t('Player Safe is on: the plan is hidden.')}</p>
           ) : answer && (
-            <p className="plan-note">No plan for session {answer.session} yet. <Link href="/studio?session=next">Prepare it in the Studio →</Link></p>
+            <p className="plan-note">{t.x('No plan for session {session} yet. {link}', { session: answer.session, link: <Link href="/studio?session=next">{t('Prepare it in the Studio →')}</Link> })}</p>
           )}
         </div>
         {entity && (
-          <section className="table-sheet" aria-label="Entity sheet">
-            <button type="button" className="secondary table-sheet-close" onClick={close}>Close <kbd>Esc</kbd></button>
+          <section className="table-sheet" aria-label={t('Entity sheet')}>
+            <button type="button" className="secondary table-sheet-close" onClick={close}>{t.x('Close {name}', { name: <kbd>Esc</kbd> })}</button>
             <EntitySheet wiki={wiki} from="table" />
           </section>
         )}
       </main>
 
-      <aside className="panel glass table-notes" aria-label="Session note taker">
+      <aside className="panel glass table-notes" aria-label={t('Session note taker')}>
         <NotesPanel notes={notes} entities={wiki.entities} />
       </aside>
     </div>

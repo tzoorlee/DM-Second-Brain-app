@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Calendar, CalendarEntry, HARPTOS, parseCalendar, splitWeekdays, writeCalendar } from '../../utils/calendar-format';
+import { useT } from '../../i18n/lang';
 
 const newMonth = (n: number): CalendarEntry => ({ name: `Month ${n}`, also: '', days: 30, every: 1 });
 
@@ -40,6 +41,7 @@ function NumberInput({ value, max, label, onChange }: { value: number; max: numb
 // The Calendar step as a form; like BasicsForm it edits the draft's text. What is typed is
 // kept here while it can't be in the draft yet, such as a month with no name.
 export default function CalendarForm({ draft, onChange }: { draft: string; onChange: (draft: string) => void }) {
+  const t = useT();
   const [saved, setSaved] = useState<Form | null>(null);
   // Another draft (a proposal accepted, the text edited by hand) is read again
   const form = saved?.draft === draft ? saved : formOf(draft);
@@ -66,45 +68,45 @@ export default function CalendarForm({ draft, onChange }: { draft: string; onCha
     <div className="studio-form calendar-form">
       {calendar.entries.length === 0 && (
         <div className="calendar-start">
-          <span>Start from</span>
-          <button type="button" className="secondary" onClick={() => change({ ...HARPTOS, year: calendar.year || HARPTOS.year, era: calendar.era || HARPTOS.era, weekdays: calendar.weekdays }, { keys: HARPTOS.entries.map((_, i) => i) })}>Harptos (Forgotten Realms)</button>
-          <button type="button" className="secondary" onClick={() => setEntries(Array.from({ length: 12 }, (_, i) => newMonth(i + 1)))}>Twelve months to name</button>
-          <button type="button" className="secondary" onClick={() => add(newMonth(1))}>One month at a time</button>
+          <span>{t('Start from')}</span>
+          <button type="button" className="secondary" onClick={() => change({ ...HARPTOS, year: calendar.year || HARPTOS.year, era: calendar.era || HARPTOS.era, weekdays: calendar.weekdays }, { keys: HARPTOS.entries.map((_, i) => i) })}>{t('Harptos (Forgotten Realms)')}</button>
+          <button type="button" className="secondary" onClick={() => setEntries(Array.from({ length: 12 }, (_, i) => newMonth(i + 1)))}>{t('Twelve months to name')}</button>
+          <button type="button" className="secondary" onClick={() => add(newMonth(1))}>{t('One month at a time')}</button>
         </div>
       )}
       <label>
-        Era
-        <input value={calendar.era} onChange={e => set({ era: e.target.value })} placeholder="After the Flood" />
+        {t('Era')}
+        <input value={calendar.era} onChange={e => set({ era: e.target.value })} placeholder={t('After the Flood')} />
       </label>
       <label>
-        Current year
+        {t('Current year')}
         <input value={calendar.year} onChange={e => set({ year: e.target.value })} placeholder="812" />
       </label>
       <label>
-        Weekdays, separated by commas
+        {t('Weekdays, separated by commas')}
         <input value={form.weekdays} onChange={e => change({ ...calendar, weekdays: splitWeekdays(e.target.value) }, { weekdays: e.target.value })} />
       </label>
       {calendar.entries.length > 0 && (
-        <ol className="calendar-entries" aria-label="Months and festivals, in order">
+        <ol className="calendar-entries" aria-label={t('Months and festivals, in order')}>
           {calendar.entries.map((e, i) => {
-            const label = e.name || (e.days === null ? 'festival' : 'month');
+            const label = e.name || (e.days === null ? t('festival') : t('month'));
             return (
               <li key={keys[i]} className={e.days === null ? 'festival' : undefined}>
-                <input aria-label={e.days === null ? 'Festival' : 'Month'} value={e.name} onChange={x => setEntry(i, { name: x.target.value })} />
-                <input aria-label={`Another name for ${label}`} value={e.also} placeholder="other name" onChange={x => setEntry(i, { also: x.target.value })} />
+                <input aria-label={e.days === null ? t('Festival') : t('Month')} value={e.name} onChange={x => setEntry(i, { name: x.target.value })} />
+                <input aria-label={t('Another name for {label}', { label })} value={e.also} placeholder={t('other name')} onChange={x => setEntry(i, { also: x.target.value })} />
                 {e.days === null ? (
                   <label className="calendar-number">
-                    festival, every <NumberInput value={e.every} max={100} label={`${label}: every how many years`} onChange={every => setEntry(i, { every })} /> y
+                    {t('festival, every')}{' '}<NumberInput value={e.every} max={100} label={t('{label}: every how many years', { label })} onChange={every => setEntry(i, { every })} /> {t('y##years')}
                   </label>
                 ) : (
                   <label className="calendar-number">
-                    <NumberInput value={e.days} max={400} label={`Days of ${label}`} onChange={days => setEntry(i, { days })} /> days
+                    <NumberInput value={e.days} max={400} label={t('Days of {label}', { label })} onChange={days => setEntry(i, { days })} />{' '}{t('days')}
                   </label>
                 )}
                 <span className="calendar-buttons">
-                  <button type="button" className="secondary" disabled={i === 0} onClick={x => move(i, -1, x.currentTarget)} aria-label={`Move ${label} up`}>↑</button>
-                  <button type="button" className="secondary" disabled={i === calendar.entries.length - 1} onClick={x => move(i, 1, x.currentTarget)} aria-label={`Move ${label} down`}>↓</button>
-                  <button type="button" className="secondary" onClick={() => setEntries(calendar.entries.filter((_, k) => k !== i), keys.filter((_, k) => k !== i))} aria-label={`Remove ${label}`}>✕</button>
+                  <button type="button" className="secondary" disabled={i === 0} onClick={x => move(i, -1, x.currentTarget)} aria-label={t('Move {label} up', { label })}>↑</button>
+                  <button type="button" className="secondary" disabled={i === calendar.entries.length - 1} onClick={x => move(i, 1, x.currentTarget)} aria-label={t('Move {label} down', { label })}>↓</button>
+                  <button type="button" className="secondary" onClick={() => setEntries(calendar.entries.filter((_, k) => k !== i), keys.filter((_, k) => k !== i))} aria-label={t('Remove {label}', { label })}>✕</button>
                 </span>
               </li>
             );
@@ -112,10 +114,10 @@ export default function CalendarForm({ draft, onChange }: { draft: string; onCha
         </ol>
       )}
       <div className="calendar-start">
-        <button type="button" className="secondary" onClick={() => add(newMonth(months + 1))}>+ Month</button>
-        <button type="button" className="secondary" onClick={() => add({ name: 'Festival', also: '', days: null, every: 1 })}>+ Festival day</button>
+        <button type="button" className="secondary" onClick={() => add(newMonth(months + 1))}>{t('+ Month')}</button>
+        <button type="button" className="secondary" onClick={() => add({ name: 'Festival', also: '', days: null, every: 1 })}>{t('+ Festival day')}</button>
       </div>
-      <p className="campaign-form-hint">Dates are written 812-Brumaio-3, or 812-Midwinter for a festival. Dates already written don&apos;t change.</p>
+      <p className="campaign-form-hint">{t('Dates are written 812-Brumaio-3, or 812-Midwinter for a festival. Dates already written don\'t change.')}</p>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { ParsedPlan, PLAN_HEADINGS } from '../../utils/plan-format';
 import type { Wiki } from '../useWiki';
 import WikiMarkdown, { WikiInline } from '../WikiMarkdown';
+import { useT } from '../../i18n/lang';
 
 interface PlanViewProps {
   plan: ParsedPlan;
@@ -16,6 +17,7 @@ interface PlanViewProps {
 const ORDER = [...PLAN_HEADINGS.filter(h => !['Characters', 'Strong start', 'Secrets and clues'].includes(h)), 'Characters'] as const;
 
 export default function PlanView({ plan, pending, locked, onTick, linkProps }: PlanViewProps) {
+  const t = useT();
   const clues = plan.clues.filter(c => c.mark !== 'discarded');
   const start = plan.sections['Strong start'].trim();
   const markdown = (body: string) => <WikiMarkdown body={body} title="" dmMode {...linkProps} />;
@@ -26,7 +28,7 @@ export default function PlanView({ plan, pending, locked, onTick, linkProps }: P
       <div className="plan-columns">
         {clues.length > 0 && (
           <section>
-            <h3>Secrets and clues · {clues.filter(c => c.mark === 'revealed').length}/{clues.length}</h3>
+            <h3>{t.x('Secrets and clues · {n}/{n2}', { n: clues.filter(c => c.mark === 'revealed').length, n2: clues.length })}</h3>
             {clues.map((clue, i) => (
               <div key={`${i}-${clue.text}`} className={`plan-clue${clue.mark === 'revealed' ? ' revealed' : ''}`}>
                 <input
@@ -43,7 +45,7 @@ export default function PlanView({ plan, pending, locked, onTick, linkProps }: P
         )}
         {ORDER.filter(h => plan.sections[h].trim()).map(h => (
           <section key={h}>
-            <h3>{h}</h3>
+            <h3>{t(h)}</h3>
             {markdown(plan.sections[h])}
           </section>
         ))}

@@ -13,6 +13,8 @@ import type { MapView } from '../utils/atlas';
 import { hasMaps } from '../utils/map-steps';
 import { briefFor } from '../utils/studio-prompts';
 import { StepWithDraft, StudioOverview, studioApi } from '../components/studio/api';
+import { useT } from '../i18n/lang';
+import { sourceTitle } from '../i18n/source-title';
 
 type Tab = 'steps' | 'chat' | 'draft';
 
@@ -27,6 +29,7 @@ const FILE_LABELS: Record<string, string> = {
 const ITEM_TITLES = { prepare: 'Prepare', interlude: 'Interlude', session: 'Plan' } as const;
 
 export default function StudioPage() {
+  const t = useT();
   const [overview, setOverview] = useState<StudioOverview | null>(null);
   const [current, setCurrent] = useState<number | null>(null);
   const [step, setStep] = useState<StepWithDraft | null>(null);
@@ -97,9 +100,9 @@ export default function StudioPage() {
     return (
       <main className="setup-screen">
         <div className="setup-card glass">
-          <h1>World Studio</h1>
-          <div className="setup-problem" role="alert">{error}</div>
-          <Link href="/">Back to the dashboard</Link>
+          <h1>{t('World Studio')}</h1>
+          <div className="setup-problem" role="alert">{t(error)}</div>
+          <Link href="/">{t('Back to the dashboard')}</Link>
         </div>
       </main>
     );
@@ -127,7 +130,7 @@ export default function StudioPage() {
       <DraftPanel
         key={step.n}
         step={step}
-        title={item ? `${ITEM_TITLES[item.kind]}: ${item.title}` : current === 0 ? info.title : `${info.position}. ${info.title}`}
+        title={item ? `${t(ITEM_TITLES[item.kind])}: ${item.kind === 'session' ? sourceTitle(t, item.title) : item.title}` : current === 0 ? t(info.title) : `${info.position}. ${t(info.title)}`}
         fileLabel={fileLabel}
         readOnly={readOnly}
         aiAvailable={overview.aiAvailable}
@@ -145,17 +148,17 @@ export default function StudioPage() {
   return (
     <div className={`studio tab-${tab}`}>
       <header className="studio-header glass">
-        <Link href="/" className="studio-back">← Dashboard</Link>
-        <h1>World Studio</h1>
+        <Link href="/" className="studio-back">{t('← Dashboard')}</Link>
+        <h1>{t('World Studio')}</h1>
         <Where />
         <span className="studio-model">
-          {overview.aiAvailable ? `AI: ${item ? overview.prepModel : overview.model}` : 'AI not available'}
+          {overview.aiAvailable ? t('AI: {model}', { model: item ? overview.prepModel : overview.model }) : t('AI not available')}
         </span>
       </header>
-      <nav className="studio-tabs glass" aria-label="Panels">
-        {(['steps', 'chat', 'draft'] as const).map(t => (
-          <button key={t} type="button" className={tab === t ? undefined : 'secondary'} aria-pressed={tab === t} onClick={() => setTab(t)}>
-            {t === 'steps' ? 'Steps' : t === 'chat' ? 'Chat' : 'Draft'}
+      <nav className="studio-tabs glass" aria-label={t('Panels')}>
+        {(['steps', 'chat', 'draft'] as const).map(id => (
+          <button key={id} type="button" className={tab === id ? undefined : 'secondary'} aria-pressed={tab === id} onClick={() => setTab(id)}>
+            {id === 'steps' ? t('Steps') : id === 'chat' ? t('Chat') : t('Draft')}
           </button>
         ))}
       </nav>
@@ -175,10 +178,10 @@ export default function StudioPage() {
       <div className="studio-col studio-col-chat glass">
         {withMaps && (
           <div className="studio-map-switch">
-            <button type="button" className={column === 'chat' ? undefined : 'secondary'} aria-pressed={column === 'chat'} onClick={() => setColumn('chat')}>Chat</button>
+            <button type="button" className={column === 'chat' ? undefined : 'secondary'} aria-pressed={column === 'chat'} onClick={() => setColumn('chat')}>{t('Chat')}</button>
             <label className={column === 'map' ? 'studio-map-pick on' : 'studio-map-pick'}>
               <select
-                aria-label="Map"
+                aria-label={t('Map')}
                 value={column === 'map' ? mapId ?? 'new' : ''}
                 onFocus={() => setColumn('map')}
                 onChange={e => {
@@ -187,9 +190,9 @@ export default function StudioPage() {
                 }}
                 onClick={() => setColumn('map')}
               >
-                {column !== 'map' && <option value="">Map{maps.length ? ` (${maps.length})` : ''}</option>}
-                {maps.map(m => <option key={m.id} value={m.id}>Map: {m.name}</option>)}
-                <option value="new">+ Map</option>
+                {column !== 'map' && <option value="">{t('Map')}{maps.length ? ` (${maps.length})` : ''}</option>}
+                {maps.map(m => <option key={m.id} value={m.id}>{t.x('Map: {name}', { name: m.name })}</option>)}
+                <option value="new">{t('+ Map')}</option>
               </select>
             </label>
           </div>
@@ -197,11 +200,11 @@ export default function StudioPage() {
         {withMaps && column === 'map' ? (
           <StudioMap step={current} aiAvailable={overview.aiAvailable} stamp={refreshes} selected={mapId} onSelect={setMapId} onMaps={onMaps} />
         ) : readOnly ? (
-          <p className="studio-nochat">{closed ? 'This world is already in its wiki. To add to it or correct it, use + Prepare.' : item?.status === 'played' ? 'This session has been played, so its plan is read-only.' : 'The agent already ingested this file, so it is read-only here. To add more, start a new preparation or interlude.'}</p>
+          <p className="studio-nochat">{closed ? t('This world is already in its wiki. To add to it or correct it, use + Prepare.') : item?.status === 'played' ? t('This session has been played, so its plan is read-only.') : t('The agent already ingested this file, so it is read-only here. To add more, start a new preparation or interlude.')}</p>
         ) : step && info.kind !== 'srd' ? (
           <StudioChat step={step} aiAvailable={overview.aiAvailable} published={overview.published} questions={briefFor(info.n, item?.kind ?? null, overview.world, overview.inWorld)?.questions ?? []} onChanged={() => refresh()} onOpenStep={select} />
         ) : (
-          <p className="studio-nochat">{info.kind === 'srd' ? 'This step needs no chat: choose on the right.' : ''}</p>
+          <p className="studio-nochat">{info.kind === 'srd' ? t('This step needs no chat: choose on the right.') : ''}</p>
         )}
       </div>
       <div className="studio-col studio-col-draft glass">{right}</div>

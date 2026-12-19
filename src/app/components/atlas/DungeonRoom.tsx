@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import type { PageLine } from '../../utils/dungeon/lines';
-import { DungeonPlan, DungeonPlay, roomsOf } from '../../utils/dungeon/plan';
+import { DungeonPlan, DungeonPlay, roomsOf, wayName } from '../../utils/dungeon/plan';
 import { isApart, PlayChange } from '../../utils/dungeon/play';
 import { LinkProps, WikiInline } from '../WikiMarkdown';
 import { atlasApi } from './api';
+import { useT } from '../../i18n/lang';
 
 interface DungeonRoomProps {
   // The dungeon's map, and its page
@@ -30,6 +31,7 @@ const word = (kind: string) => kind.replace(/-/g, ' ');
 
 // At the table: what the dungeon's page says about the room clicked, and what the party did
 export default function DungeonRoom({ mapId, page, plan, play, room, busy, links, titleOf, onPlay, onOpenPage, onClose }: DungeonRoomProps) {
+  const t = useT();
   const [lines, setLines] = useState<{ room: string; lines: PageLine[]; page: string | null; error: string } | null>(null);
   const r = roomsOf(plan).find(q => q.id === room);
 
@@ -52,7 +54,7 @@ export default function DungeonRoom({ mapId, page, plan, play, room, busy, links
   const apart = isApart(play, plan, r.id);
   const nameOf = (id: string) => {
     const q = roomsOf(plan).find(x => x.id === id);
-    return q ? q.name || word(q.kind) : id;
+    return q ? q.name || t(word(q.kind)) : id;
   };
   const shown = lines?.room === room ? lines : null;
   // Under each heading, in the page's order
@@ -65,55 +67,55 @@ export default function DungeonRoom({ mapId, page, plan, play, room, busy, links
 
   return (
     <div className="atlas-edit">
-      <h2>{r.name || word(r.kind)}</h2>
+      <h2>{r.name || t(word(r.kind))}</h2>
       <p className="atlas-hint">
-        {word(r.kind)}
-        {r.secret ? ' · secret' : ''}
-        {explored ? ' · explored' : ''}
-        {known ? ' · players know its name' : ''}
+        {t(word(r.kind))}
+        {r.secret ? ` ${t('· secret')}` : ''}
+        {explored ? ` ${t('· explored')}` : ''}
+        {known ? ` ${t('· players know its name')}` : ''}
       </p>
       <div className="atlas-actions">
         {!explored && (
-          <button type="button" disabled={busy} title="Marks it explored and shows players the new picture" onClick={() => onPlay({ what: 'explored', id: r.id, on: true }, true)}>
-            Explore and show
+          <button type="button" disabled={busy} title={t('Marks it explored and shows players the new picture')} onClick={() => onPlay({ what: 'explored', id: r.id, on: true }, true)}>
+            {t('Explore and show')}
           </button>
         )}
         <button type="button" className="secondary" disabled={busy} aria-pressed={explored} onClick={() => onPlay({ what: 'explored', id: r.id, on: !explored }, false)}>
-          Explored
+          {t('Explored')}
         </button>
         {r.name && (
           <button type="button" className="secondary" disabled={busy} aria-pressed={known} onClick={() => onPlay({ what: 'known', id: r.id, on: !known }, false)}>
-            Name known
+            {t('Name known')}
           </button>
         )}
         {r.secret && (
           <button type="button" className="secondary" disabled={busy} aria-pressed={found} onClick={() => onPlay({ what: 'found', id: r.id, on: !found }, false)}>
-            Found
+            {t('Found')}
           </button>
         )}
       </div>
       {secretWays.length > 0 && (
         <>
-          <h3>Secret ways</h3>
+          <h3>{t('Secret ways')}</h3>
           <ul className="land-notes">
             {secretWays.map(w => (
               <li key={w.id}>
                 <label className="atlas-check">
                   <input type="checkbox" disabled={busy} checked={play.found.includes(w.id)} onChange={e => onPlay({ what: 'found', id: w.id, on: e.target.checked }, false)} />
-                  {w.kind} to {nameOf(w.from === r.id ? w.to : w.from)}: found
+                  {t.x('{kind} to {name}: found', { kind: t(wayName(plan.style, w.kind)), name: nameOf(w.from === r.id ? w.to : w.from) })}
                 </label>
               </li>
             ))}
           </ul>
-          {apart && <p className="atlas-hint">Players see this room apart from the others: tick the way the party came by.</p>}
+          {apart && <p className="atlas-hint">{t('Players see this room apart from the others: tick the way the party came by.')}</p>}
         </>
       )}
 
-      <h3>On the page</h3>
+      <h3>{t('On the page')}</h3>
       {!shown ? (
-        <p className="atlas-hint">Reading the page…</p>
+        <p className="atlas-hint">{t('Reading the page…')}</p>
       ) : shown.error ? (
-        <p className="studio-error" role="alert">{shown.error}</p>
+        <p className="studio-error" role="alert">{t(shown.error)}</p>
       ) : groups.length ? (
         <div className="dungeon-lines">
           {groups.map((g, i) => (
@@ -126,12 +128,12 @@ export default function DungeonRoom({ mapId, page, plan, play, room, busy, links
           ))}
         </div>
       ) : (
-        <p className="atlas-hint">The page says nothing about this room{r.name ? ` (no line names “${r.name}”)` : ': give it a name the page uses'}.</p>
+        <p className="atlas-hint">{t.x('The page says nothing about this room{why}.', { why: r.name ? ` ${t('(no line names “{name}”)', { name: r.name })}` : t(': give it a name the page uses') })}</p>
       )}
       <div className="atlas-actions">
-        {shown?.page && <button type="button" className="secondary" onClick={() => onOpenPage(shown.page!)}>Open {titleOf(shown.page)}</button>}
-        {page && <button type="button" className="secondary" onClick={() => onOpenPage(page.page)}>Open {page.title}</button>}
-        <button type="button" className="secondary" onClick={onClose}>Close</button>
+        {shown?.page && <button type="button" className="secondary" onClick={() => onOpenPage(shown.page!)}>{t.x('Open {title}', { title: titleOf(shown.page) })}</button>}
+        {page && <button type="button" className="secondary" onClick={() => onOpenPage(page.page)}>{t.x('Open {title}', { title: page.title })}</button>}
+        <button type="button" className="secondary" onClick={onClose}>{t('Close')}</button>
       </div>
     </div>
   );

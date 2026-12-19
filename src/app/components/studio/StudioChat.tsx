@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import ChatText from '../ChatText';
 import { Inconsistency, StepWithDraft, studioApi } from './api';
+import { useT } from '../../i18n/lang';
 
 interface StudioChatProps {
   step: StepWithDraft;
@@ -33,6 +34,7 @@ function bubblesOf(step: StepWithDraft): Bubble[] {
 }
 
 export default function StudioChat({ step, aiAvailable, published, questions, onChanged, onOpenStep }: StudioChatProps) {
+  const t = useT();
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState<Bubble[]>([]);
   const [busy, setBusy] = useState(false);
@@ -49,11 +51,10 @@ export default function StudioChat({ step, aiAvailable, published, questions, on
 
   if (!aiAvailable) {
     return (
-      <section className="studio-chat studio-chat-off" aria-label="Chat">
-        <h2>AI partner</h2>
+      <section className="studio-chat studio-chat-off" aria-label={t('Chat')}>
+        <h2>{t('AI partner')}</h2>
         <p>
-          The AI isn&apos;t available. Set <code>ANTHROPIC_API_KEY</code> in <code>.env.local</code> or run{' '}
-          <code>ant auth login</code>, then reload. You can still write the draft by hand and approve it.
+          {t.x('The AI isn\'t available. Set {code} in {code2} or run {code3}, then reload. You can still write the draft by hand and approve it.', { code: <code>ANTHROPIC_API_KEY</code>, code2: <code>.env.local</code>, code3: <code>ant auth login</code> })}
         </p>
       </section>
     );
@@ -100,18 +101,18 @@ export default function StudioChat({ step, aiAvailable, published, questions, on
   const open = step.inconsistencies.filter(i => i.status === 'open');
 
   const clear = async () => {
-    if (!window.confirm('Clear this step\'s conversation? The draft, proposals and issues stay.')) return;
+    if (!window.confirm(t('Clear this step\'s conversation? The draft, proposals and issues stay.'))) return;
     await studioApi.update(step.n, { clearMessages: true });
     onChanged();
   };
 
   return (
-    <section className="studio-chat" aria-label="Chat">
+    <section className="studio-chat" aria-label={t('Chat')}>
       <div className="studio-messages" aria-live="polite">
         {step.messages.length === 0 && !pending.length && questions.length > 0 && (
           <div className="studio-hint">
-            <p>Write what you have in mind, in your own language. To get started:</p>
-            <ul>{questions.map(q => <li key={q}>{q}</li>)}</ul>
+            <p>{t('Write what you have in mind, in your own language. To get started:')}</p>
+            <ul>{questions.map(q => <li key={q}>{t(q)}</li>)}</ul>
           </div>
         )}
         {[...bubblesOf(step), ...pending].map((b, i) => (
@@ -119,25 +120,25 @@ export default function StudioChat({ step, aiAvailable, published, questions, on
             {b.who === 'ai' && b.text ? <ChatText text={b.text} /> : b.text || (busy ? '…' : '')}
           </div>
         ))}
-        {reads.length > 0 && <p className="studio-reads">Read: {reads.join(', ')}</p>}
+        {reads.length > 0 && <p className="studio-reads">{t.x('Read: {pages}', { pages: reads.map(r => t(r)).join(', ') })}</p>}
         {open.map(issue => (
           <div key={issue.id} className={`studio-issue ${issue.severity}`} role="alert">
-            <strong>{issue.severity === 'warning' ? 'To check' : 'Inconsistency'}</strong> · <code>{issue.file}</code>
+            <strong>{issue.severity === 'warning' ? t('To check') : t('Inconsistency')}</strong> · <code>{issue.file}</code>
             <p>{issue.problem}</p>
             {issue.quote && <blockquote>{issue.quote}</blockquote>}
-            <p className="studio-issue-fix">Proposed fix: {issue.proposedFix}</p>
+            <p className="studio-issue-fix">{t.x('Proposed fix: {proposedFix}', { proposedFix: issue.proposedFix })}</p>
             <div className="studio-issue-actions">
-              <button type="button" onClick={() => resolve(issue, 'here')}>Fix here</button>
-              <button type="button" className="secondary" onClick={() => resolve(issue, 'other')}>Fix the other file</button>
+              <button type="button" onClick={() => resolve(issue, 'here')}>{t('Fix here')}</button>
+              <button type="button" className="secondary" onClick={() => resolve(issue, 'other')}>{t('Fix the other file')}</button>
               {issue.severity === 'warning' && published ? (
-                <button type="button" className="secondary" onClick={() => resolve(issue, 'deviation')}>Keep as deviation</button>
+                <button type="button" className="secondary" onClick={() => resolve(issue, 'deviation')}>{t('Keep as deviation')}</button>
               ) : (
-                <button type="button" className="secondary" onClick={() => resolve(issue, 'keep')}>Keep</button>
+                <button type="button" className="secondary" onClick={() => resolve(issue, 'keep')}>{t('Keep')}</button>
               )}
             </div>
           </div>
         ))}
-        {error && <div className="studio-error" role="alert">{error}</div>}
+        {error && <div className="studio-error" role="alert">{t(error)}</div>}
         <div ref={endRef} />
       </div>
       <form className="studio-send" onSubmit={send}>
@@ -147,15 +148,15 @@ export default function StudioChat({ step, aiAvailable, published, questions, on
           onKeyDown={e => {
             if (e.key === 'Enter' && !e.shiftKey) send(e);
           }}
-          placeholder="Tell the AI what you have in mind…"
-          aria-label="Message"
+          placeholder={t('Tell the AI what you have in mind…')}
+          aria-label={t('Message')}
           rows={3}
           disabled={busy}
         />
         <div className="studio-send-actions">
-          <button type="submit" disabled={busy || !message.trim()}>{busy ? 'Thinking…' : 'Send'}</button>
+          <button type="submit" disabled={busy || !message.trim()}>{busy ? t('Thinking…') : t('Send')}</button>
           {step.messages.length > 0 && (
-            <button type="button" className="secondary" onClick={clear} disabled={busy}>Clear conversation</button>
+            <button type="button" className="secondary" onClick={clear} disabled={busy}>{t('Clear conversation')}</button>
           )}
         </div>
       </form>

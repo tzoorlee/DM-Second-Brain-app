@@ -69,7 +69,10 @@ export function addPlace(g: Geography, page: string, type?: string): Geography {
 }
 
 // What the editor calls a place with no page: "Inn (no page)"
-export const noPage = (kind: string) => `${kind === 'none' ? 'Place' : kind[0].toUpperCase() + kind.slice(1).replace(/-/g, ' ')} (no page)`;
+export const noPage = (t: (text: string, values?: Record<string, string>) => string, kind: string) => {
+  const what = t(kind === 'none' ? 'place' : kind.replace(/-/g, ' '));
+  return t('{place} (no page)', { place: what[0].toUpperCase() + what.slice(1) });
+};
 
 // A place with no wiki page yet: an inn on the road, a village with no name
 export function addAnonymousPlace(g: Geography, mark: Mark): Geography {

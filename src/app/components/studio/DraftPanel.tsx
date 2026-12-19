@@ -10,6 +10,7 @@ import BriefPanel from './BriefPanel';
 import CalendarForm from './CalendarForm';
 import { playersText } from './pitch';
 import RulesChecklist from './RulesChecklist';
+import { useT } from '../../i18n/lang';
 
 interface DraftPanelProps {
   step: StepWithDraft;
@@ -32,6 +33,7 @@ interface DraftPanelProps {
 // The page remounts this panel (key) when the step changes; within a step the
 // panel keeps its own text and takes the server's draft after an accepted proposal
 export default function DraftPanel({ step, title, fileLabel, readOnly = false, ingestCommand, plan, aiAvailable, isWorld, inWorld, dateNames, onOpenItem, onChanged }: DraftPanelProps) {
+  const t = useT();
   // Written preparations and interludes can be ingested in the app
   const ingestId = idForItemFile(fileLabel);
   const [text, setText] = useState(step.draft);
@@ -109,9 +111,9 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
         setBase(fresh.draftBase);
       }
       if (res.issues?.length && !res.written) {
-        setResult({ kind: 'issues', message: `${res.notice ? `${res.notice} ` : ''}${res.issues.length} inconsistenc${res.issues.length === 1 ? 'y' : 'ies'} found: see the chat. Fix them, or ${plan ? 'save' : 'approve'} anyway.` });
+        setResult({ kind: 'issues', message: [res.notice && t(res.notice), t.n(res.issues.length, '{n} inconsistency found: see the chat.', '{n} inconsistencies found: see the chat.'), plan ? t('Fix them, or save anyway.') : t('Fix them, or approve anyway.')].filter(Boolean).join(' ') });
       } else {
-        setResult({ kind: 'ok', message: [res.written?.length ? `Saved: ${res.written.join(', ')}` : 'Step approved.', res.issues?.length && `${res.issues.length} to check in the chat.`, res.notice].filter(Boolean).join(' ') });
+        setResult({ kind: 'ok', message: [res.written?.length ? t('Saved: {files}', { files: res.written.join(', ') }) : t('Step approved.'), res.issues?.length && t('{n} to check in the chat.', { n: res.issues.length }), res.notice && t(res.notice)].filter(Boolean).join(' ') });
       }
     } catch (err) {
       setResult({ kind: 'error', message: (err as Error).message });
@@ -134,7 +136,7 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
   const pending = step.proposals.filter(p => p.status === 'pending');
 
   return (
-    <section className="studio-draft" aria-label="Draft">
+    <section className="studio-draft" aria-label={t('Draft')}>
       <header className="studio-draft-header">
         <h2>{title}</h2>
         <span className="studio-draft-file">{fileLabel}</span>
@@ -149,10 +151,10 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
       {pending.map(p => (
         <div key={p.id} className="studio-proposal">
           <div className="studio-proposal-head">
-            <strong>Proposed: {p.section}</strong>
+            <strong>{t.x('Proposed: {section}', { section: p.section })}</strong>
             <span>
-              <button type="button" onClick={() => decide(p.id, 'accepted')} aria-label={`Accept the proposal for ${p.section}`}>✓</button>
-              <button type="button" className="secondary" onClick={() => decide(p.id, 'rejected')} aria-label={`Reject the proposal for ${p.section}`}>✗</button>
+              <button type="button" onClick={() => decide(p.id, 'accepted')} aria-label={t('Accept the proposal for {section}', { section: p.section })}>✓</button>
+              <button type="button" className="secondary" onClick={() => decide(p.id, 'rejected')} aria-label={t('Reject the proposal for {section}', { section: p.section })}>✗</button>
             </span>
           </div>
           <p className="studio-proposal-reason">{p.reason}</p>
@@ -165,40 +167,40 @@ export default function DraftPanel({ step, title, fileLabel, readOnly = false, i
         value={text}
         onChange={e => edit(e.target.value)}
         onBlur={saveOnBlur}
-        aria-label="Draft text"
+        aria-label={t('Draft text')}
         readOnly={readOnly}
         spellCheck
       />
 
       {step.n === 10 && (
         <div className="studio-approve">
-          {copied && <p className="studio-result ok" role="status">{copied}</p>}
-          <button type="button" className="secondary" onClick={copyForPlayers} disabled={!playersText(text)}>Copy for the players</button>
+          {copied && <p className="studio-result ok" role="status">{t(copied)}</p>}
+          <button type="button" className="secondary" onClick={copyForPlayers} disabled={!playersText(text)}>{t('Copy for the players')}</button>
         </div>
       )}
 
-      {behind && <p className="studio-unsaved" role="status">Changes not at the table yet: press Save plan.</p>}
-      {plan === 'written' && !behind && <Link href="/table" className="studio-ingest-link">Open at the table →</Link>}
+      {behind && <p className="studio-unsaved" role="status">{t('Changes not at the table yet: press Save plan.')}</p>}
+      {plan === 'written' && !behind && <Link href="/table" className="studio-ingest-link">{t('Open at the table →')}</Link>}
 
       {ingestCommand && (
         <div className="studio-ingest">
-          <p>{readOnly ? 'Ingested by the agent.' : ingestId ? 'Written. Turn it into wiki pages:' : 'Written. To turn it into wiki pages, run:'}</p>
+          <p>{readOnly ? t('Ingested by the agent.') : ingestId ? t('Written. Turn it into wiki pages:') : t('Written. To turn it into wiki pages, run:')}</p>
           {!readOnly && ingestId && (
-            <p><Link href={`/ingest?source=${ingestId}`} className="studio-ingest-link">Ingest it now →</Link> or run:</p>
+            <p>{t.x('{link} or run:', { link: <Link href={`/ingest?source=${ingestId}`} className="studio-ingest-link">{t('Ingest it now →')}</Link> })}</p>
           )}
           {!readOnly && <pre className="studio-command">{ingestCommand}</pre>}
         </div>
       )}
 
       {!readOnly && <div className="studio-approve">
-        {result && <p className={`studio-result ${result.kind}`} role="status">{result.message}</p>}
+        {result && <p className={`studio-result ${result.kind}`} role="status">{t(result.message)}</p>}
         {(result?.kind === 'issues' || result?.kind === 'error') && (
           <button type="button" className="secondary" onClick={() => approve(true)} disabled={busy}>
-            {`${plan ? 'Save' : 'Approve'} ${result.kind === 'issues' ? 'anyway' : 'without the check'}`}
+            {result.kind === 'issues' ? (plan ? t('Save anyway') : t('Approve anyway')) : plan ? t('Save without the check') : t('Approve without the check')}
           </button>
         )}
         <button type="button" onClick={() => approve(false)} disabled={busy}>
-          {busy ? 'Checking…' : step.status === 'approved' && !dirty && !behind ? (plan ? 'Save again' : 'Approve again') : plan ? 'Save plan' : 'Approve step'}
+          {busy ? t('Checking…') : step.status === 'approved' && !dirty && !behind ? (plan ? t('Save again') : t('Approve again')) : plan ? t('Save plan') : t('Approve step')}
         </button>
       </div>}
     </section>

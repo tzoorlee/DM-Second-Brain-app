@@ -1,6 +1,8 @@
 'use client';
 
 import { SourceInfo } from './api';
+import { useT } from '../../i18n/lang';
+import { sourceTitle } from '../../i18n/source-title';
 
 const MARKS: Record<SourceInfo['status'], string> = { 'not-ingested': '○', 'in-progress': '◐', ingested: '✓', 'invalid-name': '!' };
 const LABELS: Record<SourceInfo['status'], string> = {
@@ -17,6 +19,7 @@ interface SourceListProps {
 }
 
 function Group({ title, sources, current, onSelect, empty }: SourceListProps & { title: string; empty: string }) {
+  const t = useT();
   return (
     <>
       <h2>{title}</h2>
@@ -35,8 +38,8 @@ function Group({ title, sources, current, onSelect, empty }: SourceListProps & {
               >
                 <span className="studio-step-mark" aria-hidden="true">{MARKS[s.status]}</span>
                 <span className="studio-step-title">
-                  {s.title}
-                  <span className="studio-step-usage">{s.status === 'invalid-name' ? s.note : LABELS[s.status]}</span>
+                  {sourceTitle(t, s.title)}
+                  <span className="studio-step-usage">{s.status === 'invalid-name' ? t(s.note ?? '') : t(LABELS[s.status])}</span>
                 </span>
               </button>
             </li>
@@ -49,30 +52,31 @@ function Group({ title, sources, current, onSelect, empty }: SourceListProps & {
 
 // Sessions, interludes and design material, each its own queue
 export default function SourceList({ sources, current, onSelect }: SourceListProps) {
+  const t = useT();
   const facts = sources.filter(s => s.kind === 'facts');
   return (
-    <nav className="studio-steps" aria-label="What to ingest">
-      {facts.length > 0 && <Group title="Facts of the world" sources={facts} current={current} onSelect={onSelect} empty="" />}
+    <nav className="studio-steps" aria-label={t('What to ingest')}>
+      {facts.length > 0 && <Group title={t('Facts of the world')} sources={facts} current={current} onSelect={onSelect} empty="" />}
       <Group
-        title="Sessions"
+        title={t('Sessions')}
         sources={sources.filter(s => s.kind === 'session')}
         current={current}
         onSelect={onSelect}
-        empty="No recaps in raw/sessions/ yet. Save one from the dashboard."
+        empty={t('No recaps in raw/sessions/ yet. Save one from the dashboard.')}
       />
       <Group
-        title="Interludes"
+        title={t('Interludes')}
         sources={sources.filter(s => s.kind === 'interlude')}
         current={current}
         onSelect={onSelect}
-        empty="No interludes yet. Write them in the World Studio."
+        empty={t('No interludes yet. Write them in the World Studio.')}
       />
       <Group
-        title="Design"
+        title={t('Design')}
         sources={sources.filter(s => s.kind.startsWith('design'))}
         current={current}
         onSelect={onSelect}
-        empty="No design files in raw/worldbuilding/ yet. Write them in the World Studio."
+        empty={t('No design files in raw/worldbuilding/ yet. Write them in the World Studio.')}
       />
     </nav>
   );

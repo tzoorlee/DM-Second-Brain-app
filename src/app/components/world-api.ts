@@ -34,5 +34,3 @@ export const factsApi = {
   // The id of the world the open campaign is set in
   world: async (): Promise<string> => (await (await fetch('/api/campaigns', { cache: 'no-store' })).json()).active.world,
 };
-
-export const countOf = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

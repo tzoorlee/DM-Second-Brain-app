@@ -13,6 +13,7 @@ import HistoryPanel from './HistoryPanel';
 import { missingPlaces, pagesToPin, slugOf } from './geometry';
 import MapForm from './MapForm';
 import { PARTY, Point } from './MapView';
+import { useT } from '../../i18n/lang';
 
 interface EditPanelProps {
   map: MapView;
@@ -41,6 +42,7 @@ interface EditPanelProps {
 
 // Pins and settings of the open map, in DM view only
 export default function EditPanel({ map, party, entities, busy, selected, placing, point, onPick, onChange, onImage, onLand, onCity, onInterior, onDungeon, onFix, viewing, onView }: EditPanelProps) {
+  const t = useT();
   const [query, setQuery] = useState('');
   const [deleting, setDeleting] = useState(false);
 
@@ -74,84 +76,84 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
       <HistoryPanel map={map} busy={busy} viewing={viewing} onView={onView} onChange={onChange} />
       {map.region && (
         <>
-          {!locked && <button type="button" disabled={busy} onClick={() => onLand('edit')}>Edit the land</button>}
-          {!locked && <p className="atlas-hint">Move coasts and roads, or add what is new in the wiki.</p>}
+          {!locked && <button type="button" disabled={busy} onClick={() => onLand('edit')}>{t('Edit the land')}</button>}
+          {!locked && <p className="atlas-hint">{t('Move coasts and roads, or add what is new in the wiki.')}</p>}
           {map.region.old ? (
             <div className="atlas-chosen">
-              <span>{map.region.outdated ? 'The players’ picture is out of date: what they know has changed. Once redrawn, with the new look, show it to them again' : 'Drawn with an earlier look. Redraw it when you like'}{locked && !map.correctable ? ': the old picture stays in History' : ''}.</span>
-              <button type="button" disabled={busy} onClick={() => onLand('redraw')}>{busy ? 'Working…' : 'Redraw'}</button>
+              <span>{map.region.outdated ? t('The players’ picture is out of date: what they know has changed. Once redrawn, with the new look, show it to them again') : t('Drawn with an earlier look. Redraw it when you like')}{locked && !map.correctable ? t(': the old picture stays in History') : ''}.</span>
+              <button type="button" disabled={busy} onClick={() => onLand('redraw')}>{busy ? t('Working…') : t('Redraw')}</button>
             </div>
           ) : map.region.outdated && (
             <div className="atlas-chosen">
-              <span>The players&apos; picture is out of date: what they know has changed. Once redrawn, show it to them again.</span>
-              <button type="button" disabled={busy} onClick={() => onLand('redraw')}>{busy ? 'Working…' : 'Redraw it'}</button>
+              <span>{t('The players\' picture is out of date: what they know has changed. Once redrawn, show it to them again.')}</span>
+              <button type="button" disabled={busy} onClick={() => onLand('redraw')}>{busy ? t('Working…') : t('Redraw it')}</button>
             </div>
           )}
         </>
       )}
       {map.city && (
         <>
-          {!locked && <button type="button" disabled={busy} onClick={() => onCity('edit')}>Edit the city</button>}
-          {!locked && <p className="atlas-hint">Move the square, districts, gates and places; name what players know.</p>}
+          {!locked && <button type="button" disabled={busy} onClick={() => onCity('edit')}>{t('Edit the city')}</button>}
+          {!locked && <p className="atlas-hint">{t('Move the square, districts, gates and places; name what players know.')}</p>}
           {map.city.old ? (
             <div className="atlas-chosen">
-              <span>{map.city.outdated ? 'The players’ picture is out of date: what they know has changed. Once redrawn, with the new look, show it to them again' : 'Drawn with an earlier look. Redraw it when you like'}{locked && !map.correctable ? ': the old picture stays in History' : ''}.</span>
-              <button type="button" disabled={busy} onClick={() => onCity('redraw')}>{busy ? 'Working…' : 'Redraw'}</button>
+              <span>{map.city.outdated ? t('The players’ picture is out of date: what they know has changed. Once redrawn, with the new look, show it to them again') : t('Drawn with an earlier look. Redraw it when you like')}{locked && !map.correctable ? t(': the old picture stays in History') : ''}.</span>
+              <button type="button" disabled={busy} onClick={() => onCity('redraw')}>{busy ? t('Working…') : t('Redraw')}</button>
             </div>
           ) : map.city.outdated && (
             <div className="atlas-chosen">
-              <span>The players&apos; picture is out of date: what they know has changed. Once redrawn, show it to them again.</span>
-              <button type="button" disabled={busy} onClick={() => onCity('redraw')}>{busy ? 'Working…' : 'Redraw it'}</button>
+              <span>{t('The players\' picture is out of date: what they know has changed. Once redrawn, show it to them again.')}</span>
+              <button type="button" disabled={busy} onClick={() => onCity('redraw')}>{busy ? t('Working…') : t('Redraw it')}</button>
             </div>
           )}
           {map.city.unplanned.length > 0 && (
             <p className="atlas-hint">
-              Not on the city&apos;s plan, so where the old picture had them: {map.city.unplanned.map(page => map.pins.find(p => p.page === page)?.title ?? page).join(', ')}. Move them, or add them in the city.
+              {t.x('Not on the city\'s plan, so where the old picture had them: {names}. Move them, or add them in the city.', { names: map.city.unplanned.map(page => map.pins.find(p => p.page === page)?.title ?? page).join(', ') })}
             </p>
           )}
         </>
       )}
       {map.interior && (
         <>
-          {!locked && <button type="button" disabled={busy} onClick={() => onInterior('edit')}>Edit the building</button>}
-          {!locked && <p className="atlas-hint">Move rooms, add floors; name the rooms players know.</p>}
+          {!locked && <button type="button" disabled={busy} onClick={() => onInterior('edit')}>{t('Edit the building')}</button>}
+          {!locked && <p className="atlas-hint">{t('Move rooms, add floors; name the rooms players know.')}</p>}
           {map.interior.old ? (
             <div className="atlas-chosen">
-              <span>{map.interior.outdated ? 'The players’ picture is out of date: what they know has changed. Once redrawn, with the new look, show it to them again' : 'Drawn with an earlier look. Redraw it when you like'}{locked && !map.correctable ? ': the old picture stays in History' : ''}.</span>
-              <button type="button" disabled={busy} onClick={() => onInterior('redraw')}>{busy ? 'Working…' : 'Redraw'}</button>
+              <span>{map.interior.outdated ? t('The players’ picture is out of date: what they know has changed. Once redrawn, with the new look, show it to them again') : t('Drawn with an earlier look. Redraw it when you like')}{locked && !map.correctable ? t(': the old picture stays in History') : ''}.</span>
+              <button type="button" disabled={busy} onClick={() => onInterior('redraw')}>{busy ? t('Working…') : t('Redraw')}</button>
             </div>
           ) : map.interior.outdated && (
             <div className="atlas-chosen">
-              <span>The players&apos; picture is out of date: what they know has changed. Once redrawn, show it to them again.</span>
-              <button type="button" disabled={busy} onClick={() => onInterior('redraw')}>{busy ? 'Working…' : 'Redraw it'}</button>
+              <span>{t('The players\' picture is out of date: what they know has changed. Once redrawn, show it to them again.')}</span>
+              <button type="button" disabled={busy} onClick={() => onInterior('redraw')}>{busy ? t('Working…') : t('Redraw it')}</button>
             </div>
           )}
           {map.interior.unplanned.length > 0 && (
             <p className="atlas-hint">
-              Not in a room of the building, so where the old picture had them: {map.interior.unplanned.map(page => map.pins.find(p => p.page === page)?.title ?? page).join(', ')}. Move them, or give them a room.
+              {t.x('Not in a room of the building, so where the old picture had them: {names}. Move them, or give them a room.', { names: map.interior.unplanned.map(page => map.pins.find(p => p.page === page)?.title ?? page).join(', ') })}
             </p>
           )}
         </>
       )}
       {map.dungeon && (
         <>
-          {!locked && <button type="button" disabled={busy} onClick={() => onDungeon('edit')}>Edit the dungeon</button>}
-          {!locked && <p className="atlas-hint">Move rooms, add ways and levels. At the table, click Done and then a room: what the party found is marked there, also on a locked map.</p>}
-          <p className="atlas-hint">Explored: {map.dungeon.explored} of {map.dungeon.rooms} rooms.</p>
+          {!locked && <button type="button" disabled={busy} onClick={() => onDungeon('edit')}>{t('Edit the dungeon')}</button>}
+          {!locked && <p className="atlas-hint">{t('Move rooms, add ways and levels. At the table, click Done and then a room: what the party found is marked there, also on a locked map.')}</p>}
+          <p className="atlas-hint">{t.x('Explored: {explored} of {rooms} rooms.', { explored: map.dungeon.explored, rooms: map.dungeon.rooms })}</p>
           {map.dungeon.old ? (
             <div className="atlas-chosen">
-              <span>Drawn with an earlier look. Redraw it to use it at the table: what the party found is kept{locked && !map.correctable ? ', and the old picture stays in History' : ''}.</span>
-              <button type="button" disabled={busy} onClick={() => onDungeon('redraw')}>{busy ? 'Working…' : 'Redraw'}</button>
+              <span>{t.x('Drawn with an earlier look. Redraw it to use it at the table: what the party found is kept{more}.', { more: locked && !map.correctable ? t(', and the old picture stays in History') : '' })}</span>
+              <button type="button" disabled={busy} onClick={() => onDungeon('redraw')}>{busy ? t('Working…') : t('Redraw')}</button>
             </div>
           ) : map.dungeon.outdated && (
             <div className="atlas-chosen">
-              <span>The players&apos; picture is out of date. Once redrawn, show it to them again.</span>
-              <button type="button" disabled={busy} onClick={() => onDungeon('redraw')}>{busy ? 'Working…' : 'Redraw it'}</button>
+              <span>{t('The players\' picture is out of date. Once redrawn, show it to them again.')}</span>
+              <button type="button" disabled={busy} onClick={() => onDungeon('redraw')}>{busy ? t('Working…') : t('Redraw it')}</button>
             </div>
           )}
           {map.dungeon.unplanned.length > 0 && (
             <p className="atlas-hint">
-              Not in a room of the dungeon, so where the old picture had them: {map.dungeon.unplanned.map(page => map.pins.find(p => p.page === page)?.title ?? page).join(', ')}. Move them, or give them a room.
+              {t.x('Not in a room of the dungeon, so where the old picture had them: {names}. Move them, or give them a room.', { names: map.dungeon.unplanned.map(page => map.pins.find(p => p.page === page)?.title ?? page).join(', ') })}
             </p>
           )}
         </>
@@ -163,24 +165,24 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
         <div className="atlas-chosen">
           <strong>{pin.title}</strong>
           {map.fixed?.includes(pin.page) ? (
-            <span className="atlas-hint">Part of the locked drawing</span>
+            <span className="atlas-hint">{t('Part of the locked drawing')}</span>
           ) : (
-            <button type="button" className="secondary" disabled={busy} onClick={() => onChange({ action: 'unpin', id: map.id, page: pin.page })}>Remove pin</button>
+            <button type="button" className="secondary" disabled={busy} onClick={() => onChange({ action: 'unpin', id: map.id, page: pin.page })}>{t('Remove pin')}</button>
           )}
         </div>
       )}
       {selected === PARTY && party?.map === map.id && (
         <div className="atlas-chosen">
-          <strong>Party</strong>
-          <button type="button" className="secondary" disabled={busy} onClick={() => onChange({ action: 'party', party: null })}>Remove flag</button>
+          <strong>{t('Party')}</strong>
+          <button type="button" className="secondary" disabled={busy} onClick={() => onChange({ action: 'party', party: null })}>{t('Remove flag')}</button>
         </div>
       )}
 
-      <h3>Add a pin</h3>
+      <h3>{t('Add a pin')}</h3>
       <p className="atlas-hint" role="status">
-        {placing ? `Click the map where ${placingName} is.` : point ? 'Choose the page for this point.' : 'Click the map, or choose a page first. Drag pins to move them.'}
+        {placing ? t('Click the map where {placingName} is.', { placingName: placingName ?? '' }) : point ? t('Choose the page for this point.') : t('Click the map, or choose a page first. Drag pins to move them.')}
       </p>
-      <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search the wiki…" aria-label="Search a page to pin" />
+      <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={t('Search the wiki…')} aria-label={t('Search a page to pin')} />
       <ul className="atlas-pages">
         {pages.slice(0, 40).map(e => (
           <li key={e.relativePath}>
@@ -189,31 +191,31 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
               setQuery('');
             }}>
               <span>{e.title}</span>
-              <small style={{ color: getTypeColor(e.frontmatter.type) }}>{e.frontmatter.type}</small>
+              <small style={{ color: getTypeColor(e.frontmatter.type) }}>{t(e.frontmatter.type ?? '')}</small>
             </button>
           </li>
         ))}
-        {!pages.length && <li className="atlas-hint">{q ? 'No page with that title.' : 'Every place is on this map.'}</li>}
+        {!pages.length && <li className="atlas-hint">{q ? t('No page with that title.') : t('Every place is on this map.')}</li>}
       </ul>
       <button type="button" className="secondary" disabled={busy} aria-pressed={placing === PARTY} onClick={() => onPick(PARTY)}>
-        ⚑ {party?.map === map.id ? 'Move' : 'Place'} the Party flag
+        {party?.map === map.id ? t('⚑ Move the Party flag') : t('⚑ Place the Party flag')}
       </button>
 
-      <h3>Players</h3>
+      <h3>{t('Players')}</h3>
       <label className="atlas-check">
         <input type="checkbox" checked={map.shown ?? false} disabled={busy} onChange={e => onChange({ action: 'update', id: map.id, shown: e.target.checked })} />
-        Show to players
+        {t('Show to players')}
       </label>
       <p className="atlas-hint">
-        {map.region || map.city || map.interior ? 'Their picture is drawn without hidden places.' : 'The app can’t hide what is drawn in the picture.'} {map.hasPlayersImage ? 'Players see their own version.' : 'If it shows secrets, add a version for players.'}
+        {map.region || map.city || map.interior ? t('Their picture is drawn without hidden places.') : t('The app can’t hide what is drawn in the picture.')} {map.hasPlayersImage ? t('Players see their own version.') : t('If it shows secrets, add a version for players.')}
       </p>
-      {map.shown && placeHidden && <p className="studio-error">Players don&apos;t see this map yet: they don&apos;t know the place it belongs to.</p>}
-      {!locked && picture(map.hasPlayersImage ? 'Replace the players’ version' : 'Add a version for players', 'players')}
+      {map.shown && placeHidden && <p className="studio-error">{t('Players don\'t see this map yet: they don\'t know the place it belongs to.')}</p>}
+      {!locked && picture(t(map.hasPlayersImage ? 'Replace the players’ version' : 'Add a version for players'), 'players')}
       {!locked && map.hasPlayersImage && !map.region && !map.city && !map.interior && (
-        <button type="button" className="secondary" disabled={busy} onClick={() => onChange({ action: 'remove-players-image', id: map.id })}>Remove the players’ version</button>
+        <button type="button" className="secondary" disabled={busy} onClick={() => onChange({ action: 'remove-players-image', id: map.id })}>{t('Remove the players’ version')}</button>
       )}
 
-      <h3>This map</h3>
+      <h3>{t('This map')}</h3>
       <MapForm
         key={`${map.name}|${map.place?.page}`}
         entities={entities}
@@ -224,17 +226,17 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
         onSubmit={(name, page) => onChange({ action: 'update', id: map.id, name, place: page })}
       />
       {!locked && picture(
-        map.region ? 'Use another picture (pins stay, the land and the players’ picture are lost)' : map.city ? 'Use another picture (pins stay, the city’s plan and the players’ picture are lost)' : map.interior ? 'Use another picture (pins stay, the building’s plan and the players’ picture are lost)' : 'Replace the picture (pins stay)',
+        t(map.region ? 'Use another picture (pins stay, the land and the players’ picture are lost)' : map.city ? 'Use another picture (pins stay, the city’s plan and the players’ picture are lost)' : map.interior ? 'Use another picture (pins stay, the building’s plan and the players’ picture are lost)' : 'Replace the picture (pins stay)'),
         'dm',
       )}
       {deleting ? (
         <div className="atlas-chosen">
-          <span>Delete this map, its pictures{map.history ? ', its history' : ''} and its pins? This can&apos;t be undone. Wiki pages stay.</span>
-          <button type="button" disabled={busy} onClick={() => onChange({ action: 'delete', id: map.id })}>Delete</button>
-          <button type="button" className="secondary" onClick={() => setDeleting(false)}>Cancel</button>
+          <span>{map.history ? t('Delete this map, its pictures, its history and its pins? This can’t be undone. Wiki pages stay.') : t('Delete this map, its pictures and its pins? This can’t be undone. Wiki pages stay.')}</span>
+          <button type="button" disabled={busy} onClick={() => onChange({ action: 'delete', id: map.id })}>{t('Delete')}</button>
+          <button type="button" className="secondary" onClick={() => setDeleting(false)}>{t('Cancel')}</button>
         </div>
       ) : (
-        <button type="button" className="secondary" onClick={() => setDeleting(true)}>Delete this map…</button>
+        <button type="button" className="secondary" onClick={() => setDeleting(true)}>{t('Delete this map…')}</button>
       )}
     </div>
   );

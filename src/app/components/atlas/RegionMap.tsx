@@ -7,6 +7,7 @@ import { fitWidth } from './geometry';
 import { labelStyle, pinLabel, placeLabels } from './labels';
 import Leads from './Leads';
 import { insertPoint, moveArea, movePlace, movePoint, noPage, pointsOf, removePoint } from './region-edit';
+import { useT } from '../../i18n/lang';
 
 interface RegionMapProps {
   geography: Geography;
@@ -32,6 +33,7 @@ const shown = (n: number) => `${Math.min(102, Math.max(-2, n))}%`;
 
 // The land, drawn again at every change, with handles to move what is on it
 export default function RegionMap({ geography, selected, titleOf, isHidden, readOnly, onSelect, onChange }: RegionMapProps) {
+  const t = useT();
   const boxRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -88,7 +90,7 @@ export default function RegionMap({ geography, selected, titleOf, isHidden, read
 
   const width = fitWidth(box, { w: WIDTH, h: HEIGHT });
   const height = (width * HEIGHT) / WIDTH;
-  const textOf = (p: Geography['places'][number]) => `${p.page ? titleOf(p.page) : noPage(p.mark)}${p.guess && !readOnly ? ' ?' : ''}`;
+  const textOf = (p: Geography['places'][number]) => `${p.page ? titleOf(p.page) : noPage(t, p.mark)}${p.guess && !readOnly ? ' ?' : ''}`;
   // No name over another: they settle once what moves is let go
   const placed = placeLabels(geography.places.map(p => pinLabel(placeKey(p), p, textOf(p), true, width)), { w: width, h: height });
   const area = g.areas.find(a => a.id === selected);
@@ -143,7 +145,7 @@ export default function RegionMap({ geography, selected, titleOf, isHidden, read
               className={`atlas-pin above${hidden ? ' hidden-pin' : ''}${key === selected ? ' selected' : ''}`}
               style={{ left: `${p.x}%`, top: `${p.y}%`, ...labelStyle(placed.get(key)) }}
               aria-pressed={key === selected}
-              title={hidden ? 'Hidden from players' : undefined}
+              title={hidden ? t('Hidden from players') : undefined}
               onPointerDown={e => {
                 e.stopPropagation();
                 onSelect(key);
@@ -163,7 +165,7 @@ export default function RegionMap({ geography, selected, titleOf, isHidden, read
             key={`half-${i}`}
             className="land-handle half"
             style={{ left: shown(at[0]), top: shown(at[1]) }}
-            title="Drag to add a point"
+            title={t('Drag to add a point')}
             onPointerDown={e => grab(e, (dx, dy) => insertPoint(geography, selected!, i, [at[0] + dx, at[1] + dy]))}
             {...handlers}
           />
@@ -180,8 +182,8 @@ export default function RegionMap({ geography, selected, titleOf, isHidden, read
               type="button"
               className="land-handle"
               style={{ left: shown(x), top: shown(y) }}
-              aria-label={`Point ${i + 1}`}
-              title="Drag to move, double-click to remove"
+              aria-label={t('Point {n}', { n: i + 1 })}
+              title={t('Drag to move, double-click to remove')}
               onPointerDown={e => grab(e, move)}
               {...handlers}
               onDoubleClick={drop}

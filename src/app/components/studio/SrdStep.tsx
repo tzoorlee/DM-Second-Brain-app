@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { studioApi } from './api';
+import { useT } from '../../i18n/lang';
 
 export const OPTIONS = [
   { value: '5.1', label: 'D&D 2014 rules — SRD 5.1' },
@@ -11,6 +12,7 @@ export const OPTIONS = [
 
 // Step 6: no chat; choose an edition and the app downloads it into raw/srd/
 export default function SrdStep({ current, onChanged }: { current: string | null; onChanged: () => void }) {
+  const t = useT();
   const [edition, setEdition] = useState(current?.replace(/^SRD /, '') ?? '5.1');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
@@ -20,7 +22,7 @@ export default function SrdStep({ current, onChanged }: { current: string | null
     setResult(null);
     try {
       const { files } = await studioApi.srd(edition);
-      setResult({ ok: true, message: edition === 'none' ? 'Recorded: no SRD.' : `Downloaded ${files.toLocaleString()} files into raw/srd/.` });
+      setResult({ ok: true, message: edition === 'none' ? 'Recorded: no SRD.' : t('Downloaded {n} files into raw/srd/.', { n: t.num(files) }) });
       onChanged();
     } catch (err) {
       setResult({ ok: false, message: (err as Error).message });
@@ -29,28 +31,27 @@ export default function SrdStep({ current, onChanged }: { current: string | null
   };
 
   return (
-    <section className="studio-draft studio-srd" aria-label="Rules reference">
+    <section className="studio-draft studio-srd" aria-label={t('Rules reference')}>
       <header className="studio-draft-header">
-        <h2>Rules reference (SRD)</h2>
+        <h2>{t('Rules reference (SRD)')}</h2>
         <span className="studio-draft-file">raw/srd/</span>
       </header>
       <p>
-        The System Reference Document holds monsters, spells and rules under CC-BY-4.0. The agent uses it as system rules,
-        separate from your world. {current && !current.startsWith('(') && <>Now: <strong>{current}</strong>.</>}
+        {t('The System Reference Document holds monsters, spells and rules under CC-BY-4.0. The agent uses it as system rules, separate from your world.')}{' '}{current && !current.startsWith('(') && <>{t.x('Now: {name}.', { name: <strong>{current}</strong> })}</>}
       </p>
       <fieldset className="studio-checklist">
-        <legend>Which rules do you play?</legend>
+        <legend>{t('Which rules do you play?')}</legend>
         {OPTIONS.map(o => (
           <label key={o.value}>
             <input type="radio" name="srd" value={o.value} checked={edition === o.value} onChange={() => setEdition(o.value)} />
-            {o.label}
+            {t(o.label)}
           </label>
         ))}
       </fieldset>
       <div className="studio-approve">
-        {result && <p className={`studio-result ${result.ok ? 'ok' : 'error'}`} role="status">{result.message}</p>}
+        {result && <p className={`studio-result ${result.ok ? 'ok' : 'error'}`} role="status">{t(result.message)}</p>}
         <button type="button" onClick={run} disabled={busy}>
-          {busy ? 'Downloading…' : edition === 'none' ? 'Save choice' : 'Download'}
+          {busy ? t('Downloading…') : edition === 'none' ? t('Save choice') : t('Download')}
         </button>
       </div>
     </section>

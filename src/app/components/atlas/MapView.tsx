@@ -9,6 +9,7 @@ import { districtLabel, fixedLabel, labelStyle, pinLabel, placeLabels } from './
 import Leads from './Leads';
 import { placeNames } from './names';
 import { clampZoom, fitWidth, nudge, scrollAfterZoom, toPercent } from './geometry';
+import { useT } from '../../i18n/lang';
 
 export interface Point {
   x: number;
@@ -123,6 +124,7 @@ function Spot({ at, editing, selected, className, title, shift, children, onMovi
 
 // The picture with its pins: drag to move around, pinch or use the buttons to zoom
 export default function MapView({ map, mode, party, selected, editing, point, onSelect, onSelectParty, onPlace, onMove, version = null }: MapViewProps) {
+  const t = useT();
   const boxRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -261,7 +263,7 @@ export default function MapView({ map, mode, party, selected, editing, point, on
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={imageUrl(map, mode, version ?? undefined)}
-            alt={`Map: ${map.name}`}
+            alt={t('Map: {name}', { name: map.name })}
             draggable={false}
             onLoad={e => {
               setFailed(false);
@@ -277,9 +279,9 @@ export default function MapView({ map, mode, party, selected, editing, point, on
                 key={label.id}
                 className={`city-label${label.kind === 'gate' || label.kind === 'floor' ? ` ${label.kind}` : ''}${wall ? ' room on-wall' : ''}${label.known === false ? ' unknown' : ' known'}`}
                 style={{ left: `${wall?.x ?? label.x}%`, top: `${wall?.y ?? label.y}%`, width: wall?.width, ...(wall || label.kind === 'floor' ? null : labelStyle(placed.get(`label:${label.id}`))) }}
-                title={label.known === false ? 'Only you see this name' : undefined}
+                title={label.known === false ? t('Only you see this name') : undefined}
               >
-                {label.name}
+                {label.kind === 'floor' ? t(label.name) : label.name}
               </span>
             );
           })}
@@ -290,7 +292,7 @@ export default function MapView({ map, mode, party, selected, editing, point, on
               {...spot(pin.page, pin)}
               shift={above || placed.get(pin.page)?.spot === -1 ? labelStyle(placed.get(pin.page)) : undefined}
               className={`atlas-pin${above ? ' above' : placed.get(pin.page)?.spot === 1 ? ' flip' : ''}${pin.map ? ' has-map' : ''}${pin.hidden ? ' hidden-pin' : ''}`}
-              title={pin.relativePath === null ? 'This page is no longer in the wiki' : pin.hidden ? 'Hidden from players' : undefined}
+              title={pin.relativePath === null ? t('This page is no longer in the wiki') : pin.hidden ? t('Hidden from players') : undefined}
               onSelect={() => onSelect(pin)}
             >
               <i aria-hidden="true" />
@@ -298,16 +300,16 @@ export default function MapView({ map, mode, party, selected, editing, point, on
             </Spot>
           ))}
           {image.w > 0 && version === null && flag && (
-            <Spot {...spot(PARTY, flag)} className="atlas-party" onSelect={onSelectParty}>⚑ Party</Spot>
+            <Spot {...spot(PARTY, flag)} className="atlas-party" onSelect={onSelectParty}>{t('⚑ Party')}</Spot>
           )}
           {editing && version === null && point && <span className="atlas-point" style={{ left: `${point.x}%`, top: `${point.y}%` }} aria-hidden="true" />}
         </div>
       </div>
-      {failed && <p className="atlas-empty" role="alert">The picture of this map can&apos;t be opened.</p>}
-      <div className="atlas-zoom" role="group" aria-label="Zoom">
-        <button type="button" className="secondary" onClick={() => zoomBy(1.4)} aria-label="Zoom in">+</button>
-        <button type="button" className="secondary" onClick={() => zoomBy(1 / 1.4)} aria-label="Zoom out">−</button>
-        <button type="button" className="secondary" onClick={() => zoomBy(0)} aria-label="Fit the whole map">Fit</button>
+      {failed && <p className="atlas-empty" role="alert">{t('The picture of this map can\'t be opened.')}</p>}
+      <div className="atlas-zoom" role="group" aria-label={t('Zoom')}>
+        <button type="button" className="secondary" onClick={() => zoomBy(1.4)} aria-label={t('Zoom in')}>+</button>
+        <button type="button" className="secondary" onClick={() => zoomBy(1 / 1.4)} aria-label={t('Zoom out')}>−</button>
+        <button type="button" className="secondary" onClick={() => zoomBy(0)} aria-label={t('Fit the whole map')}>{t('Fit')}</button>
       </div>
     </div>
   );
