@@ -45,7 +45,7 @@ function blocks(body: string): PageLine[] {
 // A room's name without the article it starts with: the page writes "della Sala dei Registri"
 // of the room "La Sala dei Registri"
 const ARTICLE = /^(?:the|an?|il|lo|la|i|gli|le|un|una|uno|el|los|las|les|der|die|das|den|dem|des)\s+|^(?:l|un|d|dell|all|nell|sull)['’]\s*/;
-const bare = (name: string) => {
+export const bare = (name: string) => {
   const plain = plainName(name);
   const short = plain.replace(ARTICLE, '');
   return short || plain;

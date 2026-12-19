@@ -5,7 +5,10 @@ import type { AtlasAction } from '../../api/atlas/route';
 import type { AtlasView, ImageVersion, MapView } from '../../utils/atlas';
 import type { EntitySummary } from '../../utils/search';
 import { getTypeColor } from '../../utils/types';
+import type { Finding } from '../../utils/map-check';
 import { IMAGE_TYPES } from './api';
+import CheckBox from './CheckBox';
+import type { Fix } from './check-fix';
 import HistoryPanel from './HistoryPanel';
 import { missingPlaces, pagesToPin, slugOf } from './geometry';
 import MapForm from './MapForm';
@@ -29,13 +32,15 @@ interface EditPanelProps {
   onCity: (then: 'edit' | 'redraw') => void;
   onInterior: (then: 'edit' | 'redraw') => void;
   onDungeon: (then: 'edit' | 'redraw') => void;
+  // Entries of Map and page, corrected in the map's editor
+  onFix: (findings: Finding[], how: Fix) => void;
   // The older version shown on the map, or null for now
   viewing: number | null;
   onView: (n: number | null) => void;
 }
 
 // Pins and settings of the open map, in DM view only
-export default function EditPanel({ map, party, entities, busy, selected, placing, point, onPick, onChange, onImage, onLand, onCity, onInterior, onDungeon, viewing, onView }: EditPanelProps) {
+export default function EditPanel({ map, party, entities, busy, selected, placing, point, onPick, onChange, onImage, onLand, onCity, onInterior, onDungeon, onFix, viewing, onView }: EditPanelProps) {
   const [query, setQuery] = useState('');
   const [deleting, setDeleting] = useState(false);
 
@@ -150,6 +155,9 @@ export default function EditPanel({ map, party, entities, busy, selected, placin
             </p>
           )}
         </>
+      )}
+      {map.place?.relativePath && (map.region || map.city || map.interior || map.dungeon) && (
+        <CheckBox mapId={map.id} v={map.v} kind={map.city ? 'city' : 'rooms'} locked={locked} busy={busy} onFix={onFix} />
       )}
       {pin && (
         <div className="atlas-chosen">

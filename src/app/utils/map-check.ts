@@ -1,6 +1,6 @@
 import type { CityPlan } from './city/plan';
 import { plainName } from './dungeon/check';
-import { names, roomLines } from './dungeon/lines';
+import { bare, names, roomLines } from './dungeon/lines';
 import { DungeonPlan, DungeonPlay, roomsOf } from './dungeon/plan';
 import type { InteriorPlan } from './interior/plan';
 import { splitDmSecrets } from './secrets';
@@ -56,14 +56,14 @@ export const interiorItems = (plan: InteriorPlan): MapItem[] =>
     return { id: r.id, name: r.name, secret, seen: !secret, guess: r.guess, fix: !f.secret };
   }));
 
-// What the party found is on the players' map already
+// Players see a room once the party explores it: only a secret one can be at odds with the page,
+// as long as the party hasn't found it
 export function dungeonItems(plan: DungeonPlan, play: DungeonPlay): MapItem[] {
   const known = new Set([...play.explored, ...play.known, ...play.found]);
   return roomsOf(plan).filter(r => r.page === null).map(r => {
     const hidden = plan.levels.find(l => l.id === r.level)!.secret;
     const secret = hidden || r.secret;
-    const found = known.has(r.id);
-    return { id: r.id, name: r.name, secret: secret && !found, seen: !secret && !found, guess: r.guess, fix: !hidden };
+    return { id: r.id, name: r.name, secret: secret && !known.has(r.id), seen: false, guess: r.guess, fix: !hidden };
   });
 }
 
@@ -78,22 +78,25 @@ function mark(text: string): string {
   return h.toString(36);
 }
 
-export function compare(items: MapItem[], texts: PageText[]): Finding[] {
+// places: titles of the wiki's places. A road named after where it goes needs no line of its own.
+export function compare(items: MapItem[], texts: PageText[], places: string[] = []): Finding[] {
   const named = items.filter(i => i.name.trim());
   return named.flatMap((item): Finding[] => {
     const lines = texts.flatMap(t => roomLines(`${t.title}\n\n${t.body}`, named, item.id).map(l => ({ text: l.text, secret: l.secret || !t.known })));
     const told = lines.filter(l => !l.secret);
     const kind = !lines.length ? 'absent' : item.secret && told.length ? 'told' : item.seen && !told.length ? 'shown' : null;
-    if (!kind) return [];
+    if (!kind || (kind === 'absent' && places.some(p => bare(p) && names(plainName(item.name), bare(p))))) return [];
     const about = kind === 'told' ? told : lines;
     const key = [kind, item.id, plainName(item.name), ...(about.length ? [mark(about.map(l => l.text).join('\n'))] : [])].join(':');
     return [{ key, kind, item: item.id, name: item.name, quote: about[0]?.text ?? null, guess: item.guess, fix: item.fix }];
   });
 }
 
-// As the DM reads it, for comparing: without links, bold and line ends
-const flat = (text: string) =>
-  plainName(text.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/[*_`]/g, '').replace(/[’‘]/g, "'").replace(/\s+/g, ' '));
+// As the DM reads it: without links, bold, bullets and line ends
+export const readable = (text: string) =>
+  text.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '').replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
+
+const flat = (text: string) => plainName(readable(text).replace(/[’‘]/g, "'"));
 
 export const publicText = (texts: PageText[]) => texts.filter(t => t.known).map(t => `${t.title}\n\n${splitDmSecrets(t.body).publicBody}`).join('\n\n');
 export const wholeText = (texts: PageText[]) => texts.map(t => `${t.title}\n\n${t.body}`).join('\n\n');

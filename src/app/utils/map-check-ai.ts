@@ -20,7 +20,7 @@ export const MAX_MISSING = 12;
 
 const DRAWS: Record<MapKind, string> = {
   region: `Areas (${AREA_KINDS.join(', ')}), roads, paths and rivers. A place is a drawing only when it has a page of its own: never report one that has none. Bridges are drawn where a road crosses a river, and are missing when that road or that river is.`,
-  city: `The wall and its gates, or a village's roads in (gates); a river or the coast, and a harbour; squares; districts; buildings (${LANDMARKS.join(', ')}): a lighthouse or a belfry is a tower; the land around (${SURROUNDINGS.join(', ')}). Streets and bridges are drawn by the app: a bridge where a road from a gate crosses the river, so it is missing only when there is no river, or no gate on the other bank.`,
+  city: `The wall and its gates, or a village's roads in (gates); a river or the coast, and a harbour; squares; districts; buildings (${LANDMARKS.join(', ')}): a lighthouse or a belfry is a tower; the land around (${SURROUNDINGS.join(', ')}). Streets and bridges are drawn by the app: a bridge where a road from a gate crosses the river, and bridgesDrawn says how many there are. When the page has a bridge and there are none, it is missing: why says which gate to move to the other bank.`,
   castle: `The wall and its gates; a moat; the courtyard; the buildings (${LANDMARKS.join(', ')}); the land outside (${SURROUNDINGS.join(', ')}); a river or the coast.`,
   building: `Floors (cellar, ground, upper, attic) and rooms (${ROOM_KINDS.join(', ')}). Stairs, doors, windows and furniture are drawn by the app: never report them.`,
   dungeon: `Levels, rooms (${DUNGEON_ROOMS.join(', ')}), and the ways between them, open or secret. Doors, stairs, traps and furniture are drawn by the app: never report them.`,

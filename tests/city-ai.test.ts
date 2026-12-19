@@ -4,6 +4,7 @@ import path from 'path';
 import { POST } from '../src/app/api/atlas/city/propose/route';
 import { createMap } from '../src/app/utils/atlas';
 import { defaultCity } from '../src/app/utils/city/check';
+import { cityWarnings } from '../src/app/utils/city/draw';
 import type { CityPlan } from '../src/app/utils/city/plan';
 import type { StudioModel } from '../src/app/utils/studio-ai';
 import { setStudioModel } from '../src/app/utils/studio-model';
@@ -91,6 +92,14 @@ describe('city proposals', () => {
       expect(await add(extra({ quote }), {})).toEqual([]);
       expect(await add(extra({ quote }), { current: CURRENT, request: 'the stables' })).toMatchObject([{ id: 'a1' }]);
       expect(await add(extra({ quote }), { current: CURRENT, request: null })).toEqual([]);
+    });
+
+    it('stand on the shore, not in the sea', async () => {
+      const sea = { kind: 'coast' as const, angle: 270, harbour: true };
+      idea = { ...IDEA, water: sea, places: [extra({ quote: 'The old stables lean', landmark: 'tower', x: 60, y: 92 })] };
+      const { plan } = (await post({ current: { ...CURRENT, water: sea }, request: 'the lighthouse' })).body;
+      expect(cityWarnings(plan).filter(w => w.problem === 'water')).toEqual([]);
+      expect(plan.places[0].y).toBeGreaterThan(55);
     });
 
     it('never take the id of one on the map', async () => {

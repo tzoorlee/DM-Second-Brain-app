@@ -91,6 +91,8 @@ describe('map and page', () => {
 
   it('reports nothing only the secrets name on a map players see whole', async () => {
     const id = saveTown();
+    await post({ action: 'look', id });
+    expect(prompts.pop()).toContain('"bridgesDrawn":0');
     answer = [{ name: 'Altana', quote: 'un’altana di legno', why: '' }, { name: 'Studiolo', quote: 'uno studiolo', why: '' }];
     expect(seen((await post({ action: 'look', id })).body).filter(s => s.startsWith('missing'))).toEqual(['missing Altana']);
   });

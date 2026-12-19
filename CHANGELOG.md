@@ -7,6 +7,22 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.32.0] - 2026-12-19
+
+### Added
+
+- **Map and page**, in **Edit**, for the DM only: where a map drawn by the app and its page say different things. A room the page tells players of but the map keeps secret, and the reverse; a name on the map the page never mentions. A correction opens the editor with the change made, and nothing is saved until you save it. What you ignore comes back only if the page changes on that point. On a locked map it only reports.
+- **Look for what is missing**, in the same box: the AI reads the page and the map's plan, and lists what the page names and the map lacks, with the page's words. **Add it with the AI** puts it on the map for you to check.
+- When a session makes a place or a person public and the recap doesn't say the PCs heard the name, the ingest asks what they call it. That becomes the page's title; the true name stays in the secrets.
+
+### Changed
+
+- The AI draws a castle's keep, chapel, stables and barracks also when only the castle's page names them. In a city it can add a building with no page when you ask for it. Both only from text players know, as anyone sees a building with no page.
+
+### Fixed
+
+- Players read a map's name even when it was only in the secrets of its page: they now read the page's title instead.
+
 ## [0.31.1] - 2026-12-19
 
 ### Fixed

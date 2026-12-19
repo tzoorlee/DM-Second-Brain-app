@@ -308,6 +308,13 @@ describe('Ingest agent', () => {
     expect(JSON.stringify([model.calls, design.calls])).not.toContain('XFRONT');
   });
 
+  it('asks what the PCs call a page made public by a session, and keeps its true name secret', () => {
+    const text = startMessage({ kind: 'session', id: 'session-01', files: ['raw/sessions/session-01.md'] } as unknown as Parameters<typeof startMessage>[0]);
+    expect(text).toContain('what they call it');
+    expect(text).toContain('the true name is written only under "## Secrets (DM only)"');
+    expect(text).toContain('the file keeps its name');
+  });
+
   it('starts an interlude ingest with its own rules, and the late rule only when needed', () => {
     const write = (rel: string, t: string) => {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });

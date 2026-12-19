@@ -3,10 +3,11 @@ import fs from 'fs';
 import path from 'path';
 import { z } from 'zod';
 import { atlasView, checkFile, readCity, readDungeon, readInterior, readPlay, readRegion } from './atlas';
+import { buildCity } from './city/build';
 import { CampaignError } from './campaign-error';
 import { cityItems, compare, dungeonItems, Finding, interiorItems, isQuoted, MapItem, missingKey, PageText, publicText, wholeText } from './map-check';
 import { findMissing, MapKind } from './map-check-ai';
-import { placesInside, slugOf } from './places';
+import { placesIn, placesInside, slugOf } from './places';
 import type { Geography } from './region/geography';
 import { getEntity, searchEntities } from './search';
 import type { StudioModel } from './studio-ai';
@@ -55,7 +56,8 @@ function planOf(id: string, map: ReturnType<typeof atlasView>['maps'][number]): 
   if (map.region) return { kind: 'region', plan: landForModel(readRegion(id)), items: [] };
   if (map.city) {
     const plan = readCity(id);
-    return { kind: plan.size === 'castle' ? 'castle' : 'city', plan, items: cityItems(plan) };
+    // The plan doesn't say where the streets cross the river: the drawing does
+    return { kind: plan.size === 'castle' ? 'castle' : 'city', plan: { ...plan, bridgesDrawn: buildCity(plan).bridges.length }, items: cityItems(plan) };
   }
   if (map.interior) {
     const plan = readInterior(id);
@@ -76,23 +78,24 @@ function open(id: string) {
   if (!drawn || !page) throw new CampaignError('Only a map drawn by the app, with a page, can be checked.', 409);
   const known = new Set(searchEntities('', 'player').map(e => e.relativePath));
   const text = (e: { title: string; relativePath: string; body: string }): PageText => ({ title: e.title, body: e.body, known: known.has(e.relativePath) });
-  const inside = placesInside(searchEntities('', 'dm'), map.place!.page)
+  const all = searchEntities('', 'dm');
+  const inside = placesInside(all, map.place!.page)
     .filter(e => slugOf(e.relativePath) !== map.place!.page)
     .flatMap(e => getEntity(e.relativePath, 'dm') ?? []);
   const own = text(page);
   const state = crypto.createHash('sha256').update(JSON.stringify([drawn.plan, own])).digest('hex');
-  return { ...drawn, own, texts: [own, ...inside.map(text)], inside: inside.map(e => e.title), state };
+  return { ...drawn, own, texts: [own, ...inside.map(text)], inside: inside.map(e => e.title), places: placesIn(all).map(e => e.title), state };
 }
 
 export function readMapCheck(id: string): CheckView {
-  const { items, texts, own, state } = open(id);
+  const { items, texts, own, places, state } = open(id);
   const check = readCheck(id);
   const all = wholeText([own]);
   const missing = check.missing
     .filter(m => isQuoted(all, m.quote))
     .map((m): Finding => ({ key: missingKey(m.name), kind: 'missing', item: null, name: m.name, quote: m.quote, why: m.why, guess: false, fix: true }));
   return {
-    findings: [...compare(items, texts).filter(f => !check.ignored.includes(f.key)), ...missing],
+    findings: [...compare(items, texts, places).filter(f => !check.ignored.includes(f.key)), ...missing],
     looked: check.looked === null ? 'never' : check.looked === state ? 'now' : 'before',
   };
 }

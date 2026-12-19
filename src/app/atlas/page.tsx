@@ -8,6 +8,7 @@ import { atlasApi } from '../components/atlas/api';
 import { noPageYet } from '../components/studio/studio-map';
 import DrawPanel, { Drawn, LOCKED } from '../components/atlas/DrawPanel';
 import { knownToPlayers, mapOf, startDrawing } from '../components/atlas/drawing';
+import { addRequest, Fix, fixCity, fixDungeon, fixInterior } from '../components/atlas/check-fix';
 import EditPanel from '../components/atlas/EditPanel';
 import GeneratePanel from '../components/atlas/GeneratePanel';
 import { cardMap, choiceOfWhat } from '../components/atlas/generate-choice';
@@ -21,14 +22,14 @@ import InteriorPanel from '../components/atlas/InteriorPanel';
 import DungeonMap from '../components/atlas/DungeonMap';
 import DungeonPanel from '../components/atlas/DungeonPanel';
 import DungeonRoom from '../components/atlas/DungeonRoom';
-import { isDungeonChanged, useDungeon } from '../components/atlas/useDungeon';
+import { isDungeonChanged, OpenDungeon, useDungeon } from '../components/atlas/useDungeon';
 import { saveCity, saveDungeon, saveInterior, saveRegion, showExplored } from '../components/atlas/region-picture';
 import { change as changeLand } from '../components/atlas/region-edit';
 import RegionMap from '../components/atlas/RegionMap';
 import RegionPanel from '../components/atlas/RegionPanel';
-import { isCityChanged, useCity } from '../components/atlas/useCity';
-import { isInteriorChanged, useInterior } from '../components/atlas/useInterior';
-import { isChanged, useRegion } from '../components/atlas/useRegion';
+import { isCityChanged, OpenCity, useCity } from '../components/atlas/useCity';
+import { isInteriorChanged, OpenInterior, useInterior } from '../components/atlas/useInterior';
+import { isChanged, Land, useRegion } from '../components/atlas/useRegion';
 import { placesIn, slugOf } from '../components/atlas/geometry';
 import { ModeSwitch } from '../components/EntitySheet';
 import { latestRequest } from '../components/latest-request';
@@ -44,6 +45,7 @@ import type { InteriorPlan } from '../utils/interior/plan';
 import { defaultDungeon, Seen } from '../utils/dungeon/check';
 import { DungeonPlan, DungeonPlay, THEMES_OF } from '../utils/dungeon/plan';
 import type { PlayChange } from '../utils/dungeon/play';
+import type { Finding } from '../utils/map-check';
 import { placesDirectlyIn, placesInside } from '../utils/places';
 import type { Geography } from '../utils/region/geography';
 import { newSeed, type Drawing } from '../utils/watabou';
@@ -386,7 +388,7 @@ function Atlas() {
   };
 
   // The land of the open map, to edit it or only to draw its pictures again
-  const withLand = async (then: 'edit' | 'redraw') => {
+  const withLand = async (then: 'edit' | 'redraw', after?: (opened: Land) => unknown) => {
     if (!map || (then === 'edit' && isLocked(map))) return;
     const { id, name } = map;
     const place = map.place?.page ?? null;
@@ -396,7 +398,10 @@ function Atlas() {
       if (then === 'redraw') await saveRegion({ id, name, place }, geography);
       return readAsDm();
     });
-    if (done && geography && then === 'edit') openLand({ id, name, place }, geography);
+    if (done && geography && then === 'edit') {
+      const opened = openLand({ id, name, place }, geography);
+      after?.(opened);
+    }
   };
 
   const viewAsPlayers = async (on: boolean) => {
@@ -533,7 +538,7 @@ function Atlas() {
   };
 
   // The plan of the open dungeon map, to edit it or only to draw its pictures again
-  const withDungeon = async (then: 'edit' | 'redraw') => {
+  const withDungeon = async (then: 'edit' | 'redraw', after?: (opened: OpenDungeon, plan: DungeonPlan) => unknown) => {
     if (!map || (then === 'edit' && isLocked(map))) return;
     const { id, name } = map;
     const place = map.place?.page ?? null;
@@ -543,7 +548,10 @@ function Atlas() {
       if (then === 'redraw') await saveDungeon({ id, name, place }, plan);
       return readAsDm();
     });
-    if (done && plan && then === 'edit') openDungeon({ id, name, place, replaces: false }, plan);
+    if (done && plan && then === 'edit') {
+      const opened = openDungeon({ id, name, place, replaces: false }, plan);
+      after?.(opened, plan);
+    }
   };
 
   const viewDungeonAsPlayers = async (on: boolean) => {
@@ -602,7 +610,7 @@ function Atlas() {
   };
 
   // The plan of the open building map, to edit it or only to draw its pictures again
-  const withInterior = async (then: 'edit' | 'redraw') => {
+  const withInterior = async (then: 'edit' | 'redraw', after?: (opened: OpenInterior, plan: InteriorPlan) => unknown) => {
     if (!map || (then === 'edit' && isLocked(map))) return;
     const { id, name } = map;
     const place = map.place?.page ?? null;
@@ -612,7 +620,10 @@ function Atlas() {
       if (then === 'redraw') await saveInterior({ id, name, place }, plan);
       return readAsDm();
     });
-    if (done && plan && then === 'edit') openInterior({ id, name, place, replaces: false }, plan);
+    if (done && plan && then === 'edit') {
+      const opened = openInterior({ id, name, place, replaces: false }, plan);
+      after?.(opened, plan);
+    }
   };
 
   const viewInteriorAsPlayers = async (on: boolean) => {
@@ -669,7 +680,7 @@ function Atlas() {
   };
 
   // The plan of the open city map, to edit it or only to draw its pictures again
-  const withCity = async (then: 'edit' | 'redraw') => {
+  const withCity = async (then: 'edit' | 'redraw', after?: (opened: OpenCity, plan: CityPlan) => unknown) => {
     if (!map || (then === 'edit' && isLocked(map))) return;
     const { id, name } = map;
     const place = map.place?.page ?? null;
@@ -679,7 +690,10 @@ function Atlas() {
       if (then === 'redraw') await saveCity({ id, name, place }, plan);
       return readAsDm();
     });
-    if (done && plan && then === 'edit') openCity({ id, name, place, replaces: false }, plan);
+    if (done && plan && then === 'edit') {
+      const opened = openCity({ id, name, place, replaces: false }, plan);
+      after?.(opened, plan);
+    }
   };
 
   const viewCityAsPlayers = async (on: boolean) => {
@@ -690,6 +704,36 @@ function Atlas() {
       if (readMode() === 'dm') setPlayersCity(plan);
       return null;
     });
+  };
+
+  // Map and page: the editor opens with the DM's choice made, not saved
+  const correct = (findings: Finding[], how: Fix) => {
+    const [finding] = findings;
+    const { item } = finding;
+    const ask = how === 'add' ? addRequest(findings) : null;
+    const mark = () => setChosen(how === 'remove' ? null : item);
+    if (map?.region) withLand('edit', opened => ask && region.ask(opened, ask));
+    else if (map?.city) {
+      withCity('edit', (opened, plan) => {
+        if (ask) return cities.ask(opened, ask);
+        cities.update(opened.key, c => ({ history: changeLand(c.history, fixCity(plan, finding, how)) }));
+        mark();
+      });
+    } else if (map?.interior) {
+      withInterior('edit', (opened, plan) => {
+        if (ask) return interiors.ask(opened, ask);
+        const floor = plan.floors.find(f => f.rooms.some(r => r.id === item))?.id ?? opened.floor;
+        interiors.update(opened.key, c => ({ floor, history: changeLand(c.history, fixInterior(plan, finding, how)) }));
+        mark();
+      });
+    } else if (map?.dungeon) {
+      withDungeon('edit', (opened, plan) => {
+        if (ask) return dungeons.ask(opened, ask);
+        const level = plan.levels.find(l => l.sections.some(s => s.rooms.some(r => r.id === item)))?.id ?? opened.level;
+        dungeons.update(opened.key, c => ({ level, history: changeLand(c.history, fixDungeon(plan, finding, how)) }));
+        mark();
+      });
+    }
   };
 
   const places = placesIn(wiki.entities);
@@ -975,10 +1019,11 @@ function Atlas() {
               onPick={pick}
               onChange={change}
               onImage={replaceImage}
-              onLand={withLand}
-              onCity={withCity}
-              onInterior={withInterior}
-              onDungeon={withDungeon}
+              onLand={then => withLand(then)}
+              onCity={then => withCity(then)}
+              onInterior={then => withInterior(then)}
+              onDungeon={then => withDungeon(then)}
+              onFix={correct}
               viewing={shownVersion?.n ?? null}
               onView={setViewing}
             />

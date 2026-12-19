@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { CampaignError } from './campaign-error';
 import { addNewPlaces, cleanCityPlan } from './city/check';
+import { cityWarnings } from './city/draw';
 import { CityPlan, DISTRICT_KINDS, freeCityId, LANDMARKS, SIZES, SURROUNDINGS } from './city/plan';
 import { isQuoted, PageText, publicText } from './map-check';
 import { draftBlock, DraftSource, NO_PAGE_RULE } from './match-wiki';
@@ -78,6 +79,21 @@ function sameIds(land: CityPlan['surroundings'], current: CityPlan['surroundings
     taken.push({ ...l, id });
     return { ...l, id };
   });
+}
+
+// A building the AI added without a page stands on land: a lighthouse it put in the sea goes
+// back to the shore, toward the square. One already on the map never moves.
+function ashore(plan: CityPlan, current: CityPlan | null): CityPlan {
+  const [{ x, y }] = plan.squares;
+  let next = plan;
+  for (let step = 1; step <= 20; step++) {
+    const wet = new Set(cityWarnings(next).filter(w => w.problem === 'water').map(w => w.id));
+    const move = (p: CityPlan['places'][number]) => p.page === null && wet.has(p.id!) && !current?.places.some(c => c.id === p.id);
+    if (!next.places.some(move)) return next;
+    const near = (a: number, b: number) => Math.round((a + (b - a) / (21 - step)) * 10) / 10;
+    next = { ...next, places: next.places.map(p => (move(p) ? { ...p, x: near(p.x, x), y: near(p.y, y) } : p)) };
+  }
+  return next;
 }
 
 const toModel = (plan: CityPlan) => {
@@ -174,5 +190,5 @@ export async function proposeCity(
     surroundings: sameIds(clean.plan.surroundings.map(l => (l.page === place ? { ...l, page: null } : l)), current?.surroundings ?? []),
   };
   const dropped = [...clean.dropped, ...outside.map(p => `${p.page}: not inside the city`)];
-  return { plan: current && !request ? addNewPlaces(current, plan) : plan, dropped };
+  return { plan: current && !request ? addNewPlaces(current, plan) : ashore(plan, current), dropped };
 }

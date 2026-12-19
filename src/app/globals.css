@@ -2456,6 +2456,32 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
 }
 
 .atlas-card h3,
+.atlas-check-box {
+  display: grid;
+  gap: 8px;
+}
+
+.atlas-findings {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.atlas-findings li {
+  display: grid;
+  gap: 4px;
+  padding-left: 10px;
+  border-left: 2px solid var(--text-secondary);
+}
+
+.atlas-findings q {
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
 .atlas-edit h3 {
   margin: 14px 0 4px;
   font-size: 12px;

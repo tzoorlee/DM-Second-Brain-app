@@ -85,8 +85,16 @@ describe('a map against its page', () => {
     const r = (id: string, name: string, secret: boolean) => ({ id, kind: 'chamber' as const, name, x: 50, y: 50, size: 'medium' as const, secret, entrance: false, page: null, ...note });
     const plan: DungeonPlan = { version: 1, seed: 1, style: 'built', theme: 'crypt', size: 'small', levels: [{ id: 'l1', secret: false, sections: [{ id: 's1', name: '', rooms: [r('r1', 'Cantina', true), r('r2', 'Stanza Murata', false)] }] }], ways: [] };
     const none = { version: 1 as const, explored: [], known: [], found: [] };
-    expect(compare(dungeonItems(plan, none), [PAGE]).map(f => [f.kind, f.item])).toEqual([['told', 'r1'], ['shown', 'r2']]);
+    expect(compare(dungeonItems(plan, none), [PAGE]).map(f => [f.kind, f.item])).toEqual([['told', 'r1']]);
     expect(compare(dungeonItems(plan, { ...none, explored: ['r2'], found: ['r1'] }), [PAGE])).toEqual([]);
+  });
+});
+
+describe('a road named after a place', () => {
+  it('needs no line in the page', () => {
+    const gate = (id: string, name: string) => ({ id, name, x: 50, y: 50, known: false, road: null, ...note });
+    const plan: CityPlan = { ...defaultCity(3), districts: [], gates: [gate('g1', 'Strada per Altacqua'), gate('g2', 'Porta Altacquana')] };
+    expect(compare(cityItems(plan), [PAGE], ['Altacqua', 'Il Gallo Cieco']).map(f => f.item)).toEqual(['g2']);
   });
 });
 
