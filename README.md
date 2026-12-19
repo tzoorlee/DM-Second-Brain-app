@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.35.0-blue)
+![version](https://img.shields.io/badge/version-0.36.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -139,8 +139,26 @@ A map goes whole, with the names of its rooms and places, and only you see it th
 already, its name, place and pins stay, and its drawing becomes an earlier version.
 
 In the other campaigns, the pages and maps those facts changed stay as they were, so that the mill doesn't
-burn there before its time. Accepting facts there, one by one, comes in the next version. A campaign made
-later starts from the world with all its facts.
+burn there before its time, until you answer.
+
+### News from the world
+
+In each of the other campaigns that can be part of the world, **News from the world** (from the dashboard)
+lists the facts. For each one you choose:
+
+- **Accept**: it is true here too, hidden from the players until they find out;
+- **Postpone**: it is asked again after the next session;
+- **Ignore**: here it never happened. The page is then this campaign's own: the app asks about later
+  corrections to it. You can still accept the fact later.
+
+A fact later than the campaign's present waits for its date. The present is the date of the last session
+ingested, or the start date before the first. If the app can't compare the two dates, it says so and asks.
+
+If the page is still as the world gave it and the players don't know it, it arrives by itself with the
+world's text. Otherwise the accepted facts go through an ingest of this campaign, which you review: on a page
+the players know, only its Secrets can change.
+
+A campaign made later starts from the world with all its facts.
 
 ### A single campaign
 

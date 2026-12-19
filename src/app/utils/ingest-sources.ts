@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import matter from 'gray-matter';
-import { getCampaignRoot, isWorldOpen } from './vault';
+import { getCampaignRoot } from './vault';
 
 // What the app can ingest and where each one stands. A source is a session recap in
 // raw/sessions/, an interlude in raw/interludes/, the initial design (the undated files of
@@ -149,10 +149,10 @@ function listInterludes(log: string, open: string | null): SourceInfo[] {
   return [...found.sort((a, b) => a.after - b.after).map(x => x.source), ...invalid];
 }
 
-// What campaigns brought to the world that is open
+// What campaigns brought to the world that is open, or the facts a campaign took from its world
 function listFacts(status: (id: string) => SourceInfo['status']): SourceInfo[] {
   const dir = path.join(getCampaignRoot(), FACTS);
-  if (!isWorldOpen() || !fs.existsSync(dir)) return [];
+  if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir).filter(f => f.endsWith('.md') && isSourceId(`facts-${f.slice(0, -'.md'.length)}`) && isFile(path.join(dir, f))).sort().map(f => {
     const id = `facts-${f.slice(0, -'.md'.length)}`;
     const title = /^#\s+(.+)$/m.exec(fs.readFileSync(path.join(dir, f), 'utf-8'))?.[1].trim() ?? f;
@@ -169,6 +169,13 @@ const afterOf = (s: SourceInfo) => {
 export function latestIngestedSession(): number {
   const log = readLog();
   return Math.max(0, ...sessionIds().filter(id => isLogged(log, id)).map(sessionNumber));
+}
+
+// The in-world date its log line gives a session
+export function sessionDate(n: number): string | null {
+  const id = `session-${String(n).padStart(2, '0')}`;
+  const line = readLog().split('\n').find(l => logsSession(l, id) && l.includes(`| ${id}]`));
+  return /^##\s*\[([^|\]]+)\|/.exec(line ?? '')?.[1].trim() || null;
 }
 
 // "## [<date> | session-14] interlude — …" names the session it follows, which may not be

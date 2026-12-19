@@ -3,7 +3,7 @@ import path from 'path';
 import type Anthropic from '@anthropic-ai/sdk';
 import { INGEST_DIR, isSourceId, kindOf, sourceFiles } from './ingest-sources';
 import { writeFileAtomic } from './studio-steps';
-import { getCampaignRoot } from './vault';
+import { getCampaignRoot, isWorldOpen } from './vault';
 import { factsDiscarded } from './world-batches';
 
 // One ingest per session in .dm-second-brain/ingest/session-NN/: state.json and
@@ -177,7 +177,7 @@ export function discardIngest(s: IngestState): void {
   s.phase = 'discarded';
   saveIngest(s);
   if (kindOf(s.id) !== 'facts') return;
-  factsDiscarded(s.id);
+  if (isWorldOpen()) factsDiscarded(s.id);
   // Facts go back to their campaign, which still has them. A file the DM corrected here stays,
   // to start again from it.
   if (!corrected) fs.rmSync(path.join(getCampaignRoot(), sourceFiles(s.id)[0]), { force: true });

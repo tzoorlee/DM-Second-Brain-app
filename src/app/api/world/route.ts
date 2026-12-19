@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { CampaignError } from '../../utils/campaign-error';
 import { openIngest } from '../../utils/ingest-sources';
 import { factsToLook } from '../../utils/world-facts';
-import { followWorld, openWorld, settleMap, settlePage, WorldChange, worldChanges, WorldLink } from '../../utils/world-link';
+import { answerNews, isNewsAnswer, newsToLook, WorldNewsView, writeNews } from '../../utils/world-news';
+import { checkWorld, followWorld, newsOf, openWorld, settleMap, settlePage, WorldChange, worldChanges, WorldLink } from '../../utils/world-link';
 import { BadRequest, readJson, studioError } from '../studio/common';
 
 // How the open campaign follows its world. For the DM only: nothing is read or taken from
@@ -17,6 +18,9 @@ export interface WorldNews {
   problems: string[];
   // Pages and maps changed by the facts of other groups, not brought here
   held: number;
+  // The facts other groups brought, and how many things about them wait for the DM
+  news: WorldNewsView;
+  newsToLook: number;
   // What waits for the DM in Bring to the world
   toBring: number;
   // An ingest is open: until it ends nothing is taken
@@ -24,7 +28,7 @@ export interface WorldNews {
 }
 
 function news(l: WorldLink | null): WorldNews {
-  if (!l) return { world: null, followed: { pages: [], maps: [] }, changes: [], problems: [], held: 0, toBring: 0, waiting: false };
+  if (!l) return { world: null, followed: { pages: [], maps: [] }, changes: [], problems: [], held: 0, news: { present: null, facts: [], writing: null }, newsToLook: 0, toBring: 0, waiting: false };
   const waiting = openIngest() !== null;
   const followed = waiting ? { pages: [], maps: [] } : followWorld(l);
   const rest = worldChanges(l);
@@ -35,16 +39,25 @@ function news(l: WorldLink | null): WorldNews {
     // What arrived must be said all the same
     rest.problems.push((error as Error).message);
   }
-  return { world: l.title, followed, ...rest, toBring, waiting };
+  const facts = newsOf(l);
+  return { world: l.title, followed, ...rest, news: facts, newsToLook: newsToLook(facts), toBring, waiting };
 }
 
 // { mode: "dm" } takes what asks nothing of the DM and answers with the rest. With
-// { kind, id, stamp, choice }, the DM's answer to one of them first.
+// { kind, id, stamp, choice }, the DM's answer to one of them first; with { fact, answer }, the
+// answer to a fact. { write: true } writes the accepted ones for an ingest here: { source }.
 export async function POST(request: Request) {
   try {
     const body = await readJson(request);
     if (body.mode !== 'dm') return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const l = openWorld()?.link ?? null;
+    if (body.fact !== undefined || body.write) {
+      if (!l) throw new CampaignError('This campaign has no world.', 409);
+      checkWorld(l);
+      if (body.write) return NextResponse.json({ source: writeNews(l, newsOf(l)) });
+      if (typeof body.fact !== 'string' || !isNewsAnswer(body.answer)) throw new BadRequest('Send a fact and its answer: accept, postpone or ignore.');
+      answerNews(l.campaign, newsOf(l), body.fact, body.answer);
+    }
     if (body.choice !== undefined) {
       const { kind, id, stamp, choice, text } = body;
       if (!l) throw new CampaignError('This campaign has no world.', 409);

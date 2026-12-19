@@ -33,15 +33,26 @@ export function writeFactsFile(campaign: string, title: string, n: number, facts
     '',
     f.text,
   ].join('\n'));
-  return `---\ntype: world-facts\ncampaign: ${JSON.stringify(campaign)}\n---\n\n# Facts from ${title} (${n})\n\n${parts.join('\n\n')}\n`;
+  return `---\ntype: world-facts\ncampaign: ${JSON.stringify(campaign)}\n---\n\n# ${campaign === 'world' ? 'News' : 'Facts'} from ${title} (${n})\n\n${parts.join('\n\n')}\n`;
 }
 
 // The campaign a file came from, the ids of its facts and the maps that go with them
-export function readFactsFile(text: string): { campaign: string; ids: string[]; maps: string[] } {
+export function readFactsFile(text: string): { campaign: string; ids: string[]; maps: string[]; facts: SentFact[] } {
+  const clean = text.replace(/\r\n/g, '\n');
+  const facts = clean.split(/^(?=## f-[0-9a-f]+[ \t]*$)/m).slice(1).map((part): SentFact => {
+    const [head, ...lines] = part.split('\n');
+    const label = (name: string) => new RegExp(`^- \\*\\*${name}\\*\\*:[ \\t]*(.*)$`, 'm').exec(part)?.[1].trim() ?? '';
+    return {
+      id: head.slice(3).trim(), date: label('Date'), map: label('Map') || null,
+      pages: [...label('Pages').matchAll(/\[\[([^\]|]+)/g)].map(m => m[1].trim()),
+      text: lines.filter(l => !/^- \*\*(Date|Pages|Map)\*\*:/.test(l)).join('\n').trim(),
+    };
+  });
   return {
+    facts,
     campaign: /^campaign: "(.*)"$/m.exec(text)?.[1] ?? '',
-    ids: [...text.matchAll(/^## (f-[0-9a-f]+)$/gm)].map(m => m[1]),
-    maps: [...new Set([...text.matchAll(/^- \*\*Map\*\*: ([a-z0-9]+)$/gm)].map(m => m[1]))],
+    ids: facts.map(f => f.id),
+    maps: [...new Set(facts.flatMap(f => (f.map ? [f.map] : [])))],
   };
 }
 
@@ -80,7 +91,8 @@ export interface Batch {
   campaign: string;
   // The facts in it, known even if the file is deleted
   facts: string[];
-  pages: { path: string; key: string; was: string | null }[];
+  // before and after: the page's text, missing in what 0.35.0 wrote and, before, for a page moved since
+  pages: { path: string; key: string; was: string | null; before?: string | null; after?: string }[];
   // hash: null until the map is in, or when it stopped half way. drawing: the campaign's.
   maps: { id: string; hash: string | null; was: string | null; drawing: string | null }[];
 }
@@ -101,10 +113,11 @@ export function readBatches(world: string): Batch[] {
 const saveBatches = (world: string, batches: Batch[]) => writeFileAtomic(path.join(world, RECORD), JSON.stringify({ version: 1, batches }, null, 2) + '\n');
 const saveBatch = (world: string, batch: Batch) => saveBatches(world, [...readBatches(world).filter(b => b.id !== batch.id), batch]);
 
-const keyAt = (world: string, page: string): string | null => {
+const textAt = (world: string, page: string): string | null => {
   const file = path.join(world, 'wiki', page);
-  return fs.existsSync(file) ? pageKey(fs.readFileSync(file, 'utf-8')) : null;
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf-8') : null;
 };
+const keyOrNull = (text: string | null) => (text === null ? null : pageKey(text));
 
 const quietly = <T>(read: () => T): T | null => {
   try {
@@ -123,8 +136,9 @@ export function beforeFactsApplied(id: string, pages: { path: string; from?: str
   const { campaign, ids, maps } = sourceOf(world, id);
   const old = readBatches(world).find(b => b.id === id);
   const now = pages.filter(p => p.path !== 'index.md' && p.path !== 'log.md').map(p => {
-    const before = old?.pages.find(x => x.path === p.path);
-    return { path: p.path, key: pageKey(p.content), was: before ? before.was : keyAt(world, p.from ?? p.path) };
+    const first = old?.pages.find(x => x.path === p.path);
+    const before = first ? first.before : textAt(world, p.from ?? p.path);
+    return { path: p.path, key: pageKey(p.content), was: first ? first.was : keyOrNull(before ?? null), before: p.from ? undefined : before, after: p.content };
   });
   saveBatch(world, {
     id, campaign, facts: ids,
@@ -139,16 +153,23 @@ export function movePages(moves: { from: string; to: string }[]): void {
   if (!moves.length || !fs.existsSync(path.join(world, RECORD))) return;
   saveBatches(world, readBatches(world).map(b => ({
     ...b,
-    pages: [...b.pages, ...moves.flatMap(m => b.pages.filter(p => p.path === m.from && !b.pages.some(x => x.path === m.to)).map(p => ({ ...p, path: m.to })))],
+    pages: [...b.pages, ...moves.flatMap(m => b.pages.filter(p => p.path === m.from && !b.pages.some(x => x.path === m.to)).map(p => ({ ...p, path: m.to, before: undefined })))],
   })));
 }
 
-// What was never written waits for nobody
+// A discarded ingest leaves the world as it was: what an apply that stopped half way had
+// written goes back, unless the DM changed it since. Then it still waits.
 export function factsDiscarded(id: string): void {
   const world = getCampaignRoot();
   const batch = readBatches(world).find(b => b.id === id);
   if (!batch) return;
-  const pages = batch.pages.filter(p => keyAt(world, p.path) !== p.was);
+  for (const p of batch.pages) {
+    if (p.before === undefined || p.after === undefined || textAt(world, p.path) !== p.after) continue;
+    const file = path.join(world, 'wiki', p.path);
+    if (p.before === null) fs.rmSync(file, { force: true });
+    else writeFileAtomic(file, p.before);
+  }
+  const pages = batch.pages.filter(p => keyOrNull(textAt(world, p.path)) !== p.was);
   saveBatches(world, readBatches(world).flatMap(b => (b.id !== id ? [b] : pages.length ? [{ ...b, pages, maps: [] }] : [])));
 }
 

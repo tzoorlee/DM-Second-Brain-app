@@ -91,7 +91,7 @@ export function applyIngest(
   }
   for (const c of s.changes) if (keepTheirs.includes(c.path)) c.review = 'rejected';
 
-  const facts = kindOf(s.id) === 'facts';
+  const facts = kindOf(s.id) === 'facts' && isWorldOpen();
   if (facts) {
     if (!fs.existsSync(path.join(getCampaignRoot(), sourceFiles(s.id)[0]))) throw new CampaignError('The file of these facts is gone: discard this ingest.', 409);
     beforeFactsApplied(s.id, s.changes.filter(c => c.review === 'approved').flatMap(c => {

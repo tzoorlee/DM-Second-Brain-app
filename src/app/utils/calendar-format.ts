@@ -144,3 +144,18 @@ export function withMonths(page: string, calendar: Calendar): string {
   fill(parts, /^## (Months|Mesi)\b/i, 'Months', monthLines(calendar.entries), l => /^(\d+\.|-)\s/.test(l));
   return parts.join('').replace(/\n*$/, '\n');
 }
+
+// Which of two dates comes first: below 0, 0 or above. null when it can't be told: a date
+// written another way, or a month the calendar doesn't have. With no day, the whole month.
+export function compareDates(calendar: Calendar, a: string, b: string): number | null {
+  const parse = (date: string) => {
+    const m = /^(-?\d+)-(.+?)(?:-(\d{1,3}))?$/.exec(date.trim());
+    if (!m) return null;
+    const name = m[2].trim().toLowerCase();
+    const month = calendar.entries.findIndex(e => [e.name, e.also].some(n => n && n.toLowerCase() === name));
+    return month === -1 ? null : { year: Number(m[1]), month, day: m[3] === undefined ? null : Number(m[3]) };
+  };
+  const [x, y] = [parse(a), parse(b)];
+  if (!x || !y) return null;
+  return x.year - y.year || x.month - y.month || (x.day === null || y.day === null ? 0 : x.day - y.day);
+}

@@ -7,6 +7,18 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.36.0] - 2026-12-19
+
+### Added
+
+- **News from the world**: the facts other groups brought to the world are listed in each campaign, and you accept, postpone or ignore each. A fact later than the campaign's present waits for its date.
+- An accepted fact arrives with the world's page, hidden from the players. Where the page is no longer as the world gave it, the AI writes the fact in the campaign's own page, with the usual review, and the app refuses any change to what the players read.
+
+### Changed
+
+- Your own corrections to the world, made before or after a fact, reach the campaigns on their own, apart from the fact.
+- Discarding an ingest of facts that had stopped half way puts the world's pages back as they were.
+
 ## [0.35.0] - 2026-12-19
 
 ### Added

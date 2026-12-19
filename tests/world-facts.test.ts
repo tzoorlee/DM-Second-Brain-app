@@ -307,13 +307,14 @@ describe('what must wait in the other campaigns', () => {
     expect(others()).toEqual([]);
     expect(worldChanges(link()).held).toBe(2);
 
-    // As if discarded instead: what was written waits, what wasn't is nobody's
+    // As if discarded instead: the world is as it was
     open('world');
     fs.rmSync(at('world', 'wiki', NEW));
     half.phase = 'review';
     discardIngest(half);
     const { batches } = JSON.parse(read(at('world', '.dm-second-brain/facts.json')));
-    expect(batches[0].pages.map((p: { path: string }) => p.path)).toEqual([MILL]);
+    expect(batches).toEqual([]);
+    expect(read(at('world', 'wiki', MILL))).toContain('Macina.');
     expect(others()).toEqual([]);
   });
 
