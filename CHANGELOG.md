@@ -7,6 +7,18 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.35.0] - 2026-12-19
+
+### Added
+
+- **Bring to the world**: the AI reads the sessions and interludes you ingested and proposes what happened as dated facts. You choose which go to the world, which wait and which stay in the campaign, and review what they change in the world's pages. A map changed in play can go with a fact, as a new version. Player characters stay in their campaign.
+- **New world** asks which rules it plays by: SRD 5.2.1, SRD 5.1 or none.
+- **New campaign** asks whether what happens there can become part of the world. One that stands alone, such as a one-shot, never offers it.
+
+### Changed
+
+- A page or a map changed in the world by what one group did no longer follows by itself in the other campaigns. Accepting those facts there comes in the next version.
+
 ## [0.34.0] - 2026-12-19
 
 ### Added

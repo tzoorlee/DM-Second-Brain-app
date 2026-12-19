@@ -94,7 +94,7 @@ export default function ReviewPanel({ view, busy, onChanged, onRequestChanges, o
       const keepTheirs = Object.keys(resolved).filter(p => resolved[p] === 'theirs');
       const takeAgent = Object.keys(resolved).filter(p => resolved[p] === 'agent');
       const result = await ingestApi.apply(view.id, keepTheirs, takeAgent);
-      onApplied(`Applied: ${result.written.length} page(s) written, ${result.moved.length} moved.`);
+      onApplied(`Applied: ${result.written.length} page(s) written, ${result.moved.length} moved.${result.notes.map(n => ` ${n}`).join('')}`);
     } catch (err) {
       setError((err as Error).message);
       // A conflict found at the last moment shows up in the refreshed view

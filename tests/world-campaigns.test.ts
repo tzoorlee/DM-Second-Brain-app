@@ -97,7 +97,7 @@ describe('a new campaign in a world', () => {
     expect([getField(bible, 'Campaign', 'Name'), getField(bible, 'Campaign', 'Output language'), getField(bible, 'Campaign', 'Rules edition')]).toEqual(['Le brume', 'Italiano', 'SRD 5.2.1']);
     expect(bible).toContain('- Nebbia.');
     expect((await (await searchRoute(new Request('http://x/api/search?mode=player'))).json()).entities).toEqual([]);
-    expect(worldChanges(link)).toEqual({ changes: [], problems: [] });
+    expect(worldChanges(link)).toEqual({ changes: [], problems: [], held: 0 });
     expect(followWorld(link)).toEqual({ pages: [], maps: [] });
   });
 

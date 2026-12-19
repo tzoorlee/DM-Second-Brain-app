@@ -53,6 +53,7 @@ export default function WorldPage() {
               {news.changes.length ? `${countOf(news.changes.length, 'thing')} to decide. Your answer holds until the world changes it again.` : 'Nothing to decide: this campaign is up to date with its world.'}
             </p>
           )}
+          {!!news?.held && <p role="note">{countOf(news.held, 'page or map', 'pages and maps')} changed in the world because of what another group did. {news.held === 1 ? 'It stays' : 'They stay'} here as before: choosing those facts one by one comes in the next version.</p>}
           <ul>
             {news?.changes.map(c => (
               <li key={`${keyOf(c)}/${c.stamp}`}>

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { studioApi } from './api';
 
-const OPTIONS = [
+export const OPTIONS = [
   { value: '5.1', label: 'D&D 2014 rules — SRD 5.1' },
   { value: '5.2.1', label: 'D&D 2024 rules — SRD 5.2.1' },
   { value: 'none', label: 'None: we play another system or use our books only' },

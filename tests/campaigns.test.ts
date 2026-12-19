@@ -150,7 +150,7 @@ describe('listing and activating', () => {
     expect(getCampaignsInfo()).toEqual({
       mode: 'campaigns-dir',
       active: { world: null, campaign: 'alpha' },
-      worldTitle: null,
+      worldTitle: null, joinsWorld: false,
       worlds: [],
       activeTitle: 'Alpha',
       campaigns: [
@@ -169,6 +169,6 @@ describe('listing and activating', () => {
   it('getCampaignsInfo in vault-path mode', () => {
     const root = makeCampaign(makeTempDir(), 'single', { index: '# Single — Index' });
     process.env.VAULT_PATH = root;
-    expect(getCampaignsInfo()).toEqual({ mode: 'vault-path', active: null, activeTitle: 'Single', worldTitle: null, worlds: [], campaigns: [] });
+    expect(getCampaignsInfo()).toEqual({ mode: 'vault-path', active: null, activeTitle: 'Single', worldTitle: null, joinsWorld: false, worlds: [], campaigns: [] });
   });
 });

@@ -2959,3 +2959,50 @@ button.city-label.dungeon-room:hover {
   max-height: 50vh;
   object-fit: contain;
 }
+
+.world-due,
+.world-facts-closed li {
+  margin: 10px 0;
+}
+
+.world-changes summary {
+  margin-top: 16px;
+  cursor: pointer;
+}
+
+.world-fact-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.world-change label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.world-fact-map {
+  max-width: 320px;
+}
+
+.world-fact-names {
+  font-size: 12px;
+  color: var(--warning);
+}
+
+.world-send {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.world-changes button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

@@ -129,7 +129,7 @@ export default function IngestPage() {
             session={session}
             view={view}
             aiAvailable={overview.aiAvailable}
-            terminalCommand={session.command ?? overview.terminalCommand}
+            terminalCommand={session.kind === 'facts' ? null : session.command ?? overview.terminalCommand}
             live={live}
             onStart={() => run(null, onEvent => ingestApi.start(session.id, onEvent))}
             onSend={body => run(body.message ? { who: 'dm', text: body.message } : null, onEvent => ingestApi.chat(session.id, body, onEvent))}
@@ -165,7 +165,7 @@ export default function IngestPage() {
         ) : (
           <section className="studio-draft" aria-label="Material">
             <div className="studio-draft-header">
-              <h2>{session?.kind === 'session' ? 'Recap' : session?.kind === 'interlude' ? 'Interlude' : 'Design material'}</h2>
+              <h2>{session?.kind === 'session' ? 'Recap' : session?.kind === 'interlude' ? 'Interlude' : session?.kind === 'facts' ? 'Facts' : 'Design material'}</h2>
               <span className="studio-draft-file">
                 {session && session.files.length > 1 ? `raw/worldbuilding/ · ${session.files.length} files` : session?.files[0]}
               </span>

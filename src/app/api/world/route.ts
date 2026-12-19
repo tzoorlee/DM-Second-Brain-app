@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server';
-import { getCampaignTitle } from '../../utils/campaigns';
 import { CampaignError } from '../../utils/campaign-error';
 import { openIngest } from '../../utils/ingest-sources';
-import { getCampaignRoot, worldOf } from '../../utils/vault';
-import { followWorld, settleMap, settlePage, WorldChange, worldChanges, WorldLink } from '../../utils/world-link';
+import { factsToLook } from '../../utils/world-facts';
+import { followWorld, openWorld, settleMap, settlePage, WorldChange, worldChanges, WorldLink } from '../../utils/world-link';
 import { BadRequest, readJson, studioError } from '../studio/common';
 
 // How the open campaign follows its world. For the DM only: nothing is read or taken from
@@ -16,21 +15,27 @@ export interface WorldNews {
   followed: { pages: string[]; maps: string[] };
   changes: WorldChange[];
   problems: string[];
+  // Pages and maps changed by the facts of other groups, not brought here
+  held: number;
+  // What waits for the DM in Bring to the world
+  toBring: number;
   // An ingest is open: until it ends nothing is taken
   waiting: boolean;
 }
 
-function link(): WorldLink | null {
-  const campaign = getCampaignRoot();
-  const world = worldOf();
-  return world && { world: world.root, campaign, title: getCampaignTitle(world.root, world.id) };
-}
-
 function news(l: WorldLink | null): WorldNews {
-  if (!l) return { world: null, followed: { pages: [], maps: [] }, changes: [], problems: [], waiting: false };
+  if (!l) return { world: null, followed: { pages: [], maps: [] }, changes: [], problems: [], held: 0, toBring: 0, waiting: false };
   const waiting = openIngest() !== null;
   const followed = waiting ? { pages: [], maps: [] } : followWorld(l);
-  return { world: l.title, followed, ...worldChanges(l), waiting };
+  const rest = worldChanges(l);
+  let toBring = 0;
+  try {
+    toBring = factsToLook();
+  } catch (error) {
+    // What arrived must be said all the same
+    rest.problems.push((error as Error).message);
+  }
+  return { world: l.title, followed, ...rest, toBring, waiting };
 }
 
 // { mode: "dm" } takes what asks nothing of the DM and answers with the rest. With
@@ -39,7 +44,7 @@ export async function POST(request: Request) {
   try {
     const body = await readJson(request);
     if (body.mode !== 'dm') return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    const l = link();
+    const l = openWorld()?.link ?? null;
     if (body.choice !== undefined) {
       const { kind, id, stamp, choice, text } = body;
       if (!l) throw new CampaignError('This campaign has no world.', 409);
