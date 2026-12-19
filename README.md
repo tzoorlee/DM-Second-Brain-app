@@ -359,7 +359,7 @@ The app never writes wiki pages: a keep without a page is drawn, but can't be op
 - A **secret** room is reached by a secret door: in the players' picture its space goes to a
   neighbouring room, furnished as that room. A secret floor is left out of their picture, with
   its trapdoor.
-- A building drawn before version 0.29.0 keeps its old picture until you click **Redraw** in **Edit**.
+- A building drawn before version 0.32.1 keeps its old picture until you click **Redraw** in **Edit**.
   On a locked map the new picture is a new version in History.
 - The map shows no people: it is a picture everybody shares while you tell the story, not a
   board for tokens.
