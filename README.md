@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.38.1-blue)
+![version](https://img.shields.io/badge/version-0.38.2-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -19,7 +19,8 @@ It keeps the DM's secrets off the screen you share with the players. The AI is o
 
 > [!WARNING]
 > This app is designed for **local use only** (`localhost`). It has no authentication,
-> so **do not deploy it or expose it to the web**.
+> so **do not deploy it or expose it to the web**. `pnpm dev` and `pnpm start` answer only on the
+> computer they run on, at `localhost` or `127.0.0.1`.
 
 ## Getting started
 
