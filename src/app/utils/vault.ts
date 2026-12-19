@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -222,3 +223,7 @@ export function worldOf(): { id: string; root: string } | null {
 export const hiddenFromPlayers = (mode: 'dm' | 'player') => mode === 'player' && isWorldOpen();
 
 export const errorStatus = (error: unknown) => (error instanceof VaultUnavailableError ? 503 : 500);
+
+// Names the open vault to the browser without telling where it is: what a page keeps or sends
+// belongs to the campaign it was showing, not to the one another tab opened meanwhile
+export const vaultId = (): string => crypto.createHash('sha256').update(getCampaignRoot()).digest('hex').slice(0, 16);

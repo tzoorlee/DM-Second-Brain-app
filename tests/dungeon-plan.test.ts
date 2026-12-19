@@ -31,6 +31,8 @@ describe('dungeon plan', () => {
     }
     expect(roomsOf(defaultDungeon('crypt', 1)).map(r => r.kind)).toContain('tomb');
     expect(roomsOf(defaultDungeon('lair', 1)).map(r => r.kind)).toContain('lair');
+    // Saved with the map, in the campaign's language
+    expect(roomsOf(defaultDungeon('natural', 1, 'cave', 'it')).map(r => r.name)).toEqual(['Ingresso', 'Grotta', 'Lago', 'Grotta dei funghi', 'Grotta in fondo']);
   });
 
   it('accepts the sample', () => {

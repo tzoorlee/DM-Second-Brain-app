@@ -7,7 +7,7 @@ import { addNames, cleanName, isNameKind, NAME_KINDS, NameGroup, nameKey, NameKi
 import type { StudioModel } from './studio-ai';
 import { NAMES_ASK_SYSTEM, NAMES_SYSTEM } from './studio-prompts';
 import { writeFileAtomic } from './studio-steps';
-import { getCampaignRoot, worldOf } from './vault';
+import { getCampaignRoot, vaultId, worldOf } from './vault';
 import { getAllEntities, wikiFilesIn } from './wiki';
 import { getField, getSections } from './worldbible';
 
@@ -51,7 +51,7 @@ interface Place {
 function placeNow(id?: string): Place {
   const campaign = getCampaignRoot();
   const world = worldOf();
-  const now = crypto.createHash('sha256').update(campaign).digest('hex').slice(0, 16);
+  const now = vaultId();
   if (id !== undefined && id !== now) throw new CampaignError('Another campaign was opened meanwhile.', 409);
   return { campaign, owner: world?.root ?? campaign, world: world?.id ?? null, id: now };
 }

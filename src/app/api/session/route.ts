@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { campaignLanguage } from '../../utils/campaign-language';
-import { errorStatus, isWorldOpen } from '../../utils/vault';
+import { errorStatus, isWorldOpen, vaultId } from '../../utils/vault';
 import fs from 'fs';
 import path from 'path';
 import { getCampaignRoot } from '../../utils/wiki';
@@ -41,7 +41,8 @@ export async function GET() {
 
     // Saved with the recap, so in the campaign's language
     const number = String(nextSessionNum).padStart(2, '0');
-    return NextResponse.json({ nextSessionNum, title: campaignLanguage() === 'it' ? `Sessione ${number} — Senza titolo` : `Session ${number} — Untitled` });
+    const language = campaignLanguage();
+    return NextResponse.json({ nextSessionNum, language, vault: vaultId(), title: language === 'it' ? `Sessione ${number} — Senza titolo` : `Session ${number} — Untitled` });
   } catch (error: unknown) {
     return NextResponse.json({ error: (error as Error).message || 'Failed to detect next session' }, { status: errorStatus(error) });
   }
@@ -65,7 +66,9 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { content, title } = body;
+    const { content, title, vault } = body;
+    // Another tab may have opened another campaign: these notes are not its own
+    if (vault !== undefined && vault !== vaultId()) return NextResponse.json({ error: 'Another campaign was opened meanwhile: reload the page.' }, { status: 409 });
 
     if (!content) {
       return NextResponse.json({ error: 'Content is required' }, { status: 400 });

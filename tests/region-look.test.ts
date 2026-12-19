@@ -3,7 +3,7 @@ import { generateRegion } from '../src/app/utils/generate/region';
 import { inside } from '../src/app/utils/city/geometry';
 import { buildLand, drawRegion, outlines } from '../src/app/utils/region/draw';
 import { forPlayers } from '../src/app/utils/region/check';
-import type { Geography, Point } from '../src/app/utils/region/geography';
+import type { Area, Geography, Line, Point } from '../src/app/utils/region/geography';
 import { SIZES } from '../src/app/utils/region/symbols';
 
 const note = { guess: false, reason: '' };
@@ -76,6 +76,27 @@ describe('the look of regions', () => {
       expect(drawRegion(players)).toBe(drawRegion(g));
       expect(drawRegion(full)).not.toBe(drawRegion(g));
     }
+  });
+
+  it('never ends a river where a hidden lake is', () => {
+    const area = (id: string, kind: Area['kind'], page: string | null, x: number, y: number, w: number, h: number): Area => ({ id, kind, page, points: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], ...note });
+    const river = (id: string, ...via: Point[]): Line => ({ id, kind: 'river', page: null, from: null, to: null, via, ...note });
+    const base: Geography = { version: 1, seed: 7, km: 60, ground: 'temperate', places: [], areas: [area('a1', 'sea', null, 80, -20, 40, 140), area('a2', 'lake', 'lair', 35, 35, 20, 25)], lines: [] };
+    const seen = (...lines: Line[]) => forPlayers({ ...base, lines }, page => page !== 'lair').lines;
+    // From the hills into the lake, or just short of it: gone
+    expect(seen(river('l1', [10, 10], [45, 48]), river('l2', [10, 90], [33, 50]))).toEqual([]);
+    // Between the lake and the sea, the edge or another river: it springs where the lake is
+    expect(seen(river('l1', [45, 48], [90, 50]))).toEqual([river('l1', [45, 48], [90, 50])]);
+    expect(seen(river('l1', [90, 50], [60, 55], [45, 48]))).toEqual([river('l1', [45, 48], [60, 55], [90, 50])]);
+    expect(seen(river('l1', [-5, 50], [45, 48]))).toEqual([river('l1', [45, 48], [-5, 50])]);
+    expect(seen(river('l1', [10, 80], [95, 80]), river('l2', [50, 80], [45, 48]))[1]).toEqual(river('l2', [45, 48], [50, 80]));
+    // What flowed into a river left out goes with it; by the edge is as good as off it
+    expect(seen(river('l1', [10, 10], [45, 48]), river('l2', [5, 40], [24, 25]))).toEqual([]);
+    expect(seen(river('l1', [45, 48], [45, 98]))).toHaveLength(1);
+    // One that only passes through, or never meets it, stays as it is
+    expect(seen(river('l1', [10, 48], [90, 48]), river('l2', [10, 10], [20, 20]))).toHaveLength(2);
+    // Known: nothing changes
+    expect(forPlayers({ ...base, lines: [river('l1', [10, 10], [45, 48])] }, () => true).lines).toHaveLength(1);
   });
 
   it('gives the editor the outline of every area and line, as drawn', () => {

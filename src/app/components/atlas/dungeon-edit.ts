@@ -1,3 +1,4 @@
+import type { CampaignLanguage } from '../../utils/campaign-language';
 import { dungeonRoomName } from '../../utils/dungeon/check';
 import { DOWN_WAYS, DungeonLevel, DungeonPlan, DungeonRoom, DungeonRoomKind, DungeonStyle, freeDungeonId, MAX_DUNGEON, roomsOf, Section, THEMES_OF, Way, WayKind } from '../../utils/dungeon/plan';
 
@@ -62,10 +63,10 @@ export function setRoom(plan: DungeonPlan, id: string, { section, ...change }: R
 export const moveRoom = (plan: DungeonPlan, id: string, [x, y]: [number, number]) =>
   findRoom(plan, id) ? mapRooms(plan, r => (r.id === id ? { ...r, x: round(x), y: round(y), guess: false } : r)) : plan;
 
-const newRoom = (plan: DungeonPlan, kind: DungeonRoomKind): DungeonRoom => ({
+const newRoom = (plan: DungeonPlan, kind: DungeonRoomKind, language: CampaignLanguage): DungeonRoom => ({
   id: freeDungeonId('r', roomsOf(plan)),
   kind,
-  name: dungeonRoomName(kind),
+  name: dungeonRoomName(kind, language),
   x: 50,
   y: 50,
   size: 'medium',
@@ -75,9 +76,9 @@ const newRoom = (plan: DungeonPlan, kind: DungeonRoomKind): DungeonRoom => ({
   ...added,
 });
 
-export function addRoom(plan: DungeonPlan, sectionId: string, kind: DungeonRoomKind): DungeonPlan {
+export function addRoom(plan: DungeonPlan, sectionId: string, kind: DungeonRoomKind, language: CampaignLanguage = 'en'): DungeonPlan {
   if (roomsOf(plan).length >= MAX_DUNGEON.rooms || !sectionsOf(plan).some(s => s.id === sectionId)) return plan;
-  const room = newRoom(plan, kind);
+  const room = newRoom(plan, kind, language);
   return { ...plan, levels: plan.levels.map(l => ({ ...l, sections: l.sections.map(s => (s.id === sectionId ? { ...s, rooms: [...s.rooms, room] } : s)) })) };
 }
 
@@ -109,9 +110,9 @@ export function setWay(plan: DungeonPlan, id: string, change: Partial<Pick<Way, 
 export const removeWay = (plan: DungeonPlan, id: string): DungeonPlan => ({ ...plan, ways: plan.ways.filter(w => w.id !== id) });
 
 // A section starts with one room
-export function addSection(plan: DungeonPlan, levelId: string): DungeonPlan {
+export function addSection(plan: DungeonPlan, levelId: string, language: CampaignLanguage = 'en'): DungeonPlan {
   if (sectionsOf(plan).length >= MAX_DUNGEON.sections || roomsOf(plan).length >= MAX_DUNGEON.rooms) return plan;
-  const section: Section = { id: freeDungeonId('s', sectionsOf(plan)), name: '', rooms: [newRoom(plan, 'chamber')] };
+  const section: Section = { id: freeDungeonId('s', sectionsOf(plan)), name: '', rooms: [newRoom(plan, 'chamber', language)] };
   return { ...plan, levels: plan.levels.map(l => (l.id === levelId ? { ...l, sections: [...l.sections, section] } : l)) };
 }
 
@@ -133,9 +134,9 @@ export function removeSection(plan: DungeonPlan, id: string): DungeonPlan {
 }
 
 // Below the last one, with one section and one room
-export function addLevel(plan: DungeonPlan): DungeonPlan {
+export function addLevel(plan: DungeonPlan, language: CampaignLanguage = 'en'): DungeonPlan {
   if (plan.levels.length >= MAX_DUNGEON.levels || sectionsOf(plan).length >= MAX_DUNGEON.sections || roomsOf(plan).length >= MAX_DUNGEON.rooms) return plan;
-  const level: DungeonLevel = { id: freeDungeonId('l', plan.levels), secret: false, sections: [{ id: freeDungeonId('s', sectionsOf(plan)), name: '', rooms: [newRoom(plan, 'chamber')] }] };
+  const level: DungeonLevel = { id: freeDungeonId('l', plan.levels), secret: false, sections: [{ id: freeDungeonId('s', sectionsOf(plan)), name: '', rooms: [newRoom(plan, 'chamber', language)] }] };
   return { ...plan, levels: [...plan.levels, level] };
 }
 

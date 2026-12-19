@@ -189,7 +189,7 @@ export default function TablePage() {
         body: JSON.stringify({ session: answer.session, text, mark: revealed ? 'revealed' : 'open' }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Request failed (${res.status}).`);
-      notes.setNotes(n => (revealed ? addRevealed(n, text) : removeRevealed(n, text)));
+      notes.setNotes(n => (revealed ? addRevealed(n, text, notes.language) : removeRevealed(n, text)));
     } catch (err) {
       mark(revealed ? 'open' : 'revealed');
       setPlanError(`${t('The clue was not saved.')} ${t((err as Error).message)}`);

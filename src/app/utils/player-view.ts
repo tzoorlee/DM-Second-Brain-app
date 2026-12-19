@@ -2,6 +2,7 @@ import matter from 'gray-matter';
 import { kindOf } from './ingest-sources';
 import { IngestState, readReal, readStaged } from './ingest-state';
 import { wordsOf } from './plan-format';
+import { isWorldOpen } from './vault';
 import { isPlayerVisible, splitDmSecrets } from './wiki';
 
 // What players can read of a page, to tell the DM when an ingest changes it. Players get
@@ -88,6 +89,10 @@ function sessionHighlight(s: IngestState, path: string): string {
 
 // The staged pages the DM should check first, with the reason
 export function highlights(s: IngestState): Record<string, string> {
-  if (kindOf(s.id) !== 'session') return Object.fromEntries(publicChanges(s).map(p => [p, 'Players will see this']));
+  // A world has no players: its pages are read by the DM alone
+  if (isWorldOpen()) return {};
+  if (kindOf(s.id) !== 'session') {
+    return Object.fromEntries(publicChanges(s).map(p => [p, playerView(p, readStaged(s, p)) === null ? 'Players will no longer see this page' : 'Players will see this']));
+  }
   return Object.fromEntries(s.changes.map(c => [c.path, sessionHighlight(s, c.path)]).filter(([, why]) => why));
 }

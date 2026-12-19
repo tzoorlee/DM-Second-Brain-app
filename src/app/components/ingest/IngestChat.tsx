@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import ChatText from '../ChatText';
 import { IngestView, SourceInfo } from './api';
 import { useT } from '../../i18n/lang';
-import { sentText, sourceTitle } from '../../i18n/source-title';
+import { sentText, sourceTitle, START_MESSAGE } from '../../i18n/source-title';
 
 export interface Bubble {
   who: 'dm' | 'ai' | 'staged';
@@ -32,7 +32,14 @@ export function bubblesOf(view: IngestView): Bubble[] {
     view.messages.flatMap(m => (typeof m.content === 'string' ? [] : m.content))
       .flatMap(b => (b.type === 'tool_result' && b.is_error ? [b.tool_use_id] : [])),
   );
-  for (const m of view.messages) {
+  for (const [i, m] of view.messages.entries()) {
+    // The first message is the app's: long instructions to the agent, not the DM's words. What the
+    // DM added before the agent answered comes after it.
+    if (i === 0 && m.role === 'user') {
+      bubbles.push({ who: 'dm', text: START_MESSAGE });
+      if (typeof m.content !== 'string') for (const b of m.content.slice(1)) if (b.type === 'text') bubbles.push({ who: 'dm', text: b.text });
+      continue;
+    }
     if (typeof m.content === 'string') {
       bubbles.push({ who: m.role === 'user' ? 'dm' : 'ai', text: m.content });
       continue;

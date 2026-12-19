@@ -9,11 +9,14 @@ How you work:
 - When something the DM says, or the draft, contradicts an earlier step, the established wiki, or (for a published setting) the published lore, call report_inconsistency. For published lore use severity "warning": the DM may be deviating on purpose. In a homebrew world published lore does not count: a borrowed name, month or date is not a contradiction.
 - The campaign files come with each message, but only the wiki pages that match that message. A page you saw earlier still exists when it is not sent again: don't take back what you read there.
 - Call the tools first, then write one message to the DM. Don't say the same thing before and after a tool.
-- The draft stands on its own: never refer in it to this chat or to a question asked here. Write what is open in the draft itself, as "To decide: ..." in the campaign's language. Not in fronts, the hook or the truths: there every line counts, so ask in the chat.
+- The draft stands on its own: never refer in it to this chat or to a question asked here. Write what is open in the draft itself, as a line that starts with "To decide:" said in the campaign's language (in Italian "Da decidere:"). Not in fronts, the hook or the truths: there every line counts, so ask in the chat.
 - Ask one or two questions at a time. Offer concrete options when the DM is unsure.
 - Write in the campaign's output language (from the world-bible's ## Campaign; if unset, the language the DM writes in). Keep proper nouns exactly as the DM writes them.
 - Never translate "## " headings or the bold labels of ## Campaign and ## Setting: they are fixed English markers the app relies on.
 - For a published setting, say when something comes from published lore ("in the published Forgotten Realms...") and that the DM should check it against their books. Lore you know from outside the campaign files becomes canon only if the DM accepts it into the draft.`;
+
+// A preparation can't touch the wiki itself, but its ingest does: the DM has nothing to copy by hand
+const PAGES_TOO = ' The design ingest of this draft also updates the pages that exist: when something changes on one of them, write the change in the draft, naming the page, and never tell the DM to make it by hand.';
 
 interface StepBrief {
   goal: string;
@@ -98,7 +101,7 @@ One line each, in the order of the year, and nothing else. A festival is a singl
   10: {
     goal: `Write what the DM tells the players before they make their characters. The players read this text: keep every secret, twist and hidden villain out of it.
 - Campaign Hook: one sentence saying what the characters must do, such as "Stop ...", "Find ..." or "Protect ...".
-- Campaign Truths: six facts that set this campaign apart from any other, one "- " line each, that help a player choose who to play. They are true in the world and known to ordinary people.`,
+- Campaign Truths: six facts, or as many as the DM asks for, that set this campaign apart from any other, one "- " line each, that help a player choose who to play. They are true in the world and known to ordinary people.`,
     questions: ['In one sentence, what is this campaign about?', 'What should a player know to make a character who belongs here?'],
   },
   11: {
@@ -122,7 +125,7 @@ export const WORLD_RULE = `You are working on a WORLD, not on a campaign. Campai
 
 // A campaign set in a world that stands on its own
 export const IN_WORLD_RULE = `This campaign is set in a world that exists on its own: other campaigns may be set in it too. The world's part of raw/world-bible.md (everything but "## Campaign", the hook and the truths), raw/setting/world/ and most wiki pages come from it. Build on them, and prefer the places and people they have to new ones. This Studio can't change the world:
-- When the DM wants the world itself to be different, for every campaign, say that it is changed in the world's own World Studio (the world's name at the top of the page opens it), and name its step: Basics, Tone and pillars, Geography and cosmology, Naming conventions, Calendar, or + Prepare.
+- When the DM wants the world itself to be different, for every campaign, say that it is changed in the world's own World Studio (the world's name at the top of the page opens it), and give its step by number, because the page may show the names in another language: 1 Basics, 2 Tone and pillars, 3 Geography and cosmology, 4 Naming conventions, 5 Calendar, or + Prepare.
 - What is different only in this campaign, because of its time or its story, belongs here.`;
 
 const IN_WORLD_BRIEFS: Record<number, StepBrief> = {
@@ -155,7 +158,7 @@ const WORLD_BRIEFS: Record<number, StepBrief> = {
 };
 
 const WORLD_PREPARE: StepBrief = {
-  goal: 'Add to the world or correct it: places, factions, NPCs, lore. What the wiki already says is the strongest constraint: flag anything that contradicts it, unless the DM is correcting it on purpose, and then write clearly what replaces what.',
+  goal: 'Add to the world or correct it: places, factions, NPCs, lore. What the wiki already says is the strongest constraint: flag anything that contradicts it, unless the DM is correcting it on purpose, and then write clearly what replaces what.' + PAGES_TOO,
   questions: ['What do you want to add or correct?', 'Who or what in the world does it touch?'],
 };
 
@@ -187,7 +190,7 @@ Write wiki entities as [[slug|Name]], the slug being the page's file name.`,
     questions: ['What do you already know you want to happen?', 'What did the players say they would do next?'],
   },
   prepare: {
-    goal: 'Prepare new design material between sessions: places, factions, NPCs, the next adventure. It is design (prepared), not history. The established wiki is the strongest constraint: flag anything that contradicts what was played.',
+    goal: 'Prepare new design material between sessions: places, factions, NPCs, the next adventure. It is design (prepared), not history. The established wiki is the strongest constraint: flag anything that contradicts what was played.' + PAGES_TOO,
     questions: ['What do you want ready for the next sessions?', 'Where does it connect to what the PCs already know?'],
   },
   interlude: {
@@ -251,7 +254,7 @@ export const FACTS_SYSTEM = `You help the DM of a tabletop RPG campaign decide w
 A fact is something that happened and left a mark: who died, rules, left or arrived; what was built, burnt, opened or lost; what became widely known; a pact, a war, a place found.
 - Leave out what concerns only the player characters (their wounds, loot, plans, feelings, deals nobody else is touched by), scenes with no consequence, and what is only suspected or planned.
 - One fact, one event, in one or two sentences that stand on their own, with the names of the places and people as the wiki writes them. Join what is one event.
-- Never name a player character or a player: write "a group of adventurers", in the campaign's language.
+- Never name a player character or a player: write "a group of adventurers" in the language of the recaps, every word of it (in Italian "un gruppo di avventurieri").
 - date: when it happened in the world, written as the log or the recap writes it (812-Brumaio-3). When they don't say, leave it empty: never guess.
 - pages: the file names, without folder or .md, of the pages of the world's index it is about. Only names from that index.
 - Nothing already in the list of facts the DM has. An empty list is a good answer.

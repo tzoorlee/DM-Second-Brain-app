@@ -314,6 +314,19 @@ describe('Ingest agent', () => {
     expect(JSON.stringify([model.calls, design.calls])).not.toContain('XFRONT');
   });
 
+  it('asks for the discussion in the campaign’s language', async () => {
+    fs.writeFileSync(path.join(root, 'raw', 'world-bible.md'), '# World Bible\n\n## Campaign\n- **Output language**: Italiano\n');
+    const model = new FakeModel([say('ok')]);
+    await startIngest(ID, model, collect().emit);
+    expect(lastUserText(model.calls[0])).toMatch(/output language is Italiano: the discussion[^\n]*$/);
+    // Never filled in
+    discardIngest(loadIngest(ID)!);
+    fs.writeFileSync(path.join(root, 'raw', 'world-bible.md'), '# World Bible\n\n## Campaign\n- **Output language**: (the language the agent writes the wiki in)\n');
+    const unset = new FakeModel([say('ok')]);
+    await startIngest(ID, unset, collect().emit);
+    expect(lastUserText(unset.calls[0])).not.toContain('output language is');
+  });
+
   it('asks what the PCs call a page made public by a session, and keeps its true name secret', () => {
     const text = startMessage({ kind: 'session', id: 'session-01', files: ['raw/sessions/session-01.md'] } as unknown as Parameters<typeof startMessage>[0]);
     expect(text).toContain('what they call it');

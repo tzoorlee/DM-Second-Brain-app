@@ -257,7 +257,7 @@ export default function DungeonPanel({ open, tools, places, titleOf, isHidden, s
               <label>
                 {t('Add a room here')}
                 <select value="" onChange={e => {
-                  const next = addRoom(p, s.id, e.target.value as DungeonRoom['kind']);
+                  const next = addRoom(p, s.id, e.target.value as DungeonRoom['kind'], tools.language);
                   onChange(next);
                   onSelect(roomsOf(next).at(-1)!.id);
                 }}>
@@ -270,7 +270,7 @@ export default function DungeonPanel({ open, tools, places, titleOf, isHidden, s
           </div>
         ))}
         <div className="atlas-actions">
-          <button type="button" className="secondary" onClick={() => onChange(addSection(p, level.id))}>{t('Add a section')}</button>
+          <button type="button" className="secondary" onClick={() => onChange(addSection(p, level.id, tools.language))}>{t('Add a section')}</button>
           {levelIndex > 0 && (
             <button type="button" className="secondary" onClick={() => {
               onSelect(null);
@@ -292,7 +292,7 @@ export default function DungeonPanel({ open, tools, places, titleOf, isHidden, s
         <Choice label={t('Size')} value={p.size} options={DUNGEON_SIZES} onChange={size => onChange(setDungeon(p, { size: size as DungeonPlan['size'] }))} />
         {p.levels.length < MAX_DUNGEON.levels && (
           <button type="button" className="secondary" onClick={() => {
-            const next = addLevel(p);
+            const next = addLevel(p, tools.language);
             onChange(next);
             toLevel(next.levels.at(-1)!.id);
           }}>{t('Add a level below')}</button>

@@ -7,6 +7,25 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.38.1] - 2026-12-19
+
+### Changed
+
+- The ingest chat opens with a short sentence in your language, instead of the app's long instructions to the AI.
+- The AI of the ingest speaks the campaign's language from its first message.
+- In a campaign written in Italian, the names of a dungeon's new rooms and the line of a clue ticked at the table are in Italian. What is already saved stays as it is.
+- When you say that the players already know a fact that came from the world, the AI tells you at once how it becomes public, instead of promising what the app then refuses.
+- In a preparation, the AI writes in the draft what changes on the pages that exist, for the ingest to update them, instead of asking you to do it by hand.
+
+### Fixed
+
+- Notes not saved yet belong to their campaign: they no longer show in the others open in the same browser, and can't be saved in the wrong one.
+- The boxes of the common house rules stand beside their text.
+- A river that ends in a hidden lake no longer shows players where the lake is. Maps already shown keep their picture until you redraw them: the Atlas marks the ones this concerns.
+- The review of an ingest no longer says that players will see a page when they will stop seeing it, or when it belongs to a world, which has no players.
+- The AI is told to keep who secretly leads or belongs to a faction in the DM's part of both pages.
+- Links in the text of every page can be read on the dark background.
+
 ## [0.38.0] - 2026-12-19
 
 ### Added

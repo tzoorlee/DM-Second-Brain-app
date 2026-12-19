@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import type { CampaignLanguage } from '../../utils/campaign-language';
 import { defaultDungeon } from '../../utils/dungeon/check';
 import type { DungeonPlan } from '../../utils/dungeon/plan';
 import { newSeed } from '../../utils/watabou';
@@ -37,13 +38,14 @@ const levelAfter = (plan: DungeonPlan, level: string) => (plan.levels.some(l => 
 
 // Kept apart from the editor, like a building: Player Safe closes the editor at once, and the
 // DM finds the work again after. An answer for a dungeon closed meanwhile is dropped.
-export function useDungeon() {
+// language: the campaign's, for the names of new rooms
+export function useDungeon(language: CampaignLanguage = 'en') {
   const [dungeon, setDungeon] = useState<OpenDungeon | null>(null);
   const keys = useRef(0);
 
   // first: a generated dungeon, not saved yet
   const open = (map: { id: string | null; name: string; place: string | null; replaces: boolean }, plan: DungeonPlan | null = null, first?: DungeonPlan) => {
-    const now = plan ?? first ?? defaultDungeon('crypt', newSeed());
+    const now = plan ?? first ?? defaultDungeon('crypt', newSeed(), 'built', language);
     const next: OpenDungeon = { ...map, key: ++keys.current, history: start(now), saved: plan, level: now.levels[0].id, asking: false, notes: [], notDungeon: null, error: '' };
     setDungeon(next);
     return next;
@@ -83,7 +85,7 @@ export function useDungeon() {
 
   const close = () => setDungeon(null);
 
-  return { dungeon, open, ask, update, close };
+  return { dungeon, open, ask, update, close, language };
 }
 
 export type DungeonTools = ReturnType<typeof useDungeon>;
