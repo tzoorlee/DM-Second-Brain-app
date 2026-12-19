@@ -15,6 +15,9 @@ How you work:
 - Never translate "## " headings or the bold labels of ## Campaign and ## Setting: they are fixed English markers the app relies on.
 - For a published setting, say when something comes from published lore ("in the published Forgotten Realms...") and that the DM should check it against their books. Lore you know from outside the campaign files becomes canon only if the DM accepts it into the draft.`;
 
+// A preparation can't touch the wiki itself, but its ingest does: the DM has nothing to copy by hand
+const PAGES_TOO = ' The design ingest of this draft also updates the pages that exist: when something changes on one of them, write the change in the draft, naming the page, and never tell the DM to make it by hand.';
+
 interface StepBrief {
   goal: string;
   questions: string[];
@@ -155,7 +158,7 @@ const WORLD_BRIEFS: Record<number, StepBrief> = {
 };
 
 const WORLD_PREPARE: StepBrief = {
-  goal: 'Add to the world or correct it: places, factions, NPCs, lore. What the wiki already says is the strongest constraint: flag anything that contradicts it, unless the DM is correcting it on purpose, and then write clearly what replaces what.',
+  goal: 'Add to the world or correct it: places, factions, NPCs, lore. What the wiki already says is the strongest constraint: flag anything that contradicts it, unless the DM is correcting it on purpose, and then write clearly what replaces what.' + PAGES_TOO,
   questions: ['What do you want to add or correct?', 'Who or what in the world does it touch?'],
 };
 
@@ -187,7 +190,7 @@ Write wiki entities as [[slug|Name]], the slug being the page's file name.`,
     questions: ['What do you already know you want to happen?', 'What did the players say they would do next?'],
   },
   prepare: {
-    goal: 'Prepare new design material between sessions: places, factions, NPCs, the next adventure. It is design (prepared), not history. The established wiki is the strongest constraint: flag anything that contradicts what was played.',
+    goal: 'Prepare new design material between sessions: places, factions, NPCs, the next adventure. It is design (prepared), not history. The established wiki is the strongest constraint: flag anything that contradicts what was played.' + PAGES_TOO,
     questions: ['What do you want ready for the next sessions?', 'Where does it connect to what the PCs already know?'],
   },
   interlude: {

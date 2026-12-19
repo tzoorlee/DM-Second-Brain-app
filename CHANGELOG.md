@@ -15,6 +15,7 @@ Versions up to 0.3.2 were released as `dashboard/` inside the
 - The AI of the ingest speaks the campaign's language from its first message.
 - In a campaign written in Italian, the names of a dungeon's new rooms and the line of a clue ticked at the table are in Italian. What is already saved stays as it is.
 - When you say that the players already know a fact that came from the world, the AI tells you at once how it becomes public, instead of promising what the app then refuses.
+- In a preparation, the AI writes in the draft what changes on the pages that exist, for the ingest to update them, instead of asking you to do it by hand.
 
 ### Fixed
 
