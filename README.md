@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.32.1-blue)
+![version](https://img.shields.io/badge/version-0.33.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -57,6 +57,27 @@ from the campaign name; names in other scripts (say "Дракон") get `campaig
 `campaign-2`, ... and keep their title. To version it, run
 `git init` inside it and keep the repository private: `secrets/` is not ignored.
 
+### Worlds
+
+A world exists on its own, before any campaign. **New world**, in the same menu, makes a folder
+with the world's vault in `world/` and room for its campaigns in `campaigns/`:
+
+```
+valdombra/
+  dm-second-brain-world.json
+  world/        a vault like a campaign's: raw/, wiki/, output/maps/
+  campaigns/    one folder for each campaign of the world
+```
+
+Open a world from the menu or the list to see its wiki, its Atlas and its
+[World Studio](#world-studio), which has only the steps that belong to a world. A world has no
+players, sessions or table: in Player Safe nothing of it is shown. Every page says at the top what
+is open, such as `Valdombra › Le brume`.
+
+The app lists and opens the campaigns it finds in `campaigns/`; making one from the app, and
+bringing the world's changes into it, comes in the next version. Campaigns with no world stay as
+they are. Any text editor, Obsidian included, can open these folders; none is needed.
+
 ### A new campaign in an old world
 
 To play a new campaign in a world you already built, with other players or years later,
@@ -101,9 +122,10 @@ because a newer format could mark secrets in a way this version doesn't hide.
 ## World Studio
 
 Open **World Studio** from the campaign menu (or right after creating a campaign) to build
-your world in eleven steps: basics, tone and pillars, geography and cosmology, naming, house
-rules, the SRD, worldbuilding, the starting point, the hook and truths, the fronts, and a
-summary. Each step is a chat with
+your world in twelve steps: basics, tone and pillars, geography and cosmology, naming, the
+calendar, house rules, the SRD, worldbuilding, the starting point, the hook and truths, the fronts, and a
+summary. In a [world](#worlds) the steps are eight: house rules, starting point, hook and truths,
+and fronts belong to a campaign. Each step is a chat with
 an AI partner next to a live draft of the file it writes:
 
 - you write what you have in mind and discuss it; the AI proposes changes to the draft,
@@ -119,6 +141,13 @@ an AI partner next to a live draft of the file it writes:
 
 Works with a published setting too: the steps then help you adapt it and record your
 deviations from the published canon.
+
+**Calendar** has a form too: the era, the current year, the weekdays, and the months in order, with
+their days and the festivals between them. Start from Harptos or from months of your own, or ask the
+AI for names. It is saved in `raw/worldbuilding/calendar.md`; once the design is in the wiki, its
+months also replace those of `wiki/world/calendar.md`. The fields for a date (`812-Brumaio-3`, or
+`812-Midwinter` for a festival) then offer its months and warn of one it doesn't have. Dates already
+written never change.
 
 Two steps are optional, and belong to the campaign rather than to its world:
 
@@ -140,6 +169,9 @@ Two steps are optional, and belong to the campaign rather than to its world:
   `raw/interludes/` with its in-world date; the AI helps you say, fact by fact, what the
   players know.
 
+In a world, **+ Prepare** is how you add to it or correct it once its first design is in the wiki;
+Worldbuilding is then read-only.
+
 Both are checked against the wiki (what was played is the strongest constraint). Each shows
 its status — draft, written, ingested — and, once written, **Ingest it now** and the
 terminal command. After the agent has ingested one, it is read-only: start a new one to add more.
@@ -155,7 +187,7 @@ Once the ingest writes the page, the Atlas offers to **Tie** the map to it.
 
 **AI credentials**: set `ANTHROPIC_API_KEY` in `.env.local`, or run `ant auth login`. With a
 user-level key (`sk-ant-usr…`), also set `ANTHROPIC_WORKSPACE_ID` to the workspace to use. The
-eleven steps use `claude-opus-5-5` (`STUDIO_MODEL`); Session, Prepare and Interlude use the
+steps use `claude-opus-5-5` (`STUDIO_MODEL`); Session, Prepare and Interlude use the
 faster `claude-sonnet-5-5` (`STUDIO_PREP_MODEL`). Each message costs a few cents
 on your Anthropic account; the Studio shows the tokens each step used. Without credentials
 the Studio still works: you write the drafts by hand.
@@ -456,7 +488,8 @@ All endpoints are local and read the open campaign: the one set by `VAULT_PATH`,
 one picked in `CAMPAIGNS_DIR`. If it can't be opened, they answer `503` with a message.
 Campaigns are named by their folder name (the *id*), never by a path.
 
-- `GET /api/vault` reports whether the campaign can be opened, and which format it uses.
+- `GET /api/vault` reports whether the campaign can be opened, which format it uses, and whether
+  it is a `world`. In a world, every answer for players is a 404.
 - `GET /api/search` accepts `q`, `mode` (`dm` or `player`; anything else is treated as
   `player`), `type`, `canon` and `status`.
 - `GET /api/entity` returns one page with its `links` (resolved link fields, `linkedFrom`,
@@ -494,11 +527,13 @@ Campaigns are named by their folder name (the *id*), never by a path.
   requested changes as NDJSON, review, page diff, source material, apply, discard). Only ids
   cross the API; wiki paths are checked against the slug pattern.
 - `GET /api/campaigns` returns the mode (`campaigns-dir`, `vault-path` or `unconfigured`),
-  the open campaign's id and title, and the campaigns in `CAMPAIGNS_DIR`.
+  what is open (`active`, with its title), the `worlds` with their campaigns, and the campaigns with
+  no world.
 - `POST /api/campaigns` with `{ "name": "..." }` creates a campaign from the template and
   opens it; add `"from": "<id>"` (and `"copyHouseRules": false` to leave the rules out) to
-  start from the world of another campaign. `POST /api/campaigns/active` with `{ "id": "..." }` opens another campaign
-  (`404` for an unknown id). Both answer `409` when `VAULT_PATH` is set.
+  start from the world of another campaign. `POST /api/campaigns/active` with `{ "id": "..." }` opens another campaign,
+  with `{ "world": "...", "campaign": "..." }` one of a world, and with the world alone the world
+  (`404` for an unknown id). `POST /api/worlds` with `{ "name": "..." }` creates a world and opens it. They answer `409` when `VAULT_PATH` is set.
 
 ## Project structure
 
@@ -509,7 +544,8 @@ This is a Next.js project.
 - Tests are in `tests/` and run with `pnpm test` (Vitest).
 - Utilities are in `src/app/utils/`:
   - `vault.ts` finds and checks the open campaign;
-  - `campaigns.ts` lists, opens and creates campaigns;
+  - `campaigns.ts` lists, opens and creates worlds and campaigns;
+  - `calendar-format.ts` reads and writes the calendar;
   - `template.ts` downloads and unpacks the template;
   - `wiki.ts` reads it;
   - `search.ts` builds the index;

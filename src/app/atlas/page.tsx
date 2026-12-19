@@ -106,6 +106,7 @@ function Atlas() {
   const edits = useRef<{ last: Promise<unknown>; waiting: number }>({ last: Promise.resolve(), waiting: 0 });
 
   const ready = vault?.ok === true;
+  const worldOpen = vault?.ok === true && vault.world === true;
   const wiki = useWiki(ready);
   const { mode, entity } = wiki;
   const dmMode = mode === 'dm';
@@ -176,12 +177,13 @@ function Atlas() {
   };
 
   useEffect(() => {
-    if (!ready) return;
+    // A world has nothing for players: the banner says so
+    if (!ready || (worldOpen && mode !== 'dm')) return;
     const init = async () => {
       await read();
     };
     init();
-  }, [ready, mode]);
+  }, [ready, worldOpen, mode]);
 
   // Reload, close and Back ask first. Back needs an entry of its own to stop at.
   const unsaved =
@@ -811,7 +813,7 @@ function Atlas() {
       </header>
 
       <main className="panel glass atlas-main" aria-label="Map">
-        {!dmMode && <div className="mode-banner">{vault.world ? WORLD_PLAYER_SAFE : 'Player Safe · DM secrets are hidden'}</div>}
+        {!dmMode && <div className="mode-banner">{worldOpen ? WORLD_PLAYER_SAFE : 'Player Safe · DM secrets are hidden'}</div>}
         {error && <p className="studio-error atlas-error" role="alert">{error}</p>}
         {dmMode && map?.tie && !workbench && (
           <p className="studio-map-tie atlas-tie" role="status">
