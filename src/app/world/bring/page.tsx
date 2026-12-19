@@ -115,7 +115,7 @@ export default function BringPage() {
             )}
             {open.length > 0 && (
               <div className="campaign-form-row world-send">
-                <button type="button" disabled={busy !== null || chosen === 0 || view.waiting !== null} onClick={send}>{busy === 'send' ? 'Opening the world…' : `Bring ${countOf(chosen, 'fact')} to the world`}</button>
+                <button type="button" disabled={busy !== null || chosen === 0 || view.waiting !== null} onClick={send}>{busy === 'send' ? 'Opening the world…' : chosen ? `Bring ${countOf(chosen, 'fact')} to the world` : 'Choose what to bring'}</button>
                 <span className="campaign-form-hint">{view.waiting ? 'The facts already sent come first.' : 'The app opens the world on their ingest: nothing changes there until you approve it.'}</span>
               </div>
             )}
