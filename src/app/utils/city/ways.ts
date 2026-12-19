@@ -26,6 +26,8 @@ export interface WaysContext {
   width: number;
   wall: Point[] | null;
   gates: Point[];
+  // Where the river ends, if it does: no bridge stands there
+  sea?: Point[] | null;
   // Where a bridge may stand: on the picture
   size: [number, number];
 }
@@ -126,6 +128,8 @@ function wear(way: Point[], straight: Point[][], keep: (p: Point) => Point, room
 
 export function crossings(ctx: WaysContext) {
   const { river, width, wall, gates, size } = ctx;
+  const shore = ctx.sea?.slice(0, -2);
+  const atSea = (p: Point) => shore !== undefined && (inside(p, ctx.sea!) || toLine(p, shore) < 30);
   const bridges: Bridge[] = [];
   // Ways that ended at the foot of a bridge, and where they were going
   const ends: { foot: Point; v: Point; end: Point; loose: boolean }[] = [];
@@ -207,6 +211,7 @@ export function crossings(ctx: WaysContext) {
       if (i < 1 || i >= line.length - 1) continue;
       const b = bridgeAt(i);
       const [a, , , z] = b.way;
+      if (atSea(a) || atSea(z)) continue;
       // Not where the river turns back under it
       if (toLine(a, river) < width / 2 + FOOT + STRAIGHT - 5 || toLine(z, river) < width / 2 + FOOT + STRAIGHT - 5) continue;
       if (bridges.some(o => dist(centre(o), centre(b)) < APART)) continue;

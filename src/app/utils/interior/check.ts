@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MAX_SEED, newSeed } from '../watabou';
+import { stairsInPassage } from './build';
 import { Building, BUILDING_SIZES, BUILDINGS, CRAFTS, Floor, freeInteriorId, InteriorPlan, Level, LEVELS, MAX_INTERIOR, Room, ROOM_KINDS, ROOM_SIZES, RoomKind } from './plan';
 
 const slug = z.string().min(1).max(200).transform(s => s.normalize('NFC').toLowerCase());
@@ -106,7 +107,7 @@ const usualRooms = (kind: Building, level: Level, taken: { id: string }[], guess
 export function defaultInterior(kind: Building, seed: number): InteriorPlan {
   const taken: Room[] = [];
   const floors = LEVELS.filter(l => USUAL[kind][l]).map((level, i): Floor => ({ id: `f${i + 1}`, level, secret: false, rooms: usualRooms(kind, level, taken, true) }));
-  return { version: 1, seed, kind, craft: kind === 'workshop' ? 'smith' : null, size: 'medium', floors };
+  return stairsInPassage({ version: 1, seed, kind, craft: kind === 'workshop' ? 'smith' : null, size: 'medium', floors });
 }
 
 // Keeps what can be built from an AI answer, with only pages of the wiki. Throws when there

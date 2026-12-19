@@ -314,6 +314,12 @@ export default function CityPanel({ city, tools, places, lands, titleOf, isHidde
               options={Object.keys(SIDES)}
               onChange={side => onChange({ ...p, water: { ...p.water, angle: SIDES[side] } })}
             />
+            {p.water.kind === 'coast' && (
+              <label className="atlas-check">
+                <input type="checkbox" checked={p.water.river === true} onChange={e => onChange({ ...p, water: { kind: 'coast', angle: p.water.angle, harbour: p.water.harbour, ...(e.target.checked ? { river: true } : {}) } })} />
+                A river flows into it
+              </label>
+            )}
             {p.water.kind === 'coast' && p.size !== 'village' && (
               <label className="atlas-check">
                 <input type="checkbox" checked={p.water.harbour} onChange={e => onChange({ ...p, water: { ...p.water, harbour: e.target.checked } })} />

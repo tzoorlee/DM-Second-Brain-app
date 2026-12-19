@@ -28,6 +28,10 @@ export const MARK_DRAWINGS: Record<Mark, string> = {
     house(-17, 1, 6, 2) + house(17, 1, 6, 0) + house(-5, 2, 6, 1) + house(6, 3, 6, 2) +
     `<path d="M-31 13v-13q31 9 62 0v13q-31 7-62 0z" fill="${STONE}" ${LINE}/>${door(0, 16.5, 5, 6)}<path d="M-24 6v3M-15 8v3M15 8v3M24 6v3" ${LINE}/>` +
     tower(-31, 14, 5, 18, true) + tower(31, 14, 5, 18, true),
+  // With no wall
+  town:
+    shadow(33, 13) + house(-13, -9, 6, 0) + house(12, -9, 6, 1) + tower(0, -5, 4, 18, true) + house(-23, -1, 6, 2) + house(23, -1, 6, 0) + house(-9, 2, 6, 1) + house(9, 3, 6, 2) +
+    house(-18, 10, 6, 0) + house(18, 11, 6, 1) + house(0, 13, 6.5, 0),
   village: shadow(24, 11) + house(-9, -3, 5.5, 1) + tower(5, -1, 3, 11, true) + house(-15, 6, 6, 0) + house(15, 4, 6, 2) + house(0, 10, 6.5, 1),
   inn: shadow(17, 10) + house(0, 10, 9, 2) + `<path d="M15 10v-18h8" fill="none" ${LINE}/><path d="M18.5 -8v6h6v-6z" fill="#e0b95a" ${LINE}/>`,
   tower: shadow(13, 10) + tower(0, 10, 6, 24, true),
@@ -50,7 +54,7 @@ export const MARK_DRAWINGS: Record<Mark, string> = {
 
 // Half its width, and how far below its point it stands
 export const MARK_SIZES: Record<Mark, [number, number]> = {
-  city: [40, 16], village: [24, 11], inn: [20, 11], tower: [12, 11], castle: [26, 13], ruin: [22, 11], temple: [20, 11], cave: [22, 12], camp: [19, 11], wreck: [0, 0], none: [0, 0],
+  city: [40, 16], town: [33, 14], village: [24, 11], inn: [20, 11], tower: [12, 11], castle: [26, 13], ruin: [22, 11], temple: [20, 11], cave: [22, 12], camp: [19, 11], wreck: [0, 0], none: [0, 0],
 };
 
 export const MARK_SCALE = 1.15;

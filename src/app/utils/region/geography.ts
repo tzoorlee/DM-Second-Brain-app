@@ -6,7 +6,7 @@ export type Point = [number, number];
 
 export const GROUNDS = ['temperate', 'dry', 'cold'] as const;
 export const AREA_KINDS = ['sea', 'lake', 'mountains', 'hills', 'wood', 'marsh', 'desert', 'salt', 'pans', 'ruined-pans', 'snow'] as const;
-export const MARKS = ['city', 'village', 'inn', 'tower', 'castle', 'ruin', 'temple', 'cave', 'camp', 'wreck', 'none'] as const;
+export const MARKS = ['city', 'town', 'village', 'inn', 'tower', 'castle', 'ruin', 'temple', 'cave', 'camp', 'wreck', 'none'] as const;
 export const LINE_KINDS = ['road', 'path', 'river'] as const;
 
 export type AreaKind = (typeof AREA_KINDS)[number];

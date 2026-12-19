@@ -4,7 +4,7 @@ import { buildBlock, House } from './blocks';
 import { buildCopses, buildFields, CountryContext, Field } from './country';
 import { area, clip, curve, dist, hash, inside, lerp, middle, nearestOn, random, shrink, spaced, toLine, toSegment } from './geometry';
 import { CityPlan, DistrictKind, Landmark, Size } from './plan';
-import { buildLand, Land, LAND_RADIUS } from './surroundings';
+import { buildLand, Land, LAND_RADIUS, type LandContext } from './surroundings';
 import { buildCastle, Castle, CASTLE_REACH, CASTLE_SCALE, castleWall, MOAT_OUT, MOAT_WIDTH } from './castle';
 import { buildVillage, Thing, villageLanes } from './village';
 import { bend, Bridge, clearGate, crossings, DECK, sideOf, unit } from './ways';
@@ -152,7 +152,7 @@ export function buildCity(plan: CityPlan, { quick = false } = {}): City {
   let river: Point[] | null = null;
   let sea: Point[] | null = null;
   const across: Point = [-towards[1], towards[0]];
-  if (plan.water.kind === 'river') {
+  if (plan.water.kind === 'river' || (plan.water.kind === 'coast' && plan.water.river)) {
     const r = random(plan.seed, 'river');
     // Beside the main square, on a side chosen by the seed
     // A castle's river runs outside its wall
@@ -163,7 +163,8 @@ export function buildCity(plan: CityPlan, { quick = false } = {}): City {
       return [centre[0] + towards[0] * t + across[0] * bend, centre[1] + towards[1] * t + across[1] * bend] as Point;
     });
     river = curve(river, 8);
-  } else if (plan.water.kind === 'coast') {
+  }
+  if (plan.water.kind === 'coast') {
     const r = random(plan.seed, 'coast');
     const shore = plan.size === 'castle' ? CASTLE_REACH + 60 : radius * 0.9;
     const line = Array.from({ length: 15 }, (_, k): Point => {
@@ -173,6 +174,9 @@ export function buildCity(plan: CityPlan, { quick = false } = {}): City {
     });
     const far = (p: Point): Point => [p[0] + towards[0] * 3000, p[1] + towards[1] * 3000];
     sea = [...curve(line, 8), far(line[line.length - 1]), far(line[0])];
+    // It ends in the sea, a little out
+    const mouth = river ? river.findIndex(p => inside(p, sea!)) : -1;
+    if (river && mouth > 0) river = river.slice(0, mouth + 2);
   }
   const riverWidth = 20 + spacing * 0.35;
   const inRiver = (p: Point, margin: number) => river !== null && toLine(p, river) < riverWidth / 2 + margin;
@@ -264,14 +268,14 @@ export function buildCity(plan: CityPlan, { quick = false } = {}): City {
     const n: Point = [(b[1] - a[1]) / l, (a[0] - b[0]) / l];
     return n[0] * away[0] + n[1] * away[1] < 0 ? [-n[0], -n[1]] : n;
   };
-  const { bridges, cross, joined } = crossings({ river, width: riverWidth, wall, gates: gates.map(g => g.at), size: [CITY_WIDTH, CITY_HEIGHT] });
+  const { bridges, cross, joined } = crossings({ river, width: riverWidth, wall, gates: gates.map(g => g.at), sea, size: [CITY_WIDTH, CITY_HEIGHT] });
 
   // Streets along the cells' borders, inside the town and on land
   const key = (p: Point) => `${Math.round(p[0])},${Math.round(p[1])}`;
   const nodes = new Map<string, { p: Point; next: Set<string>; town: boolean; wet?: boolean }>();
   cells.forEach(c => {
     // Across the river by a bridge, if there is no other way
-    const bridge = c.water && river !== null && dist(c.seed, centre) < radius * 1.3;
+    const bridge = c.water && river !== null && dist(c.seed, centre) < radius * 1.3 && !(sea && inside(c.seed, sea));
     if (c.water && !bridge) return;
     c.poly.forEach((a, k) => {
       const b = c.poly[(k + 1) % c.poly.length];
@@ -318,9 +322,14 @@ export function buildCity(plan: CityPlan, { quick = false } = {}): City {
     out.slice(1).forEach((k, i) => used.add(`${out[i]}|${k}`).add(`${k}|${out[i]}`));
     return out.map(k => nodes.get(k)!.p);
   };
+  // With no wall, a road comes into the houses on its own bank
+  const entry = (p: Point): Point => {
+    const same = river ? town.filter(n => sideOf(n.p, river!) === sideOf(p, river!)) : [];
+    return same.length ? same.reduce((m, n) => (dist(n.p, p) < dist(m.p, p) ? n : m)).p : p;
+  };
   const squareAt = (p: Point) => plan.squares.map(s => P(s.x, s.y)).reduce((m, q) => (dist(q, p) < dist(m, p) ? q : m));
   let streets: Point[][] = quick || open ? [] : [
-    ...gates.map(g => [...(wall ? [] : [g.at]), ...path(g.at, squareAt(g.at))]),
+    ...gates.map(g => [...(wall ? [] : [g.at]), ...path(wall ? g.at : entry(g.at), squareAt(g.at))]),
     ...plan.squares.slice(1).map(s => path(P(s.x, s.y), centre)),
     ...districts.map(d => path(d, squareAt(d))),
   ].filter(s => s.length > 1 && !(river && sideOf(s[0], river) !== sideOf(s[s.length - 1], river) && !gates.some(g => s[0] === g.at) && toLine(s[0], river) < riverWidth / 2 + 70 && !wall));
@@ -349,6 +358,18 @@ export function buildCity(plan: CityPlan, { quick = false } = {}): City {
     const k = Math.max(1, smooth.findIndex(p => dist(p, foot) > 48));
     return [g.at, foot, ...bend(foot, [-out[0], -out[1]], smooth[k], unit(smooth[k - 1], smooth[k])), ...smooth.slice(k)];
   }).map(s => cross(s.length > 14 ? s : curve(s, 4))).filter(s => s.length > 1);
+
+  // A road that came to nothing goes to the nearest street or square of its bank, or else to
+  // the houses there
+  if (!quick && !open && !wall)
+    for (const g of gates) {
+      // One put in the river starts from the bank
+      const start = inRiver(g.at, 15) ? riverWidth + 15 : STREET * 2;
+      if (streets.some(s => toLine(g.at, s) < start)) continue;
+      const ends = [...streets.flat(), ...plan.squares.map(s => P(s.x, s.y))].filter(p => !river || sideOf(p, river) === sideOf(g.at, river));
+      const way = cross([g.at, ends.length ? ends.reduce((m, p) => (dist(p, g.at) < dist(m, g.at) ? p : m)) : entry(g.at)]);
+      if (way.length > 1) streets.push(way);
+    }
 
   // What is off the picture has no say in which side of the river a road ends on
   const onSheet = (road: Point[]): Point[] => {
@@ -512,7 +533,7 @@ export function buildCity(plan: CityPlan, { quick = false } = {}): City {
   const off = (p: Point, segments: [Point, Point][], margin: number) => segments.every(([a, b]) => toSegment(p, a, b) > margin);
   const boroughs = cells.map(c => !open && outsideDistrict(c) && !c.water && dist(c.seed, districts[c.district]) < spacing * 2.2);
   cells.forEach((c, i) => {
-    if (quick || open || c.square || (c.water && sea)) return;
+    if (quick || open || c.square || (c.water && sea && inside(c.seed, sea))) return;
     const borough = boroughs[i];
     // Also the land a cell outside, or with its middle in the river, has within the wall
     const partly = wall !== null && dist(c.seed, centre) < radius * 2 && c.poly.some(q => inside(q, wall!));
@@ -588,7 +609,7 @@ export function buildCity(plan: CityPlan, { quick = false } = {}): City {
   // Piers from the harbour into the sea
   const piers: Point[][] = [];
   if (shore && plan.water.harbour) {
-    const land = cells.filter(c => c.inside && !c.water && toLine(c.seed, shore) < spacing * 3);
+    const land = cells.filter(c => c.inside && !c.water && toLine(c.seed, shore) < spacing * 3 && !inRiver(nearestOn(c.seed, shore), 24));
     const quay = land.some(c => c.kind === 'harbour') ? land.filter(c => c.kind === 'harbour') : land;
     quay
       .sort((a, b) => toLine(a.seed, shore) - toLine(b.seed, shore))
@@ -633,24 +654,27 @@ export function buildCity(plan: CityPlan, { quick = false } = {}): City {
         const free = [at, ...ground.flatMap(c => [middle(c.poly), ...c.poly.map(q => lerp(middle(c.poly), q, 0.5))])].filter(dry);
         return free.length ? [free.reduce((m, p) => (dist(p, at) < dist(m, at) ? p : m))] : [];
       });
+  // The river's bank nearest to a point, and the way to the water
+  const stream: LandContext['stream'] = p => {
+    if (!river) return null;
+    const q = nearestOn(p, river);
+    const d = dist(p, q);
+    const seg = river.findIndex((a, i) => i < river!.length - 1 && toSegment(q, a, river![i + 1]) < 0.01);
+    const [a, b] = [river[Math.max(0, seg)], river[Math.max(0, seg) + 1]];
+    const l = dist(a, b) || 1;
+    // Which side of the river the point is on, even in the water
+    const n: Point = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+    const side = (p[0] - q[0]) * n[0] + (p[1] - q[1]) * n[1] >= 0 || d < 1 ? 1 : -1;
+    const dir: Point = [-n[0] * side, -n[1] * side];
+    return { at: [q[0] - dir[0] * (riverWidth / 2), q[1] - dir[1] * (riverWidth / 2)], dir, reach: riverWidth * 0.55 };
+  };
   const lands = buildLand(plan.surroundings, {
     at: P,
     seed: plan.seed,
+    stream,
     shore: p => {
-      if (river) {
-        const q = nearestOn(p, river);
-        const d = dist(p, q);
-        const seg = river.findIndex((a, i) => i < river!.length - 1 && toSegment(q, a, river![i + 1]) < 0.01);
-        const [a, b] = [river[Math.max(0, seg)], river[Math.max(0, seg) + 1]];
-        const l = dist(a, b) || 1;
-        // Which side of the river the point is on, even in the water
-        const n: Point = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
-        const side = (p[0] - q[0]) * n[0] + (p[1] - q[1]) * n[1] >= 0 || d < 1 ? 1 : -1;
-        const dir: Point = [-n[0] * side, -n[1] * side];
-        return { at: [q[0] - dir[0] * (riverWidth / 2), q[1] - dir[1] * (riverWidth / 2)], dir, reach: riverWidth * 0.55 };
-      }
-      if (sea) return { at: nearestOn(p, sea.slice(0, -2)), dir: towards, reach: 80 };
-      return null;
+      const [bank, beach] = [stream(p), sea ? { at: nearestOn(p, sea.slice(0, -2)), dir: towards, reach: 80 } : null];
+      return bank && (!beach || dist(bank.at, p) < dist(beach.at, p)) ? bank : beach;
     },
     wet: p => wet(p) || cells.some(c => c.water && inside(p, c.poly)),
     busy: (p, margin) =>

@@ -537,7 +537,7 @@ const named = { name: z.string(), known: z.boolean() };
 const CityIdeaSchema = z.object({
   size: z.enum(SIZES),
   walls: z.boolean(),
-  water: z.object({ kind: z.enum(WATER), angle: z.number(), harbour: z.boolean() }),
+  water: z.object({ kind: z.enum(WATER), angle: z.number(), harbour: z.boolean(), river: z.boolean() }),
   squares: z.array(z.object({ ...point.shape, ...why })),
   districts: z.array(z.object({ ...named, kind: z.enum(DISTRICT_KINDS), ...point.shape, outside: z.boolean(), ...why })),
   gates: z.array(z.object({ ...named, ...point.shape, road: z.string().nullable(), ...why })),

@@ -28,9 +28,13 @@ export interface LandContext {
   wet: (p: Point) => boolean;
   // The nearest shore: where it is, the way to the water, how far a pier may go out
   shore: (p: Point) => { at: Point; dir: Point; reach: number } | null;
+  // The same on the river alone
+  stream: (p: Point) => { at: Point; dir: Point; reach: number } | null;
   seed: number;
 }
 
+// How far from the river a mill still is a water mill
+const MILL_REACH = 200;
 export const LAND_RADIUS = { small: 60, large: 130 };
 
 function blob(c: Point, R: number, turn: number, r: () => number): Point[] {
@@ -126,12 +130,30 @@ export function buildLand(surroundings: Surrounding[], ctx: LandContext): Land[]
         }
         break;
       }
-      case 'mill':
+      case 'mill': {
+        const size = R * 0.3;
+        // By a river it is a water mill, its wheel in the stream: on the nearest bank free of
+        // houses and ways. Elsewhere, a windmill
+        const near = ctx.stream(c);
+        if (near && dist(near.at, c) < MILL_REACH) {
+          const spots = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5].map(k => {
+            const q = ctx.stream([near.at[0] - near.dir[1] * k * R * 0.2, near.at[1] + near.dir[0] * k * R * 0.2])!;
+            return { angle: Math.atan2(q.dir[1], q.dir[0]), at: [q.at[0] - q.dir[0] * size * 0.45, q.at[1] - q.dir[1] * size * 0.45] as Point };
+          });
+          const spot = spots.find(q => !ctx.busy(q.at, size * 0.7)) ?? spots[0];
+          land.poly = blob(spot.at, R * 0.45, turn, r);
+          land.things.push({ kind: 'water-mill', at: spot.at, size, angle: spot.angle });
+          break;
+        }
+        land.poly = blob(c, R * 0.45, turn, r);
+        land.things.push({ kind: 'mill', at: c, size, angle: 0 });
+        break;
+      }
       case 'quarry':
       case 'graveyard': {
-        const size: Record<string, number> = { mill: R * 0.3, quarry: R * 0.42, graveyard: R * 0.42 };
-        land.poly = s.kind === 'graveyard' ? [] : blob(c, R * (s.kind === 'mill' ? 0.45 : 0.55), turn, r);
-        land.things.push({ kind: s.kind as TopSymbol, at: c, size: size[s.kind], angle: s.kind === 'mill' ? 0 : turn });
+        const size: Record<string, number> = { quarry: R * 0.42, graveyard: R * 0.42 };
+        land.poly = s.kind === 'graveyard' ? [] : blob(c, R * 0.55, turn, r);
+        land.things.push({ kind: s.kind as TopSymbol, at: c, size: size[s.kind], angle: turn });
         if (s.kind === 'graveyard') mark([[c[0] + R * 0.45, c[1] - R * 0.2], [c[0] - R * 0.4, c[1] + R * 0.25]], 14, 10);
         break;
       }

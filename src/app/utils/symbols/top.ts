@@ -11,7 +11,7 @@ export type { Furniture } from './furniture';
 export const TOP_SYMBOL_IDS = [
   'palace', 'temple', 'inn', 'tower', 'wizard-tower', 'keep', 'warehouse', 'house',
   'stable', 'barracks', 'chapel', 'hall',
-  'well', 'fountain', 'mill', 'barn', 'haystack', 'boat', 'quarry', 'graveyard', 'tree', 'tree-2', 'tree-3',
+  'well', 'fountain', 'mill', 'water-mill', 'barn', 'haystack', 'boat', 'quarry', 'graveyard', 'tree', 'tree-2', 'tree-3',
   ...FURNITURE_IDS.filter((id): id is Exclude<(typeof FURNITURE_IDS)[number], 'well'> => id !== 'well'),
 ] as const;
 export type TopSymbol = (typeof TOP_SYMBOL_IDS)[number];
@@ -88,6 +88,11 @@ export const TOP_SYMBOLS: Record<TopSymbol, { size: number; body: string }> = {
     size: 14,
     body: `${[0, 90, 180, 270].map(a => `<path d="M-1.5 -2V-10H1.5V-2Z" transform="rotate(${a + 20})" fill="#e9e0c9" ${thin}/>`).join('')}<circle r="4.5" fill="#b5654a" ${line}/><circle r="1" fill="${INK}"/>`,
   },
+  // Its wheel to the right, from above: in the stream
+  'water-mill': {
+    size: 18,
+    body: `<path d="M-10 -6H3V6H-10Z" fill="#9c6b45" ${line}/><path d="M-10 0H3" ${thin}/><path d="M-10 0H3V6H-10Z" fill="${DARK}" opacity=".2"/><path d="M3 0H5" stroke="${INK}" stroke-width="1.2"/><path d="M4.8 -6.5H8.8V6.5H4.8Z" fill="#c9a878" ${line}/><path d="M4.8 -4.3H8.8M4.8 -2.1H8.8M4.8 0H8.8M4.8 2.1H8.8M4.8 4.3H8.8" ${line}/>`,
+  },
   barn: {
     size: 16,
     body: `<path d="M-9 -6H9V6H-9Z" fill="#8b5e3c" ${line}/><path d="M-9 0H9" ${thin}/><path d="M-2 6V3H2V6" fill="#6e4a2f" ${thin}/>`,
@@ -139,6 +144,7 @@ const SHADES: Partial<Record<TopSymbol, string>> = {
   chapel: rect([-9.4, -4.4, 8, 4.4]),
   hall: rect([-9.5, -6.8, 9.5, 6.8]),
   barn: rect([-9, -6, 9, 6]),
+  'water-mill': rect([-10, -6, 3, 6]),
 };
 export function placeShade(id: TopSymbol, [x, y]: Point, size: number, angle = 0): string {
   const d = SHADES[id];

@@ -12,7 +12,7 @@ import type { InteriorPlan, Level, RoomKind } from './plan';
 
 // Raised when the same plan is drawn differently: maps saved with another look keep their
 // picture, and wait for the DM to redraw them
-export const LOOK = 2;
+export const LOOK = 3;
 
 export const INTERIOR_WIDTH = 3000;
 export const INTERIOR_HEIGHT = 2000;
@@ -52,8 +52,20 @@ interface Frame {
   scale: number;
 }
 
+// A floor's place in the picture: the cell it stands in, as large as the building, and itself,
+// in the middle of it when it is smaller. Older looks drew every floor as large as the building.
+const framed = (plan: InteriorPlan, look: number, cell: (i: number) => { left: number; top: number; scale: number }): (Frame & { b: ReturnType<typeof bounds> })[] => {
+  const all = bounds(floorOutline(plan));
+  return plan.floors.map((f, i) => {
+    const b = look < 3 ? all : bounds(floorOutline(plan, f));
+    const { left, top, scale } = cell(i);
+    const [w, h] = [all.x1 - all.x0 - (b.x1 - b.x0), all.y1 - all.y0 - (b.y1 - b.y0)];
+    return { id: f.id, level: f.level, left: left + (w / 2 - b.x0) * scale, top: top + (h / 2 - b.y0) * scale, scale, b };
+  });
+};
+
 // Where each floor goes in the picture: all at one scale, on the rows that make them largest
-function frames(plan: InteriorPlan): Frame[] {
+function frames(plan: InteriorPlan, look = LOOK) {
   const b = bounds(floorOutline(plan));
   const [w, h] = [b.x1 - b.x0, b.y1 - b.y0];
   const n = plan.floors.length;
@@ -65,29 +77,28 @@ function frames(plan: InteriorPlan): Frame[] {
   }
   const rows = Math.ceil(n / cols);
   const top = (INTERIOR_HEIGHT - MARGIN - rows * (h * scale + ROW_GAP)) / 2 + ROW_GAP;
-  return plan.floors.map((f, i) => {
+  return framed(plan, look, i => {
     const row = Math.floor(i / cols);
     const here = Math.min(cols, n - row * cols);
     const left = (INTERIOR_WIDTH - here * w * scale - GAP * (here - 1)) / 2;
-    return { id: f.id, level: f.level, left: left + (i - row * cols) * (w * scale + GAP) - b.x0 * scale, top: top + row * (h * scale + ROW_GAP) - b.y0 * scale, scale };
+    return { left: left + (i - row * cols) * (w * scale + GAP), top: top + row * (h * scale + ROW_GAP), scale };
   });
 }
 
 // The first look's, to find the rooms in the pictures it left: one row, whatever the floors
-function firstFrames(plan: InteriorPlan): Frame[] {
+function firstFrames(plan: InteriorPlan) {
   const b = bounds(floorOutline(plan));
   const [w, h] = [b.x1 - b.x0, b.y1 - b.y0];
   const n = plan.floors.length;
   const scale = Math.min((INTERIOR_WIDTH - 240 - 140 * (n - 1)) / (n * w), (INTERIOR_HEIGHT - 340) / h);
   const left = (INTERIOR_WIDTH - n * w * scale - 140 * (n - 1)) / 2;
   const top = 220 + (INTERIOR_HEIGHT - 340 - h * scale) / 2;
-  return plan.floors.map((f, i) => ({ id: f.id, level: f.level, left: left + i * (w * scale + 140) - b.x0 * scale, top: top - b.y0 * scale, scale }));
+  return framed(plan, 1, i => ({ left: left + i * (w * scale + 140), top, scale }));
 }
 
 // Each floor's place in the picture, in percent. `look`: which one the picture has.
 export function floorFrames(plan: InteriorPlan, look = LOOK): { id: string; level: Level; x: number; y: number; w: number; h: number }[] {
-  const b = bounds(floorOutline(plan));
-  return (look === 1 ? firstFrames : frames)(plan).map(f => ({
+  return (look === 1 ? firstFrames(plan) : frames(plan, look)).map(({ b, ...f }) => ({
     id: f.id,
     level: f.level,
     x: ((f.left + b.x0 * f.scale) / INTERIOR_WIDTH) * 100,

@@ -27,7 +27,7 @@ The map:
 - x goes from 0 (west) to 100 (east), y from 0 (north) to 100 (south). The map is 3 wide and 2 high: 10 of x is as far as 15 of y.
 - km: the width of the land shown. A day's walk is 30 km. Choose it so that the places fill the map, with some room around them.
 - ground: ${GROUNDS.join(', ')}. What is not covered by an area.
-- places: the point of each place and its mark: ${MARKS.join(', ')}. The map shows a place's name at its point, so every page that is land or a road (hills, a wood, a seabed, salt pans, also ruined ones, a named road) is a place too: in the middle of its area or along its line, with the mark none and at least 6 of x or 9 of y from the other places.
+- places: the point of each place and its mark: ${MARKS.join(', ')}. city is drawn with a wall around it: a town whose text has no walls is a town. The map shows a place's name at its point, so every page that is land or a road (hills, a wood, a seabed, salt pans, also ruined ones, a named road) is a place too: in the middle of its area or along its line, with the mark none and at least 6 of x or 9 of y from the other places.
 - areas: ${AREA_KINDS.join(', ')}. Outlines of 4 to 10 points, in order around the edge. They may run from -20 to 120: let them, when the land goes on past the edge. Later areas cover earlier ones.
 - lines: road, path or river. from and to are places already on the map, or null; via are the points between, or all the points when there is no place. A river goes from its source to its mouth and ends inside water or past the edge.
 - ids: a1, a2… for areas and l1, l2… for lines.
