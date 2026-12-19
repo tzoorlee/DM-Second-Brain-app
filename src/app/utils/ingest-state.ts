@@ -4,6 +4,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { INGEST_DIR, isSourceId, kindOf, sourceFiles } from './ingest-sources';
 import { writeFileAtomic } from './studio-steps';
 import { getCampaignRoot } from './vault';
+import { factsDiscarded } from './world-batches';
 
 // One ingest per session in .dm-second-brain/ingest/session-NN/: state.json and
 // staged/, a mirror of wiki/ holding only the pages the agent wrote. The real wiki
@@ -171,9 +172,13 @@ export function stageMove(s: IngestState, from: string, to: string): Change | nu
 export const stagedPaths = (s: IngestState) => s.changes.map(c => c.path).sort();
 
 export function discardIngest(s: IngestState): void {
+  const corrected = sourceChanged(s);
   fs.rmSync(stagedDir(s.id), { recursive: true, force: true });
   s.phase = 'discarded';
   saveIngest(s);
-  // Facts go back to their campaign, which still has them
-  if (kindOf(s.id) === 'facts') fs.rmSync(path.join(getCampaignRoot(), sourceFiles(s.id)[0]), { force: true });
+  if (kindOf(s.id) !== 'facts') return;
+  factsDiscarded(s.id);
+  // Facts go back to their campaign, which still has them. A file the DM corrected here stays,
+  // to start again from it.
+  if (!corrected) fs.rmSync(path.join(getCampaignRoot(), sourceFiles(s.id)[0]), { force: true });
 }

@@ -54,7 +54,8 @@ interface IngestChatProps {
   session: SourceInfo;
   view: IngestView | null;
   aiAvailable: boolean;
-  terminalCommand: string;
+  // null: this can only be done here
+  terminalCommand: string | null;
   live: LiveExchange;
   onStart: () => void;
   onSend: (body: { message?: string; proceed?: true; continue?: true }) => void;
@@ -78,9 +79,9 @@ export default function IngestChat({ session, view, aiAvailable, terminalCommand
         <h2>Ingest agent</h2>
         <p>
           The AI isn&apos;t available. Set <code>ANTHROPIC_API_KEY</code> in <code>.env.local</code> or run <code>ant auth login</code>, then
-          reload. Or ingest from a terminal with Claude Code:
+          reload.{terminalCommand && ' Or ingest from a terminal with Claude Code:'}
         </p>
-        <pre className="studio-command">{terminalCommand}</pre>
+        {terminalCommand && <pre className="studio-command">{terminalCommand}</pre>}
       </section>
     );
   }
@@ -118,7 +119,7 @@ export default function IngestChat({ session, view, aiAvailable, terminalCommand
   };
 
   const discard = () => {
-    if (window.confirm(`Discard the ingest of ${session.title}? The staged changes are deleted; the wiki is untouched.`)) onDiscard();
+    if (window.confirm(`Discard the ingest of ${session.title}? The staged changes are deleted; the wiki is untouched.${session.kind !== 'facts' ? '' : view.sourceChanged ? ' The facts stay here as you corrected them.' : ' The facts go back to their campaign.'}`)) onDiscard();
   };
 
   return (

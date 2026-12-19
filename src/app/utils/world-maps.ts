@@ -80,6 +80,8 @@ export interface MapState {
   // waits: the facts of another group changed it
   state: 'same' | 'settled' | 'new' | 'follows' | 'waits' | MapWhy;
   hash: string;
+  // What is here is as the world's
+  matches: boolean;
   // Of both sides: an answer about another version is refused
   stamp: string;
 }
@@ -134,7 +136,7 @@ export function compareMaps(world: string, campaign: string, given: Record<strin
       if (mineHash === hash) return 'settled';
       return touched || mineHash !== was ? 'changed' : 'follows';
     };
-    maps.push({ id: map.id, name: map.name, state: state(), hash, stamp: sha(`${hash} ${mineHash} ${JSON.stringify(mine ?? null)}`) });
+    maps.push({ id: map.id, name: map.name, state: state(), hash, matches: mineHash === hash, stamp: sha(`${hash} ${mineHash} ${JSON.stringify(mine ?? null)}`) });
   }
   return { maps, problems };
 }
@@ -145,16 +147,21 @@ export function mapHash(root: string, id: string): string | null {
 }
 
 // The drawing alone: a lock, a name or the pins make nothing new of it
-function drawingOf(root: string, id: string): string | null {
+export function drawingOf(root: string, id: string): string | null {
   const map = readAtlasOf(root).maps.find(m => m.id === id);
   const d = map && drawnIn(root, map);
-  return d ? d.plan?.json ?? sha(fs.readFileSync(inMaps(root, d.image))) : null;
+  return d ? sha(d.plan?.json ?? fs.readFileSync(inMaps(root, d.image))) : null;
+}
+
+export interface MapToBring {
+  id: string;
+  name: string;
+  // The DM drew it again in the world too, since it was taken here
+  newer: boolean;
 }
 
 // The campaign's maps drawn otherwise than the world's, and than it gave them
-export function mapsToBring(world: string, campaign: string): { id: string; name: string }[] {
-  const given = path.join(campaign, '.dm-second-brain', 'world.json');
-  const was: Record<string, string> = fs.existsSync(given) ? JSON.parse(fs.readFileSync(given, 'utf-8')).maps ?? {} : {};
+export function mapsToBring(world: string, campaign: string, given: { maps: Record<string, string>; drawings: Record<string, string> }): MapToBring[] {
   const read = (of: (root: string, id: string) => string | null, root: string, id: string) => {
     try {
       return of(root, id);
@@ -162,12 +169,20 @@ export function mapsToBring(world: string, campaign: string): { id: string; name
       return null;
     }
   };
-  return readAtlasOf(campaign).maps
-    .filter(m => {
-      const mine = read(drawingOf, campaign, m.id);
-      return mine !== null && read(mapHash, campaign, m.id) !== was[m.id] && mine !== read(drawingOf, world, m.id);
-    })
-    .map(({ id, name }) => ({ id, name }));
+  let own: StoredMap[];
+  try {
+    own = readAtlasOf(campaign).maps;
+  } catch {
+    // The Atlas says so
+    return [];
+  }
+  return own.flatMap(({ id, name }) => {
+    const mine = read(drawingOf, campaign, id);
+    const theirs = read(drawingOf, world, id);
+    const taken = given.drawings[id];
+    if (mine === null || mine === theirs || (taken ? mine === taken : read(mapHash, campaign, id) === given.maps[id])) return [];
+    return [{ id, name, newer: taken !== undefined && theirs !== null && theirs !== taken }];
+  });
 }
 
 export interface TakeOptions {
@@ -176,7 +191,8 @@ export interface TakeOptions {
   before: string;
   // What was here stays among the map's versions
   keepHistory: boolean;
-  // The pages there are where the map goes: pins of others are left out
+  // For a map that goes to the world, its pages: pins of others are left out, and so are the
+  // plan's notes, written about the campaign. The world's own name, place and pins stay.
   pages?: Set<string>;
 }
 
@@ -187,6 +203,8 @@ export function takeMap(world: string, campaign: string, id: string, { what, bef
   if (!source) throw new CampaignError('That map is no longer there: reload the page.', 404);
   const d = drawnIn(world, source);
   const image = fs.readFileSync(inMaps(world, d.image));
+  // A page the world doesn't have stays in the plan: without it the place would show to players
+  const planJson = d.plan && (pages ? JSON.stringify(JSON.parse(d.plan.json), (key, value) => (key === 'reason' && typeof value === 'string' ? '' : value), 2) : d.plan.json) + '\n';
   const players = d.players && fs.readFileSync(inMaps(world, d.players));
   const atlas = readAtlasOf(campaign);
   const old = atlas.maps.find(m => m.id === id);
@@ -226,14 +244,17 @@ export function takeMap(world: string, campaign: string, id: string, { what, bef
     saveAtlas(campaign, atlas);
   }
 
+  const pins = d.from.pins.filter(p => !pages || pages.has(p.page));
+  if (pages) pins.push(...(old?.pins ?? []).filter(p => !pins.some(x => x.page === p.page)));
   // As after Remove players' picture: the DM makes theirs when the map is shown
   const unseen = (l: StoredMap['region']) => (l ? { ...l, pages: [], key: null } : null);
   const drawing = {
     drawing: d.from.drawing, region: unseen(d.from.region), city: unseen(d.from.city), interior: unseen(d.from.interior), dungeon: unseen(d.from.dungeon),
-    pins: d.from.pins.filter(p => !pages || pages.has(p.page)).map(p => ({ ...p })),
+    pins: pins.map(p => ({ ...p })),
   };
-  const map: StoredMap = { id, name: source.name, place: source.place, image: `${id}${ext}`, playersImage: d.players && `${id}-players${path.extname(d.players)}`, shown: false, ...drawing };
-  if (source.world) map.world = true;
+  const named = pages && old ? old : source;
+  const map: StoredMap = { id, name: named.name, place: named.place, image: `${id}${ext}`, playersImage: d.players && `${id}-players${path.extname(d.players)}`, shown: false, ...drawing };
+  if (named.world) map.world = true;
   if (old?.notThisOne) map.notThisOne = old.notThisOne;
   // In a world, the Studio step it was made in
   if (old?.studio !== undefined) map.studio = old.studio;
@@ -252,18 +273,19 @@ export function takeMap(world: string, campaign: string, id: string, { what, bef
     }
   } else fs.rmSync(play, { force: true });
 
-  write(map.image, image);
-  if (players) write(map.playersImage!, players);
-  if (planName) write(planName, d.plan!.json + '\n');
   if (d.locked || versions.length) {
     const n = (versions[versions.length - 1]?.n ?? 0) + 1;
     const v: StoredVersion = { n, date: '', what: what.slice(0, 300), saved, image: `${id}@${n}${ext}`, playersImage: d.players && `${id}@${n}-players${path.extname(d.players)}`, plan: d.plan?.kind ?? null, ...drawing };
     write(v.image, image);
     if (players) write(v.playersImage!, players);
-    if (d.plan) write(versionPlanFile(id, n, d.plan.kind), d.plan.json + '\n');
+    if (d.plan) write(versionPlanFile(id, n, d.plan.kind), planJson!);
     map.versions = [...versions, v];
     map.locked = true;
   }
+  // Last: stopped before here, the map is still the one there was
+  write(map.image, image);
+  if (players) write(map.playersImage!, players);
+  if (planName) write(planName, planJson!);
   saveAtlas(campaign, { ...atlas, maps: old ? atlas.maps.map(m => (m === old ? map : m)) : [...atlas.maps, map] });
   const now = new Set([map.image, map.playersImage, planName, ...(map.versions ?? []).flatMap(v => versionFiles(id, v))]);
   for (const name of oldFiles) if (!now.has(name)) fs.rmSync(inMaps(campaign, name), { force: true });

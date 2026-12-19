@@ -22,6 +22,8 @@ export default function BringPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<'look' | 'send' | 'other' | null>(null);
   const [writing, setWriting] = useState(false);
+  // What is typed and not saved, by fact
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
 
   useEffect(() => {
     if (mode !== 'dm') return;
@@ -65,6 +67,10 @@ export default function BringPage() {
   const sent = view?.facts.filter(f => f.state === 'sent') ?? [];
   const closed = view?.facts.filter(f => f.state === 'here' || f.state === 'brought') ?? [];
   const chosen = open.filter(f => f.state === 'bring').length;
+  const unsaved = open.some(f => f.state === 'bring' && isEdited(f, drafts[f.id]));
+  const answer = async (id: string, input: Parameters<typeof factsApi.set>[1]) => {
+    if (await run('other', () => factsApi.set(id, input))) setDrafts(all => Object.fromEntries(Object.entries(all).filter(([key]) => key !== id)));
+  };
 
   return (
     <div className="world-page">
@@ -104,7 +110,7 @@ export default function BringPage() {
             <ul>
               {open.map(f => (
                 <li key={f.id}>
-                  <Fact fact={f} maps={view.maps} names={names} busy={busy !== null} onSet={input => run('other', () => factsApi.set(f.id, input))} />
+                  <Fact fact={f} draft={drafts[f.id] ?? f} maps={view.maps} names={names} busy={busy !== null} onEdit={d => setDrafts(all => ({ ...all, [f.id]: d }))} onSet={input => answer(f.id, input)} />
                 </li>
               ))}
             </ul>
@@ -115,8 +121,8 @@ export default function BringPage() {
             )}
             {open.length > 0 && (
               <div className="campaign-form-row world-send">
-                <button type="button" disabled={busy !== null || chosen === 0 || view.waiting !== null} onClick={send}>{busy === 'send' ? 'Opening the world…' : chosen ? `Bring ${countOf(chosen, 'fact')} to the world` : 'Choose what to bring'}</button>
-                <span className="campaign-form-hint">{view.waiting ? 'The facts already sent come first.' : 'The app opens the world on their ingest: nothing changes there until you approve it.'}</span>
+                <button type="button" disabled={busy !== null || chosen === 0 || unsaved || view.waiting !== null} onClick={send}>{busy === 'send' ? 'Opening the world…' : chosen ? `Bring ${countOf(chosen, 'fact')} to the world` : 'Choose what to bring'}</button>
+                <span className="campaign-form-hint">{view.waiting ? 'The facts already sent come first.' : unsaved ? 'Save the text you changed first.' : 'The app opens the world on their ingest: nothing changes there until you approve it.'}</span>
               </div>
             )}
             {closed.length > 0 && (
@@ -139,30 +145,44 @@ export default function BringPage() {
   );
 }
 
-type Set = (input: { text?: string; date?: string; map?: string | null; answer?: 'bring' | 'later' | 'here' }) => Promise<boolean>;
+interface Draft {
+  text: string;
+  date: string;
+}
 
-function Fact({ fact, maps, names, busy, onSet }: { fact: FactView; maps: FactsView['maps']; names: string[]; busy: boolean; onSet: Set }) {
-  const [text, setText] = useState(fact.text);
-  const [date, setDate] = useState(fact.date);
-  const edited = text.trim() !== fact.text || date.trim() !== fact.date;
+const isEdited = (f: FactView, d: Draft | undefined) => d !== undefined && (d.text.trim() !== f.text || d.date.trim() !== f.date);
+
+interface FactProps {
+  fact: FactView;
+  draft: Draft;
+  maps: FactsView['maps'];
+  names: string[];
+  busy: boolean;
+  onEdit: (draft: Draft) => void;
+  onSet: (input: Parameters<typeof factsApi.set>[1]) => void;
+}
+
+function Fact({ fact, draft: { text, date }, maps, names, busy, onEdit, onSet }: FactProps) {
+  const edited = isEdited(fact, { text, date });
   // What is typed goes with the answer, so it is never lost
   const answer = (value: 'bring' | 'later' | 'here') => onSet({ text, date, answer: value });
 
   return (
     <article className="world-change">
       <div className="world-fact-date">
-        <label>When<DateInput names={names} value={date} onChange={setDate} /></label>
+        <label>When<DateInput names={names} value={date} onChange={value => onEdit({ text, date: value })} /></label>
         {fact.pages.length > 0 && <span className="campaign-form-hint">{fact.pages.join(', ')}</span>}
       </div>
-      <textarea aria-label="What happened" rows={3} value={text} disabled={busy} onChange={e => setText(e.target.value)} />
+      <textarea aria-label="What happened" rows={3} value={text} disabled={busy} onChange={e => onEdit({ text: e.target.value, date })} />
       {fact.names.length > 0 && <p className="world-fact-names" role="note">It names {fact.names.join(', ')}: player characters stay in their campaign, so another group would read of them.</p>}
       {maps.length > 0 && (
         <label className="world-fact-map">
           With the map
           <select value={fact.map ?? ''} disabled={busy} onChange={e => onSet({ text, date, map: e.target.value || null })}>
             <option value="">none</option>
-            {maps.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+            {maps.map(m => <option key={m.id} value={m.id}>{m.name}{m.newer ? ' (also redrawn in the world)' : ''}</option>)}
           </select>
+          {fact.map && <span>The whole drawing goes, with the names of its rooms and places, as a new version. Only you see it there.</span>}
         </label>
       )}
       <div className="campaign-form-row" role="group" aria-label="Your answer">

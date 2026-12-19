@@ -129,7 +129,7 @@ export default function IngestPage() {
             session={session}
             view={view}
             aiAvailable={overview.aiAvailable}
-            terminalCommand={session.command ?? overview.terminalCommand}
+            terminalCommand={session.kind === 'facts' ? null : session.command ?? overview.terminalCommand}
             live={live}
             onStart={() => run(null, onEvent => ingestApi.start(session.id, onEvent))}
             onSend={body => run(body.message ? { who: 'dm', text: body.message } : null, onEvent => ingestApi.chat(session.id, body, onEvent))}

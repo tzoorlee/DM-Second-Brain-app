@@ -27,7 +27,15 @@ function news(l: WorldLink | null): WorldNews {
   if (!l) return { world: null, followed: { pages: [], maps: [] }, changes: [], problems: [], held: 0, toBring: 0, waiting: false };
   const waiting = openIngest() !== null;
   const followed = waiting ? { pages: [], maps: [] } : followWorld(l);
-  return { world: l.title, followed, ...worldChanges(l), toBring: factsToLook(), waiting };
+  const rest = worldChanges(l);
+  let toBring = 0;
+  try {
+    toBring = factsToLook();
+  } catch (error) {
+    // What arrived must be said all the same
+    rest.problems.push((error as Error).message);
+  }
+  return { world: l.title, followed, ...rest, toBring, waiting };
 }
 
 // { mode: "dm" } takes what asks nothing of the DM and answers with the rest. With

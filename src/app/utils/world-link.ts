@@ -11,7 +11,7 @@ import { withClaudeConfig, WORLD_BIBLE, writeFileAtomic } from './studio-steps';
 import { getCampaignRoot, worldOf } from './vault';
 import { wikiFilesIn } from './wiki';
 import { Batch, readBatches } from './world-batches';
-import { compareMaps, MapWhy, takeMap } from './world-maps';
+import { compareMaps, drawingOf, MapWhy, takeMap } from './world-maps';
 import { addDeviation, getField, getSections, listDeviations, removeSections, replaceSections, setField, WORLD_BIBLE_HEADINGS } from './worldbible';
 
 // A campaign follows its world. For each page the campaign keeps, in BASE, the world's text it
@@ -32,6 +32,8 @@ export interface WorldLink {
 interface Given {
   version: 1;
   maps: Record<string, string>;
+  // The drawing of each map as last taken from the world: another one was made here
+  drawings: Record<string, string>;
   // The world's deviations from the published canon, to tell the campaign's own from them
   deviations: string[];
   // The files of raw/srd that came from the world: the campaign's own are never removed
@@ -44,14 +46,14 @@ interface Given {
 
 const read = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf-8') : null);
 
-function readGiven(campaign: string): Given {
+export function readGiven(campaign: string): Given {
   const text = read(path.join(campaign, LINK_FILE));
-  if (text === null) return { version: 1, maps: {}, deviations: [], srd: [], facts: [] };
+  if (text === null) return { version: 1, maps: {}, drawings: {}, deviations: [], srd: [], facts: [] };
   try {
-    const { maps, deviations, srd, facts, alone } = JSON.parse(text);
+    const { maps, drawings, deviations, srd, facts, alone } = JSON.parse(text);
     if (maps && typeof maps === 'object' && Array.isArray(deviations)) {
       const list = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
-      return { version: 1, maps, deviations: deviations.map(String), srd: list(srd), facts: list(facts), ...(alone ? { alone: true } : {}) };
+      return { version: 1, maps, drawings: drawings && typeof drawings === 'object' ? drawings : {}, deviations: deviations.map(String), srd: list(srd), facts: list(facts), ...(alone ? { alone: true } : {}) };
     }
   } catch {
     // below
@@ -68,9 +70,15 @@ export function openWorld(): { link: WorldLink; alone: boolean } | null {
 }
 
 // Pages and maps another group's facts changed wait here for the DM's answer to them
-function waitsFor(l: WorldLink, given: Given, batches: Batch[]): { pages: Set<string>; maps: Set<string> } {
+function waitsFor(l: WorldLink, given: Given, batches: Batch[]): { pages: Set<string>; keys: Set<string>; maps: Set<string> } {
   const others = batches.filter(b => b.campaign !== path.basename(l.campaign) && !given.facts.includes(b.id));
-  return { pages: new Set(others.flatMap(b => b.pages.map(p => path.posix.basename(p.path)))), maps: new Set(others.flatMap(b => b.maps.map(m => m.id))) };
+  const pages = others.flatMap(b => b.pages);
+  return {
+    pages: new Set(pages.map(p => path.posix.basename(p.path))),
+    // Renamed by hand in the world, a page is known by what it says
+    keys: new Set(pages.map(p => p.key)),
+    maps: new Set(others.flatMap(b => b.maps.map(m => m.id))),
+  };
 }
 
 // Half a world (a folder renamed, or not synced yet) would empty the campaign's copy of it
@@ -171,7 +179,7 @@ interface PageState {
 
 function comparePages(l: WorldLink, first = false): PageState[] {
   const { world, campaign } = l;
-  const waits = first ? new Set<string>() : waitsFor(l, readGiven(campaign), readBatches(world)).pages;
+  const waits = first ? null : waitsFor(l, readGiven(campaign), readBatches(world));
   const pathsIn = (root: string) => wikiFilesIn(root).map(f => f.relativePath.split(path.sep).join('/'));
   const theirs = pathsIn(world);
   const own = first ? [] : pathsIn(campaign).filter(p => !theirs.includes(p));
@@ -185,7 +193,7 @@ function comparePages(l: WorldLink, first = false): PageState[] {
     const state = (): PageState['state'] => {
       if (base !== null && keyOf(base) === key) return 'same';
       if (mine !== null && keyOf(mine) === key) return 'settled';
-      if (waits.has(path.posix.basename(rel))) return 'waits';
+      if (waits?.pages.has(path.posix.basename(rel)) || waits?.keys.has(pageKey(text))) return 'waits';
       if (!saysKnown(mine === null ? arriving(text) : onto(here, text, mine), mine !== null && isKnown(here, mine))) return 'odd';
       if (mine === null) return base === null ? 'new' : 'removed';
       if (base === null || keyOf(mine) !== keyOf(base)) return 'changed';
@@ -307,15 +315,24 @@ function followRaw(l: WorldLink, given: Given): Given {
 const saveGiven = (campaign: string, given: Given) => writeFileAtomic(path.join(campaign, LINK_FILE), JSON.stringify(given, null, 2) + '\n');
 
 // The facts this campaign brought are in its pages already: what the world wrote from them is
-// no news here, unless it was corrected since
+// no news here. A correction of the DM's, before or after, still is.
 function settleOwn(l: WorldLink, given: Given, batches: Batch[]): Given {
   const own = batches.filter(b => b.campaign === path.basename(l.campaign) && !given.facts.includes(b.id) && isSourceIngested(b.id, l.world));
   if (!own.length) return given;
   for (const p of comparePages(l)) {
-    if (isOpen(p.state) && own.some(b => b.pages.some(x => x.path === p.path && x.key === pageKey(p.world)))) setBase(l, p);
+    if (!isOpen(p.state)) continue;
+    // From what this campaign last took, through what each of its files changed
+    let key = p.base === null ? null : pageKey(p.base);
+    for (const x of own.flatMap(b => b.pages)) if (x.path === p.path && x.was === key) key = x.key;
+    if (key === pageKey(p.world)) setBase(l, p);
   }
-  const maps = own.flatMap(b => b.maps).flatMap(m => (m.hash ? [[m.id, m.hash]] : []));
-  return { ...given, maps: { ...given.maps, ...Object.fromEntries(maps) }, facts: [...given.facts, ...own.map(b => b.id)] };
+  const maps = { ...given.maps };
+  const drawings = { ...given.drawings };
+  for (const m of own.flatMap(b => b.maps)) {
+    if (m.hash && (maps[m.id] ?? null) === m.was) maps[m.id] = m.hash;
+    if (m.hash && m.drawing) drawings[m.id] = m.drawing;
+  }
+  return { ...given, maps, drawings, facts: [...given.facts, ...own.map(b => b.id)] };
 }
 
 // Nothing of this campaign ever goes to the world
@@ -345,12 +362,18 @@ export function followWorld(l: WorldLink, first = false): { pages: string[]; map
     }
   }
   const maps: string[] = [];
+  const taken = (id: string): Given['drawings'] => {
+    const drawing = drawingOf(l.campaign, id);
+    return drawing === null ? given.drawings : { ...given.drawings, [id]: drawing };
+  };
   for (const m of compareMaps(l.world, l.campaign, given.maps, waitsFor(l, given, batches).maps).maps) {
+    // Taken by a version that didn't note the drawing
+    if (m.state === 'same' && !(m.id in given.drawings) && m.matches) given = { ...given, drawings: taken(m.id) };
     if (m.state === 'new' || m.state === 'follows') {
       takeMap(l.world, l.campaign, m.id, { what: `From the world ${l.title}`, before: '', keepHistory: false });
       maps.push(m.name);
     } else if (m.state !== 'settled') continue;
-    given = { ...given, maps: { ...given.maps, [m.id]: m.hash } };
+    given = { ...given, maps: { ...given.maps, [m.id]: m.hash }, drawings: taken(m.id) };
   }
   const was = read(path.join(l.campaign, LINK_FILE));
   if (was !== JSON.stringify(given, null, 2) + '\n') saveGiven(l.campaign, given);
@@ -418,5 +441,6 @@ export function settleMap(l: WorldLink, id: string, stamp: string, choice: 'mine
   const m = compareMaps(l.world, l.campaign, given.maps, waitsFor(l, given, readBatches(l.world)).maps).maps.find(x => x.id === id && (x.state === 'changed' || x.state === 'removed'));
   if (!m || m.stamp !== stamp) throw GONE();
   if (choice === 'world') takeMap(l.world, l.campaign, id, { what: `From the world ${l.title}`, before: 'Before taking the world’s', keepHistory: true });
-  saveGiven(l.campaign, { ...given, maps: { ...given.maps, [id]: m.hash } });
+  const drawing = choice === 'world' ? drawingOf(l.campaign, id) : null;
+  saveGiven(l.campaign, { ...given, maps: { ...given.maps, [id]: m.hash }, drawings: drawing ? { ...given.drawings, [id]: drawing } : given.drawings });
 }

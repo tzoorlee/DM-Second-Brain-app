@@ -11,7 +11,10 @@ export async function GET() {
     const model = getStudioModel('ingest');
     // Single quotes so $, ` and " in the path stay literal when pasted in a shell
     const cd = `cd '${root.replace(/'/g, `'\\''`)}' && `;
-    const sources = listSources().map(s => ({ ...s, command: s.status === 'invalid-name' ? null : cd + terminalCommand(s.id) }));
+    const sources = listSources().map(s => {
+      const command = s.status === 'invalid-name' ? null : terminalCommand(s.id);
+      return { ...s, command: command && cd + command };
+    });
     const next = sources.find(s => s.status === 'not-ingested' || s.status === 'in-progress');
     return NextResponse.json({
       aiAvailable: await model.available(),

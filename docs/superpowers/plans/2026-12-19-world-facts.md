@@ -8,14 +8,14 @@ Sent ones are a file of the world, `raw/facts/<campaign>-NN.md`: whether they we
 world's log, never noted twice. `.dm-second-brain/facts.json` in the world says which pages and maps each
 file changed; a campaign's `world.json` says which files it already has, and whether it stands alone.
 
-- [ ] **1. Choices at the start**: rules in New world; "can become part of the world" in New campaign.
-- [ ] **2. Facts in the campaign** (`world-facts.ts`): what is due, the AI's list, answers, send, take back.
-- [ ] **3. Ingest of facts in the world**: source kind `facts`, its prompt, checks on pages and log, discard
+- [x] **1. Choices at the start**: rules in New world; "can become part of the world" in New campaign.
+- [x] **2. Facts in the campaign** (`world-facts.ts`): what is due, the AI's list, answers, send, take back.
+- [x] **3. Ingest of facts in the world**: source kind `facts`, its prompt, checks on pages and log, discard
   removes the file, apply records pages and takes the maps (`world-batches.ts`).
-- [ ] **4. Pages wait** (`world-link.ts`, `world-maps.ts`): pages and maps changed by another group's facts
+- [x] **4. Pages wait** (`world-link.ts`, `world-maps.ts`): pages and maps changed by another group's facts
   don't follow; the campaign a fact came from isn't asked.
-- [ ] **5. Interface**: `/world/bring`, notice, menu, ingest list.
-- [ ] **6.** README, CHANGELOG, AGENTS.md; tests, lint, build; real model; browser; reviewer.
+- [x] **5. Interface**: `/world/bring`, notice, menu, ingest list.
+- [x] **6.** README, CHANGELOG, AGENTS.md; tests, lint, build; real model; browser; reviewer.
 
 **Review focus:** a campaign that stands alone offering it from the API · a fact or map reaching players ·
 writing in the world without the DM · a failure half way · two campaigns on the same page.

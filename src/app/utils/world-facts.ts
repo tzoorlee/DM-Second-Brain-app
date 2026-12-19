@@ -5,15 +5,15 @@ import matter from 'gray-matter';
 import { z } from 'zod';
 import { CampaignError } from './campaign-error';
 import { campaignIdFromName, getCampaignTitle } from './campaigns';
-import { listSources, openIngest } from './ingest-sources';
+import { isSourceIngested, listSources, openIngest } from './ingest-sources';
 import type { StudioModel } from './studio-ai';
 import { FACTS_SYSTEM } from './studio-prompts';
 import { writeFileAtomic } from './studio-steps';
 import { getCampaignRoot } from './vault';
 import { wikiFilesIn } from './wiki';
-import { factsFileOf, factsFilesOf, SentFact, writeFactsFile } from './world-batches';
-import { checkWorld, openWorld, WorldLink } from './world-link';
-import { mapsToBring } from './world-maps';
+import { factsFileOf, factsFilesOf, isFactsIdTaken, readBatches, SentFact, writeFactsFile } from './world-batches';
+import { checkWorld, openWorld, readGiven, WorldLink } from './world-link';
+import { MapToBring, mapsToBring } from './world-maps';
 
 // "Bring to the world": what was played becomes dated facts, of which the DM chooses the ones
 // that go to the world. The recaps stay here: only the words of the chosen facts leave.
@@ -58,7 +58,7 @@ export interface FactsView {
   // The file waiting for the world's ingest, by its source id there
   waiting: string | null;
   // Maps changed here that can go with a fact
-  maps: { id: string; name: string }[];
+  maps: MapToBring[];
 }
 
 const stateFile = (l: WorldLink) => path.join(l.campaign, STATE);
@@ -103,10 +103,13 @@ function playerCharacters(l: WorldLink): string[] {
   });
 }
 
+const ARTICLES = ['the', 'il', 'lo', 'la', 'i', 'gli', 'le', 'un', 'una', 'el', 'los', 'las', 'les', 'der', 'die', 'das'];
+
 // The whole name or its first word: "Kael" for "Kael Ombrascura"
 function namedIn(text: string, pcs: string[]): string[] {
   const has = (word: string) => word.length > 2 && new RegExp(`(?<![\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu').test(text);
-  return pcs.filter(name => has(name) || has(name.split(/\s+/)[0]));
+  const first = (name: string) => name.split(/\s+/).find(w => !ARTICLES.includes(w.toLowerCase())) ?? name;
+  return pcs.filter(name => has(name) || has(first(name)));
 }
 
 export function factsView(): FactsView {
@@ -115,16 +118,18 @@ export function factsView(): FactsView {
   const l = requireLink();
   const state = readState(l);
   const files = factsFilesOf(l.world, campaignOf(l));
+  // Brought even if their file was deleted since
+  const brought = new Set(readBatches(l.world).filter(b => b.campaign === campaignOf(l) && isSourceIngested(b.id, l.world)).flatMap(b => b.facts));
   const pcs = playerCharacters(l);
   return {
     world: l.title, alone: false,
     due: dueIn(state).map(({ id, title }) => ({ id, title })),
     facts: state.facts.map(({ answer, ...f }) => {
       const file = files.find(x => x.facts.includes(f.id));
-      return { ...f, state: file ? (file.ingested ? 'brought' : 'sent') : answer, names: namedIn(f.text, pcs) };
+      return { ...f, state: brought.has(f.id) || file?.ingested ? 'brought' : file ? 'sent' : answer, names: namedIn(f.text, pcs) };
     }),
     waiting: files.find(f => !f.ingested)?.id ?? null,
-    maps: mapsToBring(l.world, l.campaign),
+    maps: mapsToBring(l.world, l.campaign, readGiven(l.campaign)),
   };
 }
 
@@ -252,11 +257,11 @@ export function sendFacts(): string {
   const slug = campaignIdFromName(campaign) || 'campaign';
   let n = (factsFilesOf(l.world, campaign).at(-1)?.n ?? 0) + 1;
   const idOf = () => `facts-${slug}-${String(n).padStart(2, '0')}`;
-  while (fs.existsSync(path.join(l.world, factsFileOf(idOf())))) n++;
+  while (isFactsIdTaken(l.world, idOf())) n++;
   writeFileAtomic(path.join(l.world, factsFileOf(idOf())), writeFactsFile(campaign, getCampaignTitle(l.campaign), n, facts));
-  // Discarded there, they come back here as "not now"
+  // Discarded there, they come back here to be answered again
   const state = readState(l);
-  saveState(l, { ...state, facts: state.facts.map(f => (facts.some(x => x.id === f.id) ? { ...f, answer: 'later' as const } : f)) });
+  saveState(l, { ...state, facts: state.facts.map(f => (facts.some(x => x.id === f.id) ? { ...f, answer: 'proposed' as const } : f)) });
   return idOf();
 }
 

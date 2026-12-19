@@ -1,12 +1,12 @@
 import fs from 'fs';
 import path from 'path';
 import { CampaignError } from './campaign-error';
-import { isSourceIngested, sourceFiles } from './ingest-sources';
+import { INGEST_DIR, isSourceIngested, sourceFiles } from './ingest-sources';
 import { writeFileAtomic } from './studio-steps';
 import { getCampaignRoot, isValidCampaignId, WORLD_CAMPAIGNS } from './vault';
 import { wikiFilesIn } from './wiki';
 import { pageKey } from './world-link';
-import { mapHash, readAtlasOf, takeMap } from './world-maps';
+import { drawingOf, mapHash, readAtlasOf, takeMap } from './world-maps';
 
 // The facts campaigns brought to a world: raw/facts/<campaign>-NN.md, one file each time, and
 // what each file changed once ingested. The file's English labels are a format.
@@ -69,12 +69,20 @@ export function factsFilesOf(world: string, campaign: string): FactsFile[] {
   }).sort((a, b) => a.n - b.n);
 }
 
-// What one file changed in the world. `key` and `hash` are of the world's side once it was in.
+// A number is never used twice: what the world knows of the first would be taken for the second's
+export const isFactsIdTaken = (world: string, id: string): boolean =>
+  [factsFileOf(id), path.join(INGEST_DIR, id)].some(p => fs.existsSync(path.join(world, p))) || isSourceIngested(id, world) || readBatches(world).some(b => b.id === id);
+
+// What one file changed in the world. `key` and `hash` are of the world's side once it was in,
+// `was` of what it was before (null: nothing).
 export interface Batch {
   id: string;
   campaign: string;
-  pages: { path: string; key: string }[];
-  maps: { id: string; hash: string | null }[];
+  // The facts in it, known even if the file is deleted
+  facts: string[];
+  pages: { path: string; key: string; was: string | null }[];
+  // hash: null until the map is in, or when it stopped half way. drawing: the campaign's.
+  maps: { id: string; hash: string | null; was: string | null; drawing: string | null }[];
 }
 
 export function readBatches(world: string): Batch[] {
@@ -90,22 +98,58 @@ export function readBatches(world: string): Batch[] {
   throw new CampaignError(`${RECORD} in the world can't be read: fix it to follow the world again.`, 500);
 }
 
-function saveBatch(world: string, batch: Batch): void {
-  const batches = [...readBatches(world).filter(b => b.id !== batch.id), batch];
-  writeFileAtomic(path.join(world, RECORD), JSON.stringify({ version: 1, batches }, null, 2) + '\n');
-}
+const saveBatches = (world: string, batches: Batch[]) => writeFileAtomic(path.join(world, RECORD), JSON.stringify({ version: 1, batches }, null, 2) + '\n');
+const saveBatch = (world: string, batch: Batch) => saveBatches(world, [...readBatches(world).filter(b => b.id !== batch.id), batch]);
+
+const keyAt = (world: string, page: string): string | null => {
+  const file = path.join(world, 'wiki', page);
+  return fs.existsSync(file) ? pageKey(fs.readFileSync(file, 'utf-8')) : null;
+};
+
+const quietly = <T>(read: () => T): T | null => {
+  try {
+    return read();
+  } catch {
+    return null;
+  }
+};
 
 const sourceOf = (world: string, id: string) => readFactsFile(fs.readFileSync(path.join(world, sourceFiles(id)[0]), 'utf-8'));
 
-// Before the pages are written: no campaign may follow them in between
-export function beforeFactsApplied(id: string, pages: { path: string; content: string }[]): void {
+// Before the pages are written: no campaign may follow them in between. After an apply that
+// stopped half way, what it had already written stays in the record.
+export function beforeFactsApplied(id: string, pages: { path: string; from?: string; content: string }[]): void {
   const world = getCampaignRoot();
-  const { campaign, maps } = sourceOf(world, id);
-  saveBatch(world, {
-    id, campaign,
-    pages: pages.filter(p => p.path !== 'index.md' && p.path !== 'log.md').map(p => ({ path: p.path, key: pageKey(p.content) })),
-    maps: maps.map(map => ({ id: map, hash: null })),
+  const { campaign, ids, maps } = sourceOf(world, id);
+  const old = readBatches(world).find(b => b.id === id);
+  const now = pages.filter(p => p.path !== 'index.md' && p.path !== 'log.md').map(p => {
+    const before = old?.pages.find(x => x.path === p.path);
+    return { path: p.path, key: pageKey(p.content), was: before ? before.was : keyAt(world, p.from ?? p.path) };
   });
+  saveBatch(world, {
+    id, campaign, facts: ids,
+    pages: [...(old?.pages ?? []).filter(p => !now.some(x => x.path === p.path)), ...now],
+    maps: maps.map(map => ({ id: map, hash: null, was: quietly(() => mapHash(world, map)), drawing: null })),
+  });
+}
+
+// Pages the world is about to move: under their new name they still wait in the campaigns
+export function movePages(moves: { from: string; to: string }[]): void {
+  const world = getCampaignRoot();
+  if (!moves.length || !fs.existsSync(path.join(world, RECORD))) return;
+  saveBatches(world, readBatches(world).map(b => ({
+    ...b,
+    pages: [...b.pages, ...moves.flatMap(m => b.pages.filter(p => p.path === m.from && !b.pages.some(x => x.path === m.to)).map(p => ({ ...p, path: m.to })))],
+  })));
+}
+
+// What was never written waits for nobody
+export function factsDiscarded(id: string): void {
+  const world = getCampaignRoot();
+  const batch = readBatches(world).find(b => b.id === id);
+  if (!batch) return;
+  const pages = batch.pages.filter(p => keyAt(world, p.path) !== p.was);
+  saveBatches(world, readBatches(world).flatMap(b => (b.id !== id ? [b] : pages.length ? [{ ...b, pages, maps: [] }] : [])));
 }
 
 // Once the pages are in, the maps that go with the facts. Returns what the DM should know.
@@ -116,19 +160,23 @@ export function afterFactsApplied(id: string): string[] {
   const from = path.join(path.dirname(world), WORLD_CAMPAIGNS, batch.campaign);
   const pages = new Set(wikiFilesIn(world).map(f => path.basename(f.relativePath, '.md')));
   const notes: string[] = [];
-  const maps = batch.maps.map(({ id: map }) => {
+  const maps = batch.maps.map((m): Batch['maps'][number] | null => {
+    const map = m.id;
     let name = map;
+    const before = quietly(() => mapHash(world, map));
     try {
       const source = readAtlasOf(from).maps.find(m => m.id === map);
       if (!source) throw new Error('it is no longer in the campaign.');
       name = source.name;
-      if (source.place !== null && !pages.has(source.place)) throw new Error('its place has no page in the world.');
+      if (source.place !== null && !pages.has(source.place) && !readAtlasOf(world).maps.some(x => x.id === map)) throw new Error('its place has no page in the world.');
+      const drawing = drawingOf(from, map);
       takeMap(from, world, map, { what: `From the campaign ${batch.campaign}`, before: 'Before the campaign’s', keepHistory: true, pages });
       notes.push(`The map "${name}" is now the world's, as a new version.`);
-      return { id: map, hash: mapHash(world, map) };
+      return { ...m, hash: mapHash(world, map), drawing };
     } catch (error) {
       notes.push(`The map "${name}" was not brought: ${(error as Error).message}`);
-      return null;
+      // Stopped half way, its picture may be the campaign's already: it waits in the others
+      return quietly(() => mapHash(world, map)) === before ? null : m;
     }
   });
   saveBatch(world, { ...batch, maps: maps.filter(m => m !== null) });

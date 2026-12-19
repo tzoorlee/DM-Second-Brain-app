@@ -131,7 +131,12 @@ without naming the player characters. For each one you choose:
 You can correct a fact, write one yourself, and send with it a map you changed in play. The chosen ones
 are written in the world, in `raw/facts/<campaign>-NN.md`, and the app opens the world on their ingest: as
 always you discuss, then approve page by page. If it disagrees with what the world already says, for
-example because of another group, the AI asks you. Discard that ingest and the facts go back to their campaign.
+example because of another group, the AI asks you. Discard that ingest and the facts go back to their
+campaign, unless you corrected their file in the world: then it stays, to start again from it. This ingest is
+done only in the app, not from a terminal: the app notes which pages must wait in the other campaigns.
+
+A map goes whole, with the names of its rooms and places, and only you see it there. If the world has that map
+already, its name, place and pins stay, and its drawing becomes an earlier version.
 
 In the other campaigns, the pages and maps those facts changed stay as they were, so that the mill doesn't
 burn there before its time. Accepting facts there, one by one, comes in the next version. A campaign made

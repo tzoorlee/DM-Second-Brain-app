@@ -6,15 +6,18 @@ import { GET as searchRoute } from '../src/app/api/search/route';
 import { POST as worldRoute } from '../src/app/api/world/route';
 import { POST as factsRoute } from '../src/app/api/world/facts/route';
 import { POST as worldsRoute } from '../src/app/api/worlds/route';
-import { atlasView, createMap, lockMap, readImage, setImage, setPin, updateMap } from '../src/app/utils/atlas';
+import { atlasView, cityKey, createMap, lockMap, playersCity, readImage, saveCity, setImage, setPin, updateMap } from '../src/app/utils/atlas';
 import { createCampaign, createWorld, getCampaignsInfo, openVault } from '../src/app/utils/campaigns';
+import { defaultCity } from '../src/app/utils/city/check';
+import type { CityPlan } from '../src/app/utils/city/plan';
 import { applyIngest, approveAll } from '../src/app/utils/ingest-apply';
 import { startMessage } from '../src/app/utils/ingest-prompts';
-import { canStart, getSource, isSourceIngested, listSources } from '../src/app/utils/ingest-sources';
+import { canStart, getSource, isSourceIngested, listSources, terminalCommand } from '../src/app/utils/ingest-sources';
 import { discardIngest, IngestState, newIngest } from '../src/app/utils/ingest-state';
 import { runTool } from '../src/app/utils/ingest-tools';
 import type { StudioModel } from '../src/app/utils/studio-ai';
 import { factsView, lookForFacts, sendFacts, setFact, takeBackFacts } from '../src/app/utils/world-facts';
+import { movePages } from '../src/app/utils/world-batches';
 import { followWorld, openWorld, settleMap, worldChanges } from '../src/app/utils/world-link';
 import { isolateEnv, makeTempDir, makeTemplateArchive } from './helpers';
 
@@ -120,7 +123,7 @@ describe('the facts of a campaign', () => {
     expect(factsView().facts.map(f => f.state)).toEqual(['later', 'here', 'sent']);
     expect(() => setFact(factsView().facts[2].id, { text: 'x' })).toThrow(/already in the world/);
     expect(() => sendFacts()).toThrow(/waiting/);
-    expect(takeBackFacts().facts.map(f => f.state)).toEqual(['later', 'here', 'later']);
+    expect(takeBackFacts().facts.map(f => f.state)).toEqual(['later', 'here', 'proposed']);
     expect(fs.existsSync(at('world', 'raw/facts/brume-01.md'))).toBe(false);
   });
 
@@ -167,9 +170,9 @@ describe('the world’s ingest of facts', () => {
     discardIngest(s);
     expect(listSources()).toEqual([]);
     open('brume');
-    expect(factsView()).toMatchObject({ waiting: null, facts: [{ state: 'later' }] });
+    expect(factsView()).toMatchObject({ waiting: null, facts: [{ state: 'proposed' }] });
     setFact(factsView().facts[0].id, { answer: 'bring' });
-    expect(sendFacts()).toBe(id);
+    expect(sendFacts()).toBe('facts-brume-02');
   });
 
   it('applied, is no news to its campaign and waits in the others', async () => {
@@ -270,6 +273,170 @@ describe('a map with a fact', () => {
     expect(applyIngest(ingest(id, {})).notes[0]).toContain('no page in the world');
     expect(atlasView('dm').maps).toEqual([]);
     setImage(createMap('Altra', null, PNG(1)), 'dm', PNG(2));
+  });
+});
+
+// What the review found
+describe('what must wait in the other campaigns', () => {
+  const failing = (end: string, run: () => void) => {
+    const rename = fs.renameSync;
+    const spy = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      if (String(to).endsWith(end)) throw new Error('disk full');
+      rename(from, to);
+    });
+    try {
+      run();
+    } finally {
+      spy.mockRestore();
+    }
+  };
+  const NEW = 'lore/fuoco.md';
+  const both = { [MILL]: page('Mulino', 'Rovine.'), [NEW]: page('Fuoco', 'x') };
+  const others = () => {
+    open('altri');
+    return followWorld(link()).pages;
+  };
+
+  it('waits after an apply that failed half way, done again or discarded', async () => {
+    const id = await send();
+    open('world');
+    const s = ingest(id, both);
+    failing('fuoco.md', () => expect(() => applyIngest(s)).toThrow('disk full'));
+    const half = structuredClone(s);
+    applyIngest(s, [MILL]);
+    expect(others()).toEqual([]);
+    expect(worldChanges(link()).held).toBe(2);
+
+    // As if discarded instead: what was written waits, what wasn't is nobody's
+    open('world');
+    fs.rmSync(at('world', 'wiki', NEW));
+    half.phase = 'review';
+    discardIngest(half);
+    const { batches } = JSON.parse(read(at('world', '.dm-second-brain/facts.json')));
+    expect(batches[0].pages.map((p: { path: string }) => p.path)).toEqual([MILL]);
+    expect(others()).toEqual([]);
+  });
+
+  it('has no terminal command, which would record nothing', async () => {
+    const id = await send();
+    expect(terminalCommand(id)).toBeNull();
+  });
+
+  it('waits under another name too', async () => {
+    const id = await send();
+    open('world');
+    applyIngest(ingest(id, { [MILL]: page('Mulino', 'Rovine.') }));
+    fs.renameSync(at('world', 'wiki', MILL), at('world', 'wiki/locations/places/rovine.md'));
+    expect(others()).toEqual([]);
+    open('world');
+    fs.renameSync(at('world', 'wiki/locations/places/rovine.md'), at('world', 'wiki', MILL));
+    movePages([{ from: MILL, to: 'locations/places/resti.md' }]);
+    fs.rmSync(at('world', 'wiki', MILL));
+    put(at('world', 'wiki/locations/places/resti.md'), page('Resti', 'Spostato e riscritto.'));
+    expect(others()).toEqual([]);
+  });
+
+  it('a map stopped half way waits, or is still the world’s', async () => {
+    open('world');
+    const map = createMap('Mulino', 'mulino', PNG(1));
+    open('altri');
+    followWorld(link());
+    open('brume');
+    followWorld(link());
+    fs.writeFileSync(at('brume', 'output/maps', `${map}.png`), PNG(2));
+    const id = await send(map);
+    open('world');
+    const s = ingest(id, {});
+    failing('atlas.json', () => expect(applyIngest(s).notes[0]).toContain('not brought'));
+    expect([...fs.readFileSync(at('world', 'output/maps', `${map}.png`))]).toEqual([...PNG(1)]);
+    open('altri');
+    expect(followWorld(link()).maps).toEqual([]);
+    expect([...readImage(map, 'dm', 'dm')!.bytes]).toEqual([...PNG(1)]);
+  });
+
+  it('a correction the DM made before is still asked', async () => {
+    put(at('brume', 'wiki', MILL), page('Mulino', 'Visto in gioco.', 'pg_known: true\ncanon_status: established'));
+    put(at('world', 'wiki', MILL), page('Mulino', 'Macina, corretto.'));
+    followWorld(link());
+    expect(worldChanges(link()).changes).toHaveLength(1);
+    const id = await send();
+    open('world');
+    applyIngest(ingest(id, { [MILL]: page('Mulino', 'Corretto e bruciato.') }));
+    open('brume');
+    followWorld(link());
+    expect(worldChanges(link()).changes).toMatchObject([{ id: MILL }]);
+  });
+});
+
+describe('the facts file', () => {
+  it('never takes a number used before', async () => {
+    const id = await send();
+    open('world');
+    applyIngest(ingest(id, { [MILL]: page('Mulino', 'Rovine.') }));
+    fs.rmSync(at('world', 'raw/facts/brume-01.md'));
+    open('brume');
+    expect(factsView().facts[0].state).toBe('brought');
+    setFact(null, { text: 'Altro.', date: '812-Brumaio-5', answer: 'bring' });
+    expect(sendFacts()).toBe('facts-brume-02');
+    expect(factsView().facts[1].state).toBe('sent');
+  });
+
+  it('stays when it was corrected in the world', async () => {
+    const id = await send();
+    open('world');
+    const s = newIngest(id);
+    const file = at('world', 'raw/facts/brume-01.md');
+    fs.writeFileSync(file, read(file).replace('bruciato', 'crollato'));
+    fs.utimesSync(file, new Date(), new Date(Date.now() + 5000));
+    discardIngest(s);
+    expect(read(file)).toContain('crollato');
+    expect(canStart(id)).toEqual({ ok: true });
+  });
+});
+
+describe('the DM’s own map in the world', () => {
+  it('is not replaced by an old drawing, and keeps its name and pins', async () => {
+    open('world');
+    const map = createMap('Mulino', 'mulino', PNG(1));
+    open('brume');
+    followWorld(link());
+    setPin(map, 'mulino', 5, 5);
+    open('world');
+    updateMap(map, { name: 'Mulino vecchio' });
+    setPin(map, 'mulino', 50, 50);
+    fs.writeFileSync(at('world', 'output/maps', `${map}.png`), PNG(9));
+    open('brume');
+    expect(factsView().maps).toEqual([]);
+    fs.writeFileSync(at('brume', 'output/maps', `${map}.png`), PNG(2));
+    expect(factsView().maps).toEqual([{ id: map, name: 'Mulino', newer: true }]);
+    const id = await send(map);
+    open('world');
+    applyIngest(ingest(id, {}));
+    expect(atlasView('dm').maps[0]).toMatchObject({ name: 'Mulino vecchio', pins: [{ page: 'mulino' }] });
+  });
+
+  it('a plan arrives without the notes on the campaign, its unknown places still hidden', async () => {
+    const base = defaultCity(7);
+    const city: CityPlan = { ...base, places: [{ page: 'covo', x: 50, y: 50, landmark: 'none', guess: false, reason: 'Qui dorme Kael' }] };
+    put(at('brume', 'wiki/locations/places/covo.md'), page('Covo', 'x'));
+    const map = saveCity({ id: null, name: 'Porto', place: null, plan: city, image: PNG(1), playersImage: PNG(2), playersKey: cityKey(playersCity(city)), replace: false });
+    const id = await send(map);
+    open('world');
+    applyIngest(ingest(id, {}));
+    const plan = read(at('world', `output/maps/${map}-city.json`));
+    expect(plan).not.toContain('Kael');
+    expect(JSON.parse(plan).places).toMatchObject([{ page: 'covo' }]);
+    open('brume');
+    followWorld(link());
+    expect(factsView().maps).toEqual([]);
+  });
+
+  it('an unreadable atlas or state is said, and the rest still works', async () => {
+    const news = async () => (await worldRoute(new Request('http://x', { method: 'POST', body: '{"mode":"dm"}' }))).json();
+    put(at('brume', 'output/maps/atlas.json'), '{');
+    expect((await news()).problems.join()).toContain('atlas.json');
+    put(at('brume', '.dm-second-brain/world-facts.json'), '{');
+    expect((await news()).problems.join()).toContain('world-facts.json');
   });
 });
 

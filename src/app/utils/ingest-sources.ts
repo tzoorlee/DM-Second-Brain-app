@@ -309,11 +309,12 @@ export function fallbackLogLine(id: string): string {
   return `## [design] design — applied from the app (${kind === 'design' ? designFile(id) : `${WORLDBUILDING}/`})`;
 }
 
-// The same ingest from a terminal with Claude Code
-export function terminalCommand(id: string): string {
+// The same ingest from a terminal with Claude Code. None for facts: only the app notes which
+// pages they change, so that they wait in the other campaigns.
+export function terminalCommand(id: string): string | null {
   const kind = kindOf(id);
   if (kind === 'session') return `claude "ingest ${sessionFile(id)}"`;
   if (kind === 'interlude') return `claude "interlude ingest of ${interludeFile(id)}"`;
-  if (kind === 'facts') return `claude "ingest into this world the facts of ${factsFile(id)}, with every page pg_known: false"`;
+  if (kind === 'facts') return null;
   return `claude "design ingest of ${kind === 'design' ? designFile(id) : WORLDBUILDING}"`;
 }

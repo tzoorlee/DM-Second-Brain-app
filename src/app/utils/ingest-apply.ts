@@ -5,8 +5,8 @@ import { fallbackLogLine, INGEST_DIR, isSourceIngested, kindOf, sourceFiles } fr
 import { Change, IngestState, readReal, readStaged, realFile, saveIngest } from './ingest-state';
 import { WIKILINK } from './links';
 import { writeFileAtomic } from './studio-steps';
-import { getCampaignRoot } from './vault';
-import { afterFactsApplied, beforeFactsApplied } from './world-batches';
+import { getCampaignRoot, isWorldOpen } from './vault';
+import { afterFactsApplied, beforeFactsApplied, movePages } from './world-batches';
 
 // The DM's review of the staged changes, and apply: the one place the ingest writes wiki/.
 
@@ -96,9 +96,10 @@ export function applyIngest(
     if (!fs.existsSync(path.join(getCampaignRoot(), sourceFiles(s.id)[0]))) throw new CampaignError('The file of these facts is gone: discard this ingest.', 409);
     beforeFactsApplied(s.id, s.changes.filter(c => c.review === 'approved').flatMap(c => {
       const content = readStaged(s, c.path);
-      return content === null ? [] : [{ path: c.path, content }];
+      return content === null ? [] : [{ path: c.path, from: c.from, content }];
     }));
   }
+  if (isWorldOpen()) movePages(s.changes.flatMap(c => (c.review === 'approved' && c.kind === 'moved' ? [{ from: c.from!, to: c.path }] : [])));
   const written: string[] = [];
   const moved: { from: string; to: string }[] = [];
   for (const c of s.changes.filter(c => c.review === 'approved')) {
