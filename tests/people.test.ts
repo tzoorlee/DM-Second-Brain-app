@@ -63,6 +63,14 @@ describe('the file of people', () => {
     ]);
   });
 
+  it('goes as far in as the list of the DM', () => {
+    const list = '## Nani\n\n### Men\n\n  - fabbro\n    - Looks: alto\n';
+    const { text } = addPeople(list, [{ title: 'Nani', kinds: { Men: [person('oste')] } }]);
+    expect(text.startsWith(list)).toBe(true);
+    expect(parsePeople(text)[0].kinds.Men?.map(p => p.who)).toEqual(['fabbro', 'oste']);
+    expect(addPeople(text, [{ title: 'Nani', kinds: { Men: [person('oste')] } }]).added).toBe(0);
+  });
+
   it('starts from nothing, and keeps what the AI writes on its lines', () => {
     expect(addPeople('', [{ title: 'Nani', kinds: { Men: [person('fabbro')] } }]).text)
       .toBe('# People\n\n## Nani\n\n### Men\n\n- **fabbro**\n  - Looks: mani bruciate\n  - Manner: conta le monete\n  - Wants: vendere la locanda\n');
@@ -206,11 +214,17 @@ describe('the stock of people', () => {
       markUsed('Teo');
       const asked = { ...person('oste losco'), names: ['Gilda Morra', 'Teo', 'Berto', 'Piero'] };
       const input = { request: 'un oste losco', group: 'Marche', kind: 'Men', before: ['Berto'] };
-      expect(await askPerson(model([], asked), input)).toEqual({ person: person('oste losco'), name: 'Piero' });
+      expect(await askPerson(model([], asked), input)).toEqual({ person: person('oste losco'), names: ['Piero'] });
       expect(prompts[0]).toContain('un oste losco');
+      expect(prompts[0]).toContain('# Habits already taken: give another\nconta le monete');
       expect(prompts[0]).not.toMatch(/Gilda|vampiro|non è spento|re è morto/);
-      expect((await askPerson(model([], { ...asked, names: ['Gilda Morra'] }), input)).name).toBe('');
+      expect((await askPerson(model([], { ...asked, names: ['Gilda Morra'] }), input)).names).toEqual([]);
+      const asks = prompts.length;
+      put(at('le-brume', '.dm-second-brain/names.json'), '{');
+      await expect(askPerson(model([], asked), input)).rejects.toThrow("can't be read");
+      expect(prompts).toHaveLength(asks);
       await expect(askPerson(model([]), { ...input, request: ' ' })).rejects.toThrow('Say who you need');
+      fs.rmSync(at('le-brume', '.dm-second-brain/names.json'));
       await expect(askPerson(model([], { ...asked, who: '' }), input)).rejects.toThrow('no new person');
     });
 
@@ -227,7 +241,7 @@ describe('the stock of people', () => {
       expect((await post(use)).status).toBe(200);
       setStudioModel(model([]));
       for (const action of ['use', 'ask', 'fill', 'save']) expect((await post({ ...use, action, request: 'x', text: 'x', base: STOCK, vault: 'other' })).status, action).toBe(409);
-      expect(await (await post({ mode: 'dm', action: 'ask', request: 'un oste' })).json()).toEqual({ person: person('oste'), name: 'Lia' });
+      expect(await (await post({ mode: 'dm', action: 'ask', request: 'un oste' })).json()).toEqual({ person: person('oste'), names: ['Lia'] });
       setStudioModel(null);
     });
   });

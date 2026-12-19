@@ -31,10 +31,13 @@ interface NamesPanelProps {
 // to measure by the AI.
 export default function NamesPanel({ view, onUse, onTaken }: NamesPanelProps) {
   const t = useT();
-  const [{ group, kind, shown }, setChoice] = useState(() => {
+  const begin = () => {
     const last = lastChoice(CHOICE_KEY);
     return start(view, (view.groups.find(g => g.title === last.group) ?? view.groups[0])?.title ?? '', NAME_KINDS.find(k => k === last.kind));
-  });
+  };
+  const [{ group, kind, shown }, setChoice] = useState(begin);
+  // There was nothing in the stock, and now there is
+  if (!group && view.groups.length) setChoice(begin());
   // The names of the AI take the place of those of the stock, until the DM goes back
   const [asked, setAsked] = useState<string[] | null>(null);
   const [request, setRequest] = useState('');
@@ -97,7 +100,7 @@ export default function NamesPanel({ view, onUse, onTaken }: NamesPanelProps) {
       {view.groups.length > 0 && (
         <div className="names-choice">
           <select value={group} disabled={asking} aria-label={t('People or area')} onChange={e => choose(e.target.value, kind)}>
-            {view.groups.map(g => <option key={g.title} value={g.title}>{g.title}</option>)}
+            {[...new Set([group, ...view.groups.map(g => g.title)])].map(g => <option key={g} value={g}>{g}</option>)}
           </select>
           <select value={kind} disabled={asking} aria-label={t('Kind of name')} onChange={e => choose(group, e.target.value as NameKind)}>
             {NAME_KINDS.filter(k => kinds[k] || k === kind).map(k => <option key={k} value={k}>{t(k)}</option>)}

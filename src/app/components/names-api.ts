@@ -27,7 +27,7 @@ export const peopleApi = {
   fill: (vault: string) => post<PeopleView & { added: number }>('fill', { vault }, PEOPLE),
   save: (vault: string, text: string, base: string) => post<PeopleView>('save', { vault, text, base }, PEOPLE),
   use: (vault: string, person: string) => post<{ ok: true }>('use', { vault, person }, PEOPLE),
-  ask: (vault: string, request: string, group: string, kind: string, before: string[]) => post<{ person: Person; name: string }>('ask', { vault, request, group, kind, before }, PEOPLE),
+  ask: (vault: string, request: string, group: string, kind: string, before: string[]) => post<{ person: Person; names: string[] }>('ask', { vault, request, group, kind, before }, PEOPLE),
 };
 
 // Where the stock is prepared: a campaign of a world has no step for it

@@ -1514,7 +1514,7 @@ export const IT: Record<string, string> = {
   'Another person': 'Un altro PNG',
   'A smuggler who has lost her ship…': 'Una contrabbandiera rimasta senza nave…',
   'Who you need': 'Chi ti serve',
-  'No name is ready for this person: give one yourself, or prepare names in the World Studio, step Naming conventions.': 'Nessun nome è pronto per questa persona: daglielo tu, o prepara i nomi nel World Studio, al passo Convenzioni sui nomi.',
+  'No name is ready for this person: give them one yourself.': 'Nessun nome è pronto per questa persona: daglielo tu.',
   'No people of this kind are ready: prepare them in the World Studio, step Naming conventions.': 'Nessun PNG di questo tipo è pronto: preparali nel World Studio, al passo Convenzioni sui nomi.',
   'No people of this kind are ready: open the world and prepare them in its World Studio, step Naming conventions.': 'Nessun PNG di questo tipo è pronto: apri il mondo e preparali nel suo World Studio, al passo Convenzioni sui nomi.',
   'People ready to play': 'PNG pronti da giocare',

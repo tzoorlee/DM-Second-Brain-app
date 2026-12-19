@@ -2553,6 +2553,7 @@ button.campaign-switcher[aria-expanded='true'] .campaign-switcher-caret {
 }
 
 .atlas-edit button[aria-pressed='true'],
+.names-tabs button[aria-pressed='true'],
 .atlas-header button[aria-pressed='true'].secondary {
   border-color: var(--accent-purple);
   color: var(--text-primary);

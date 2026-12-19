@@ -94,7 +94,14 @@ export function addItems(text: string, start: string, groups: NewItems[]): strin
         while (i > 0 && !lines[i].trim()) i--;
         return i + 1;
       };
-      if (inKind !== -1) lines.splice(after(inKind), 0, ...(at[after(inKind) - 1].name === null && /^#/.test(lines[after(inKind) - 1]) ? ['', ...items] : items));
+      if (inKind !== -1) {
+        const end = after(inKind);
+        const heading = at.findLastIndex((l, i) => i < end && l.name === null && /^#/.test(lines[i]));
+        // As far in as the DM's own list, or what is under an item would be read as another one
+        const first = at.findIndex((l, i) => i > heading && i < end && l.name !== null);
+        const indent = first === -1 ? '' : /^\s*/.exec(lines[first])![0];
+        lines.splice(end, 0, ...(heading === end - 1 ? [''] : []), ...items.map(line => indent + line));
+      }
       else if (inGroup !== -1) lines.splice(after(inGroup), 0, '', `### ${kind}`, '', ...items);
       else lines.push('', `## ${title}`, '', `### ${kind}`, '', ...items);
     }

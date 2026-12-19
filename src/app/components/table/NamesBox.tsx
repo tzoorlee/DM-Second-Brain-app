@@ -30,16 +30,17 @@ export default function NamesBox({ onUse, onUsePerson }: NamesBoxProps) {
   const [tab, setTab] = useState<Tab>('names');
   const [names, setNames] = useState<NamesView | null>(null);
   const [people, setPeople] = useState<PeopleView | null>(null);
-  // A panel begins again only when there was nothing in it
-  const [begun, setBegun] = useState({ names: 0, people: 0 });
+  // Names given on this page, also those of the AI, which are not in the stock
+  const [taken, setTaken] = useState<string[]>([]);
   const [errors, setErrors] = useState<Partial<Record<Tab, string>>>({});
 
-  // One that can't be read must not take the other away
-  const load = async () => {
+  // One that can't be read must not take the other away. `known`: the campaign this page shows;
+  // another one may have been opened since, and its stock must not arrive here.
+  const load = async (known?: string) => {
     const [n, p] = await Promise.allSettled([namesApi.read(), peopleApi.read()]);
-    if (n.status === 'fulfilled') setNames({ ...n.value, groups: without(n.value.groups, () => false) });
-    if (p.status === 'fulfilled') setPeople(p.value);
-    setBegun(b => ({ names: b.names + (names?.groups.length ? 0 : 1), people: b.people + (people?.groups.length ? 0 : 1) }));
+    const here = (r: PromiseSettledResult<{ vault: string }>) => r.status === 'fulfilled' && (!known || r.value.vault === known);
+    if (n.status === 'fulfilled' && here(n)) setNames({ ...n.value, groups: without(n.value.groups, () => false) });
+    if (p.status === 'fulfilled' && here(p)) setPeople(p.value);
     const said = (r: PromiseSettledResult<unknown>) => (r.status === 'rejected' ? (r.reason as Error).message : undefined);
     setErrors({ names: said(n), people: said(p) });
   };
@@ -48,12 +49,7 @@ export default function NamesBox({ onUse, onUsePerson }: NamesBoxProps) {
   const vault = (names ?? people)?.vault;
   useEffect(() => {
     if (!vault) return;
-    const again = async () => {
-      const [n, p] = await Promise.all([namesApi.read().catch(() => null), peopleApi.read().catch(() => null)]);
-      // Another campaign was opened: this page still shows the old one, and its changes are refused
-      if (n?.vault === vault) setNames({ ...n, groups: without(n.groups, () => false) });
-      if (p?.vault === vault) setPeople(p);
-    };
+    const again = () => void load(vault);
     window.addEventListener('focus', again);
     return () => window.removeEventListener('focus', again);
   }, [vault]);
@@ -62,7 +58,7 @@ export default function NamesBox({ onUse, onUsePerson }: NamesBoxProps) {
     setOpen(!open);
     if (open) return;
     if (!vault && lastChoice(TAB_KEY).tab === 'people') setTab('people');
-    if (!names?.groups.length || !people?.groups.length) load();
+    if (!names || !people) load(vault);
   };
 
   const choose = (next: Tab) => {
@@ -70,7 +66,10 @@ export default function NamesBox({ onUse, onUsePerson }: NamesBoxProps) {
     keepChoice(TAB_KEY, { tab: next });
   };
 
-  const takeName = (name: string) => setNames(v => v && { ...v, groups: v.groups.map(g => ({ ...g, kinds: Object.fromEntries(Object.entries(g.kinds).map(([k, list]) => [k, list.filter(n => n !== name)])) })) });
+  const takeName = (name: string) => {
+    setTaken(list => [...list, name]);
+    setNames(v => v && { ...v, groups: v.groups.map(g => ({ ...g, kinds: Object.fromEntries(Object.entries(g.kinds).map(([k, list]) => [k, list.filter(n => n !== name)])) })) });
+  };
   const takePerson = (person: Person) => setPeople(v => v && { ...v, groups: without(v.groups, (p: Person) => personKey(p) === personKey(person)) });
 
   return (
@@ -84,10 +83,10 @@ export default function NamesBox({ onUse, onUsePerson }: NamesBoxProps) {
         </div>
         {errors[tab] && <p className="studio-error" role="alert">{t(errors[tab])}</p>}
         <div hidden={tab !== 'names'}>
-          {names && <NamesPanel key={begun.names} view={names} onUse={onUse} onTaken={takeName} />}
+          {names && <NamesPanel view={names} onUse={onUse} onTaken={takeName} />}
         </div>
         <div hidden={tab !== 'people'}>
-          {people && <PeoplePanel key={begun.people} view={people} names={names} onUse={onUsePerson} onTaken={takePerson} onNameTaken={takeName} />}
+          {people && <PeoplePanel view={people} names={names} taken={taken} onUse={onUsePerson} onTaken={takePerson} onNameTaken={takeName} />}
         </div>
       </div>
     </section>

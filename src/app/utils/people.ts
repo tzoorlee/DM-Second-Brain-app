@@ -109,6 +109,7 @@ async function runFill(model: StudioModel, place: Place): Promise<Filled> {
     material(root),
     `# Groups in the stock of names, with their kinds\n${names.map(([title, kinds]) => `${title}: ${kinds.join(', ')}`).join('\n') || '(none)'}`,
     `# People already in the stock: give others\n${people.map(p => `${p.who}; ${p.manner}; ${p.wants}`).join('\n') || '(none)'}`,
+    'No habit in manner is one of the examples in the style notes, nor a variation of one.',
   ].join('\n\n'));
   // Read again: the DM may have saved a correction while the AI was writing
   const { text, added } = addPeople(readIn(root, PEOPLE_FILE), ideas.map(g => ({ title: g.title, kinds: { Women: g.women, Men: g.men, Anyone: g.anyone } })));
@@ -134,24 +135,34 @@ export function markPersonUsed(key: string, vault?: string): void {
 }
 
 // Someone made to measure, at the table. `before`: the names of those it just gave.
-export async function askPerson(model: StudioModel, input: { request: string; group: string; kind: string; before: string[] }, vault?: string): Promise<{ person: Person; name: string }> {
+export async function askPerson(model: StudioModel, input: { request: string; group: string; kind: string; before: string[] }, vault?: string): Promise<{ person: Person; names: string[] }> {
   const request = input.request.trim().slice(0, MAX_REQUEST);
   if (!request) throw new CampaignError('Say who you need.', 400);
   const place = placeNow(vault);
   const root = place.owner;
   const before = input.before.slice(0, 60);
+  // Read before the AI is paid: a damaged file stops here
+  const gone = taken(place);
+  for (const b of before) gone.add(nameKey(b));
+  const manners = parsePeople(readIn(root, PEOPLE_FILE)).flatMap(g => Object.values(g.kinds).flat()).map(p => p.manner).filter(Boolean).slice(0, 100);
   const idea = await model.proposePerson(PEOPLE_ASK_SYSTEM, [
     `# Output language\n${languageOf(root)}`,
     material(root),
     input.group && `# Group chosen\n${input.group}`,
     isPersonKind(input.kind) && `# Kind chosen\n${input.kind}`,
     before.length > 0 && `# People already given: give another\n${before.join('\n')}`,
+    manners.length > 0 && `# Habits already taken: give another\n${manners.join('\n')}`,
     `# The DM asks for\n${request}`,
+    // Said here too, because a quick answer copies them otherwise
+    "The habit in manner is a new one that comes from this person's trade or story: not one of the examples in the style notes, nor a variation of one.",
   ].filter(Boolean).join('\n\n'));
   const person = cleanPerson(idea);
   if (!person) throw new CampaignError('The AI gave no new person: try again.', 502);
-  const gone = taken(place);
-  for (const b of before) gone.add(nameKey(b));
-  // With no name left the person is still good: the stock of names gives one
-  return { person, name: idea.names.map(cleanName).find(n => nameKey(n) && !gone.has(nameKey(n))) ?? '' };
+  // The best name first. With none left the person is still good.
+  const names = idea.names.map(cleanName).filter(n => {
+    const free = nameKey(n) && !gone.has(nameKey(n));
+    gone.add(nameKey(n));
+    return free;
+  });
+  return { person, names };
 }
