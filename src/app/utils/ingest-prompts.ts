@@ -76,6 +76,7 @@ Rules for this ingest:
   - on a page they don't know, update its current state and its History / Chronology, with the date as written, in the order of the world's calendar. It stays pg_known: false.
 - "Pages" names the pages each fact is about, by file name. Where this campaign has no page with that name, create it with exactly that file name, in the folder of its type, with canon_status: established and pg_known: false. Create other pages only for someone or something a fact names and the DM will need.
 - Write only what the facts say. What this campaign's own wiki says stays true: where a fact disagrees with it, list it first, with both texts and dates, and ask. Until the DM answers, this campaign's text stays.
+- Some pages the players don't know may hold a fact already: they came with the world's own text. Leave those as they are, and don't ask about them. A chronology entry has the date alone, with no session.
 - The people who did it are "a group of adventurers", or what the fact calls them: never this campaign's player characters.${latest ? `\n- last_updated on the hidden pages you touch is session-${String(latest).padStart(2, '0')}, the last session.` : ''}
 - In index.md add only lines for new pages. The log entry is exactly "## [world] facts — <title> (${file})".
 
