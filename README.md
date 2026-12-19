@@ -322,8 +322,9 @@ undo, or tell the AI what to change. **Start empty** works without an API key.
 - **Edit the land** opens it again. **Add what is new** adds the places an ingest wrote and
   moves nothing else.
 
-The app draws these maps itself, with hills, mountains and trees by
-[Azgaar](https://github.com/Azgaar/Fantasy-Map-Generator) (MIT, see [THIRD-PARTY.md](THIRD-PARTY.md)). Thank you, Azgaar!
+The app draws these maps itself: roads go around the water and cross rivers on bridges, and fields
+surround cities and villages. A region drawn before version 0.31.0 keeps its old picture until you
+click **Redraw** in **Edit**. On a locked map the new picture is a new version in History.
 
 **Draw its map → Draw it here**, on a city's card, draws the city in the app. The AI places the
 square, the districts with their kind and name, the gates toward the roads the wiki names, and the
@@ -518,4 +519,4 @@ history included, in 0.4.0. Its earlier changes are listed in the
 
 ## License
 
-[MIT](LICENSE). Third-party material: [THIRD-PARTY.md](THIRD-PARTY.md).
+[MIT](LICENSE).

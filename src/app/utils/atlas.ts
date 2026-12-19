@@ -17,6 +17,7 @@ import { roomLines, PageLine } from './dungeon/lines';
 import { DungeonPlan, DungeonPlay, emptyPlay, levelName, roomsOf } from './dungeon/plan';
 import { PlayChange, setPlay } from './dungeon/play';
 import { forPlayers, GeographySchema } from './region/check';
+import { LOOK as REGION_LOOK } from './region/draw';
 import type { Geography } from './region/geography';
 import { EntitySummary, getEntity, searchEntities, SearchMode } from './search';
 import { placesIn } from './places';
@@ -57,9 +58,8 @@ const DrawingSchema = z
 
 // What a drawn map was drawn from: the pages drawn in the players' picture, and the key of
 // the land or plan it was drawn from (null for a picture added by hand)
-const DrawnSchema = z.object({ pages: z.array(slug), key: z.string().nullable() }).nullable().default(null);
 // `look`: which look of the drawing the DM's picture has. None: the first, before 0.28.0 for
-// dungeons, 0.29.0 for buildings and 0.30.0 for cities.
+// dungeons, 0.29.0 for buildings, 0.30.0 for cities and 0.31.0 for regions.
 const LookedSchema = z.object({ pages: z.array(slug), key: z.string().nullable(), look: z.int().min(1).optional() }).nullable().default(null);
 const PinsSchema = z.array(z.object({ page: slug, x: percent, y: percent }));
 
@@ -80,7 +80,7 @@ const VersionSchema = z.object({
   // Which plan file it has a copy of: <id>@<n>-land.json, -city.json or -interior.json
   plan: z.enum(PLAN_KINDS).nullable(),
   drawing: DrawingSchema.nullable().default(null).catch(null),
-  region: DrawnSchema,
+  region: LookedSchema,
   city: LookedSchema,
   interior: LookedSchema,
   dungeon: LookedSchema,
@@ -102,7 +102,7 @@ const MapSchema = z.object({
   // How `image` was drawn, to draw it again
   drawing: DrawingSchema.nullable().default(null).catch(null),
   // For a map drawn from its land, <id>-land.json
-  region: DrawnSchema,
+  region: LookedSchema,
   // The same, for a city map drawn from its plan, <id>-city.json
   city: LookedSchema,
   // The same, for a building's interior drawn from its plan, <id>-interior.json
@@ -187,7 +187,8 @@ export interface MapView {
   hasPlayersImage?: boolean;
   drawing?: Drawing;
   // Drawn from its land. Outdated when players know more, or less, than their picture shows.
-  region?: { outdated: boolean };
+  // `old`: the DM's picture has an earlier look of the drawing
+  region?: { outdated: boolean; old?: true };
   // Drawn from its plan. DM view only: unplanned are the pins of places not on the plan.
   // `old`: the DM's picture has an earlier look of the drawing
   city?: { outdated: boolean; unplanned: string[]; old?: true };
@@ -382,7 +383,7 @@ function builtOf(plan: DungeonPlan): BuiltLevel[] {
 }
 
 // Its picture was drawn with an earlier look: rooms would not stand where the app puts them
-const isOld = (map: StoredMap) => (map.dungeon !== null && (map.dungeon.look ?? 1) !== LOOK) || (map.interior !== null && (map.interior.look ?? 1) !== INTERIOR_LOOK) || (map.city !== null && (map.city.look ?? 1) !== CITY_LOOK);
+const isOld = (map: StoredMap) => (map.dungeon !== null && (map.dungeon.look ?? 1) !== LOOK) || (map.interior !== null && (map.interior.look ?? 1) !== INTERIOR_LOOK) || (map.city !== null && (map.city.look ?? 1) !== CITY_LOOK) || (map.region !== null && (map.region.look ?? 1) !== REGION_LOOK);
 
 function assertNewLook(map: StoredMap): void {
   if (map.dungeon && isOld(map)) throw new CampaignError('This dungeon was drawn with an earlier look: redraw it first.', 409);
@@ -611,7 +612,7 @@ export function atlasView(mode: SearchMode): AtlasView {
             ...((tie => (tie ? { tie } : {}))(tieFor(map, places))),
             ...(map.versions ? { history: map.versions.map(({ n, date, what, saved }) => ({ n, date, what, saved })) } : {}),
             ...(map.locked && drawnFrom(map) ? { fixed: map.pins.map(p => p.page).filter(p => plannedPages(map).has(p)) } : {}),
-            ...(map.region ? { region: { outdated: isOutdated(map, wiki.isPublic) } } : {}),
+            ...(map.region ? { region: { outdated: isOutdated(map, wiki.isPublic), ...(isOld(map) ? { old: true as const } : {}) } } : {}),
             ...(map.city ? { city: { outdated: isOutdated(map, wiki.isPublic), unplanned: city.unplanned, ...(isOld(map) ? { old: true as const } : {}) } } : {}),
             ...(map.interior ? { interior: { outdated: isOutdated(map, wiki.isPublic), unplanned: inside.unplanned, ...(isOld(map) ? { old: true as const } : {}) } } : {}),
             ...(map.dungeon ? { dungeon: { outdated: isOutdated(map, wiki.isPublic), explored: under.explored, rooms: under.rooms, unplanned: under.unplanned, ...(isOld(map) ? { old: true as const } : {}) } } : {}),
@@ -721,7 +722,7 @@ export function setImage(id: string, version: ImageVersion, bytes: Uint8Array, d
   const was = { region: map.region !== null, city: map.city !== null, interior: map.interior !== null, dungeon: map.dungeon !== null };
   const drawn = version === 'dm' && drawnFrom(map)?.key ? map.playersImage : null;
   if (drawn) Object.assign(map, { playersImage: null, shown: false });
-  if (map.region) map.region = version === 'dm' ? null : { pages: [], key: null };
+  if (map.region) map.region = version === 'dm' ? null : { ...map.region, pages: [], key: null };
   if (map.city) map.city = version === 'dm' ? null : { ...map.city, pages: [], key: null };
   if (map.interior) map.interior = version === 'dm' ? null : { ...map.interior, pages: [], key: null };
   if (map.dungeon) map.dungeon = version === 'dm' ? null : { ...map.dungeon, pages: [], key: null };
@@ -748,7 +749,7 @@ export function removePlayersImage(id: string): void {
   const old = map.playersImage;
   if (!old) return;
   map.playersImage = null;
-  if (map.region) map.region = { pages: [], key: null };
+  if (map.region) map.region = { ...map.region, pages: [], key: null };
   if (map.city) map.city = { ...map.city, pages: [], key: null };
   if (map.interior) map.interior = { ...map.interior, pages: [], key: null };
   if (map.dungeon) map.dungeon = { ...map.dungeon, pages: [], key: null };
@@ -874,19 +875,20 @@ export function saveRegion({ id, name, place, geography, image, playersImage, pl
     place: old ? old.place : place !== null && wikiFor('dm').find(toSlug(place)) ? toSlug(place) : null,
     image: `${mapId}.${ext}`,
     playersImage: `${mapId}-players.${playersExt}`,
-    shown: false,
+    // The same players' picture needs no new showing
+    shown: old?.region?.key === key ? old.shown : false,
     drawing: null,
     city: null,
     interior: null,
     dungeon: null,
-    region: { pages: [...new Set([...players.places, ...players.areas, ...players.lines].flatMap(item => item.page ?? []))], key },
+    region: { pages: [...new Set([...players.places, ...players.areas, ...players.lines].flatMap(item => item.page ?? []))], key, look: REGION_LOOK },
     pins: [
       // A place with no page has no pin
       ...geography.places.flatMap(({ page, x, y }) => (page ? [{ page, x, y }] : [])),
       ...(old?.pins ?? []).filter(pin => !gone(pin.page) && !geography.places.some(p => p.page === pin.page)),
     ],
   };
-  if (old?.shown) {
+  if (old?.shown && !map.shown) {
     old.shown = false;
     saveAtlas(atlas);
   }
@@ -895,7 +897,7 @@ export function saveRegion({ id, name, place, geography, image, playersImage, pl
   writeFileAtomic(resolveInCampaign(`${DIR}/${map.playersImage}`), playersImage);
   if (old) keepHistory(old, map);
   keepStudio(old, map, { studio, world });
-  if (map.locked) redrawVersion(map);
+  if (map.locked) keepRedraw(old!, map);
   saveAtlas({ ...atlas, maps: old ? atlas.maps.map(m => (m === old ? map : m)) : [...atlas.maps, map] });
   if (old && old.image !== map.image) removeImage(old.image);
   if (old && old.playersImage !== map.playersImage) removeImage(old.playersImage);

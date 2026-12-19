@@ -38,7 +38,7 @@ picture, and room names live only in the plan. Furniture (`arrange.ts`) and wind
 rooms players see, joined: never of where a secret one was. `LOOK` in its `draw.ts` works as the dungeons' one below.
 `src/app/utils/city/` draws cities, villages and castles with the same rules and a `LOOK` of its own, and the land around them: streets and bridges (`ways.ts`) are told
 nothing of the places, and a new place changes only the houses of its own cell; `src/app/utils/generate/` makes plans of every kind from a few choices and a seed, with the same rules and no AI, and gives its places no page; things the same everywhere come from `src/app/utils/symbols/`. District and gate names live only in
-the plan: players see one only when the DM marked it known. `src/app/utils/region/` draws it, with no text and no
+the plan: players see one only when the DM marked it known. `src/app/utils/region/` draws regions, with a `LOOK` of its own, no text and no
 `Math.random`: the same land must give the same picture, and a hidden place no trace in it. Links to Watabou's generators carry no wiki text
 but the name in the field. Never copy or translate code from TownGeneratorOS (GPL-3; this app is MIT).
 A map's versions (`<id>@<n>…` in `output/maps/`) are DM only: players get the current map only. A locked map's

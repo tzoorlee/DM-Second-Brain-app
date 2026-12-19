@@ -7,6 +7,17 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.31.0] - 2026-12-19
+
+### Changed
+
+- **A new look for regions**, in colour, by the same hand as the cities: mountains and hills with their shaded side, larger in the middle of a range; broad-leaved woods, firs on cold ground, acacias on dry ground; reeds, dunes, snowy firs; shallows along the shores; fields around cities and villages; copses and grass on open land. Larger drawings for every kind of place.
+- Roads go around lakes and the sea, become one where they run side by side, and cross a river on a bridge. Rivers widen toward their mouth, end where they meet another, and no mountain or hill stands on a road, a river or a place.
+- A place on the shore is drawn a little inland. Its pin stays where you put it.
+- The app draws the symbols of regions itself now: Azgaar's are no longer used. Thank you, Azgaar!
+- Regions drawn before keep their picture until you click **Redraw** in **Edit**. On a locked map the new picture is a new version, "New look", and the old one stays in History.
+- Redrawing a region whose players' picture doesn't change no longer hides it from them, as for cities.
+
 ## [0.30.0] - 2026-12-19
 
 ### Changed
