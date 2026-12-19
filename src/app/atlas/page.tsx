@@ -50,6 +50,7 @@ import type { Finding } from '../utils/map-check';
 import { placesDirectlyIn, placesInside } from '../utils/places';
 import type { Geography } from '../utils/region/geography';
 import { newSeed, type Drawing } from '../utils/watabou';
+import { useT } from '../i18n/lang';
 
 const LEAVE = 'Leave the Atlas? A map you are working on is not saved.';
 
@@ -65,6 +66,7 @@ export default function AtlasPage() {
 
 // The campaign's maps: click a place, read beside the map what to tell about it
 function Atlas() {
+  const t = useT();
   const params = useSearchParams();
   // How the page was opened. Kept here because the address is cleaned below.
   const [asked] = useState({ map: params.get('map'), page: params.get('page'), table: params.get('from') === 'table', step: Number(params.get('step')) || null });
@@ -194,7 +196,7 @@ function Atlas() {
     const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
     const onBack = () => {
       stop.current = false;
-      if (!window.confirm(LEAVE)) return addStop();
+      if (!window.confirm(t(LEAVE))) return addStop();
       window.removeEventListener('popstate', onBack);
       window.history.back();
     };
@@ -209,7 +211,7 @@ function Atlas() {
       window.removeEventListener('beforeunload', onUnload);
       window.removeEventListener('popstate', onBack);
     };
-  }, [unsaved]);
+  }, [unsaved, t]);
 
   // At the table, a dungeon map shows its plan, what the party found and the rooms to click:
   // read again when the map, or its picture, changes
@@ -791,41 +793,41 @@ function Atlas() {
     <div className="atlas-screen">
       <header className="table-header atlas-header glass">
         <Link href={asked.table ? '/table' : '/'} className="studio-back" onClick={e => {
-          if (unsaved && !window.confirm(LEAVE)) e.preventDefault();
-        }}>← {asked.table ? 'Table' : 'Dashboard'}</Link>
-        {asked.step !== null && <Link href={`/studio?step=${asked.step}`} className="studio-back">← Back to the Studio</Link>}
-        <h1>Atlas</h1>
+          if (unsaved && !window.confirm(t(LEAVE))) e.preventDefault();
+        }}>← {asked.table ? t('Table') : t('Dashboard')}</Link>
+        {asked.step !== null && <Link href={`/studio?step=${asked.step}`} className="studio-back">{t('← Back to the Studio')}</Link>}
+        <h1>{t('Atlas')}</h1>
         <Where />
         {map && atlas && !workbench && (
-          <select value={map.id} onChange={e => openMap(e.target.value)} aria-label="Map">
-            {atlas.maps.map(m => <option key={m.id} value={m.id}>{m.name}{noPageYet(m) ? ' · no page yet' : ''}{m.locked ? ' 🔒' : ''}{m.shown === false ? ' · DM only' : ''}</option>)}
+          <select value={map.id} onChange={e => openMap(e.target.value)} aria-label={t('Map')}>
+            {atlas.maps.map(m => <option key={m.id} value={m.id}>{m.name}{noPageYet(m) ? ` ${t('· no page yet')}` : ''}{m.locked ? ' 🔒' : ''}{m.shown === false ? ` ${t('· DM only')}` : ''}</option>)}
           </select>
         )}
-        {map?.up && !workbench && <button type="button" className="secondary" onClick={() => openMap(map.up!)}>↑ Up</button>}
+        {map?.up && !workbench && <button type="button" className="secondary" onClick={() => openMap(map.up!)}>{t('↑ Up')}</button>}
         <span className="atlas-space" />
         {dmMode && atlas && !workbench && (
           <>
-            {map && <button type="button" className="secondary" aria-pressed={editing} onClick={() => show(editing ? 'card' : 'edit')}>{editing ? 'Done' : 'Edit'}</button>}
-            <button type="button" className="secondary" aria-pressed={adding} onClick={() => show(adding ? 'card' : 'new')}>+ Map</button>
+            {map && <button type="button" className="secondary" aria-pressed={editing} onClick={() => show(editing ? 'card' : 'edit')}>{editing ? t('Done') : t('Edit')}</button>}
+            <button type="button" className="secondary" aria-pressed={adding} onClick={() => show(adding ? 'card' : 'new')}>{t('+ Map')}</button>
           </>
         )}
         <ModeSwitch wiki={{ ...wiki, setMode: changeMode }} />
       </header>
 
-      <main className="panel glass atlas-main" aria-label="Map">
-        {!dmMode && <div className="mode-banner">{worldOpen ? WORLD_PLAYER_SAFE : 'Player Safe · DM secrets are hidden'}</div>}
-        {error && <p className="studio-error atlas-error" role="alert">{error}</p>}
+      <main className="panel glass atlas-main" aria-label={t('Map')}>
+        {!dmMode && <div className="mode-banner">{worldOpen ? t(WORLD_PLAYER_SAFE) : t('Player Safe · DM secrets are hidden')}</div>}
+        {error && <p className="studio-error atlas-error" role="alert">{t(error)}</p>}
         {dmMode && map?.tie && !workbench && (
           <p className="studio-map-tie atlas-tie" role="status">
-            This map is called {map.name}: tie it to the page {map.tie.title}?{' '}
-            <button type="button" disabled={busy} onClick={() => change({ action: 'update', id: map.id, place: map.tie!.page })}>Tie</button>{' '}
-            <button type="button" className="secondary" disabled={busy} onClick={() => change({ action: 'not-this-one', id: map.id, page: map.tie!.page })}>Not this one</button>
+            {t.x('This map is called {name}: tie it to the page {title}?', { name: map.name, title: map.tie.title })}{' '}
+            <button type="button" disabled={busy} onClick={() => change({ action: 'update', id: map.id, place: map.tie!.page })}>{t('Tie')}</button>{' '}
+            <button type="button" className="secondary" disabled={busy} onClick={() => change({ action: 'not-this-one', id: map.id, page: map.tie!.page })}>{t('Not this one')}</button>
           </p>
         )}
         {shownVersion && !workbench && (
           <div className="atlas-chosen atlas-version-bar" role="status">
-            <span>Version of {shownVersion.date || `v${shownVersion.n}`}</span>
-            <button type="button" className="secondary" onClick={() => setViewing(null)}>Back to now</button>
+            <span>{t.x('Version of {version}', { version: shownVersion.date || `v${shownVersion.n}` })}</span>
+            <button type="button" className="secondary" onClick={() => setViewing(null)}>{t('Back to now')}</button>
           </div>
         )}
         {under ? (
@@ -855,9 +857,9 @@ function Atlas() {
           <div className="land-tools land-frame interior-view">
             {map.dungeon.outdated && (
               <div className="atlas-chosen" role="status">
-                <span>{map.dungeon.explored ? 'The players’ picture is not what the party found.' : 'Nothing explored yet: players would see an empty dungeon.'}</span>
-                <button type="button" disabled={busy} onClick={() => drawExplored(true)}>Draw it and show it</button>
-                <button type="button" className="secondary" disabled={busy} onClick={() => drawExplored(false)}>Draw it only</button>
+                <span>{map.dungeon.explored ? t('The players’ picture is not what the party found.') : t('Nothing explored yet: players would see an empty dungeon.')}</span>
+                <button type="button" disabled={busy} onClick={() => drawExplored(true)}>{t('Draw it and show it')}</button>
+                <button type="button" className="secondary" disabled={busy} onClick={() => drawExplored(false)}>{t('Draw it only')}</button>
               </div>
             )}
             <DungeonMap key={map.id} plan={table.plan} play={table.play} selected={room} readOnly onSelect={setRoom} />
@@ -866,8 +868,8 @@ function Atlas() {
           <div className="interior-view">
             {dmMode && map.dungeon?.old && !editing && (
               <div className="atlas-chosen" role="status">
-                <span>This dungeon was drawn with an earlier look. Redraw it to use it at the table: what the party found is kept.</span>
-                <button type="button" disabled={busy} onClick={() => withDungeon('redraw')}>{busy ? 'Working…' : 'Redraw'}</button>
+                <span>{t('This dungeon was drawn with an earlier look. Redraw it to use it at the table: what the party found is kept.')}</span>
+                <button type="button" disabled={busy} onClick={() => withDungeon('redraw')}>{busy ? t('Working…') : t('Redraw')}</button>
               </div>
             )}
             <MapView
@@ -887,14 +889,14 @@ function Atlas() {
           </div>
         ) : atlas && (
           <div className="atlas-empty">
-            <h2>{dmMode ? 'No maps yet' : 'No maps to show'}</h2>
-            {dmMode && <p>Draw one from your wiki, or add a picture from any map maker and pin your pages on it.</p>}
-            {dmMode && !adding && <button type="button" onClick={() => show('new')}>+ Map</button>}
+            <h2>{dmMode ? t('No maps yet') : t('No maps to show')}</h2>
+            {dmMode && <p>{t('Draw one from your wiki, or add a picture from any map maker and pin your pages on it.')}</p>}
+            {dmMode && !adding && <button type="button" onClick={() => show('new')}>{t('+ Map')}</button>}
           </div>
         )}
       </main>
 
-      <aside className="panel glass atlas-side" aria-label={editing || adding || workbench ? 'Edit the atlas' : 'Place'}>
+      <aside className="panel glass atlas-side" aria-label={editing || adding || workbench ? t('Edit the atlas') : t('Place')}>
         <div className="panel-content">
           {under ? (
             <DungeonPanel
@@ -947,15 +949,15 @@ function Atlas() {
             />
           ) : adding ? (
             <>
-              <h2>New map</h2>
-              <div className="atlas-actions" role="group" aria-label="Start from">
-                <button type="button" className="secondary" aria-pressed={start === 'picture'} onClick={() => setStart('picture')}>From a picture</button>
-                <button type="button" className="secondary" aria-pressed={start === 'wiki'} onClick={() => setStart('wiki')}>From the wiki</button>
-                <button type="button" className="secondary" aria-pressed={start === 'generate'} onClick={() => setStart('generate')}>Generate</button>
+              <h2>{t('New map')}</h2>
+              <div className="atlas-actions" role="group" aria-label={t('Start from')}>
+                <button type="button" className="secondary" aria-pressed={start === 'picture'} onClick={() => setStart('picture')}>{t('From a picture')}</button>
+                <button type="button" className="secondary" aria-pressed={start === 'wiki'} onClick={() => setStart('wiki')}>{t('From the wiki')}</button>
+                <button type="button" className="secondary" aria-pressed={start === 'generate'} onClick={() => setStart('generate')}>{t('Generate')}</button>
               </div>
-              {fromWiki && <p className="atlas-hint">The AI reads your places and proposes the land; you correct it on the map. For a region or the whole world.</p>}
-              {start === 'generate' && <p className="atlas-hint">The app draws a new map from a few choices, with no AI: each time another. Its places have no page until you give them one.</p>}
-              <p className="atlas-hint">Only you see it until you show it to the players.</p>
+              {fromWiki && <p className="atlas-hint">{t('The AI reads your places and proposes the land; you correct it on the map. For a region or the whole world.')}</p>}
+              {start === 'generate' && <p className="atlas-hint">{t('The app draws a new map from a few choices, with no AI: each time another. Its places have no page until you give them one.')}</p>}
+              <p className="atlas-hint">{t('Only you see it until you show it to the players.')}</p>
               {start === 'generate' ? (
                 <>
                   <GeneratePanel value={generating} onChange={setGenerating} />

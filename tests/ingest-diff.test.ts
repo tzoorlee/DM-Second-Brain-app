@@ -6,7 +6,7 @@ describe('Review diff', () => {
     const before = Array.from({ length: 12 }, (_, i) => `line ${i + 1}`).join('\n') + '\n';
     const after = before.replace('line 10\n', 'line ten\n');
     expect(diffRows(before, after)).toEqual([
-      { kind: 'skip', text: '… 6 unchanged lines' },
+      { kind: 'skip', text: '', n: 6 },
       ...[7, 8, 9].map(n => ({ kind: 'same', text: `line ${n}` })),
       { kind: 'removed', text: 'line 10' },
       { kind: 'added', text: 'line ten' },

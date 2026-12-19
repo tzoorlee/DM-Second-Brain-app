@@ -2,11 +2,13 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { countOf, WorldNews, worldNews } from './world-api';
+import { WorldNews, worldNews } from './world-api';
+import { useT } from '../i18n/lang';
 
 // On the dashboard, in DM view: takes what the world changed and asks nothing about, and
 // says what waits for the DM
 export default function WorldNotice({ onFollowed }: { onFollowed: () => void }) {
+  const t = useT();
   const [news, setNews] = useState<WorldNews | null>(null);
   const [error, setError] = useState('');
 
@@ -30,19 +32,19 @@ export default function WorldNotice({ onFollowed }: { onFollowed: () => void }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (error) return <div className="vault-warning" role="alert">The world can’t be followed: {error}</div>;
+  if (error) return <div className="vault-warning" role="alert">{t.x('The world can’t be followed: {error}', { error: t(error) })}</div>;
   if (!news) return null;
   const { pages, maps } = news.followed;
-  const arrived = [pages.length ? countOf(pages.length, 'page') : '', maps.length ? countOf(maps.length, 'map') : ''].filter(Boolean).join(' and ');
+  const arrived = [pages.length ? t.n(pages.length, '{n} page', '{n} pages') : '', maps.length ? t.n(maps.length, '{n} map', '{n} maps') : ''].filter(Boolean).join(t(' and '));
   if (!arrived && !news.changes.length && !news.problems.length && !news.toBring && !news.newsToLook) return null;
   return (
     <div className="vault-warning world-notice" role="status">
-      {arrived && <span>{arrived} arrived from 🌍 {news.world}, hidden from the players.</span>}
-      {news.newsToLook > 0 && <Link href="/world">News from the world: {countOf(news.newsToLook, 'thing')} to look at →</Link>}
+      {arrived && <span>{t.x('Arrived from 🌍 {world}, hidden from the players: {arrived}.', { arrived, world: news.world })}</span>}
+      {news.newsToLook > 0 && <Link href="/world">{t.n(news.newsToLook, 'News from the world: {n} thing to look at →', 'News from the world: {n} things to look at →')}</Link>}
       {(news.changes.length > 0 || news.problems.length > 0) && (
-        <Link href="/world">The world has changed: {countOf(news.changes.length + news.problems.length, 'thing')} to look at →</Link>
+        <Link href="/world">{t.n(news.changes.length + news.problems.length, 'The world has changed: {n} thing to look at →', 'The world has changed: {n} things to look at →')}</Link>
       )}
-      {news.toBring > 0 && <Link href="/world/bring">Bring to the world: {countOf(news.toBring, 'thing')} to look at →</Link>}
+      {news.toBring > 0 && <Link href="/world/bring">{t.n(news.toBring, 'Bring to the world: {n} thing to look at →', 'Bring to the world: {n} things to look at →')}</Link>}
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import { useT } from '../../i18n/lang';
+
 // Step 5: common house rules. Checking one adds its line to the draft's
 // "## Table variants" section; unchecking removes it.
 
@@ -30,14 +32,15 @@ function toggle(draft: string, line: string, on: boolean): string {
 }
 
 export default function RulesChecklist({ draft, onChange }: { draft: string; onChange: (draft: string) => void }) {
+  const t = useT();
   const has = (line: string) => draft.split('\n').includes(`- ${line}`);
   return (
     <fieldset className="studio-checklist">
-      <legend>Common variants</legend>
+      <legend>{t('Common variants')}</legend>
       {VARIANTS.map(v => (
         <label key={v}>
           <input type="checkbox" checked={has(v)} onChange={e => onChange(toggle(draft, v, e.target.checked))} />
-          {v}
+          {t(v)}
         </label>
       ))}
     </fieldset>

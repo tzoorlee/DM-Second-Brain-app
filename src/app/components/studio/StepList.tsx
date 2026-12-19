@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import DateInput from './DateInput';
 import { ItemSummary, StepSummary, studioApi } from './api';
+import { T, useT } from '../../i18n/lang';
+import { sourceTitle } from '../../i18n/source-title';
 
 const MARK = { todo: '○', 'in-progress': '●', approved: '✓' } as const;
 const ITEM_KIND = { prepare: 'Prepare', interlude: 'Interlude', session: 'Session plan' } as const;
@@ -21,10 +23,11 @@ interface StepListProps {
   onSelect: (n: number) => void;
 }
 
-const tokens = (usage: StepSummary['usage']) =>
-  usage.input + usage.output > 0 ? `${usage.input.toLocaleString()} in · ${usage.output.toLocaleString()} out tokens` : '';
+const tokens = (t: T, usage: StepSummary['usage']) =>
+  usage.input + usage.output > 0 ? t('{input} in · {output} out tokens', { input: t.num(usage.input), output: t.num(usage.output) }) : '';
 
 export default function StepList({ steps, items, current, isWorld, canAddWhen, canPrepare, dateNames, latestSession, onSelect }: StepListProps) {
+  const t = useT();
   const [form, setForm] = useState<'prepare' | 'interlude' | null>(null);
   const [title, setTitle] = useState('');
   const [dateInWorld, setDateInWorld] = useState('');
@@ -74,7 +77,7 @@ export default function StepList({ steps, items, current, isWorld, canAddWhen, c
   };
 
   return (
-    <nav className="studio-steps" aria-label="Studio steps">
+    <nav className="studio-steps" aria-label={t('Studio steps')}>
       <ol>
         {steps.map(step => (
           <li key={step.n}>
@@ -84,45 +87,45 @@ export default function StepList({ steps, items, current, isWorld, canAddWhen, c
               aria-current={step.n === current ? 'step' : undefined}
               onClick={() => onSelect(step.n)}
             >
-              <span className="studio-step-mark" aria-label={step.status}>{MARK[step.status]}</span>
+              <span className="studio-step-mark" aria-label={t(step.status)}>{MARK[step.status]}</span>
               <span className="studio-step-title">
-                {step.n === 0 ? step.title : `${step.position}. ${step.title}`}
-                {tokens(step.usage) && <span className="studio-step-usage">{tokens(step.usage)}</span>}
+                {step.n === 0 ? t(step.title) : `${step.position}. ${t(step.title)}`}
+                {tokens(t, step.usage) && <span className="studio-step-usage">{tokens(t, step.usage)}</span>}
               </span>
             </button>
           </li>
         ))}
       </ol>
-      {canAddWhen && <button type="button" className="link-button studio-add-when" onClick={addWhen}>+ This campaign takes place at another time</button>}
+      {canAddWhen && <button type="button" className="link-button studio-add-when" onClick={addWhen}>{t('+ This campaign takes place at another time')}</button>}
 
       <div className="studio-later">
         <div className="studio-later-buttons">
-          {!isWorld && <button type="button" onClick={openSession}>+ Session</button>}
-          <button type="button" disabled={!canPrepare} aria-expanded={form === 'prepare'} onClick={() => open('prepare')}>+ Prepare</button>
-          {!isWorld && <button type="button" disabled={!canPrepare} aria-expanded={form === 'interlude'} onClick={() => open('interlude')}>+ Interlude</button>}
+          {!isWorld && <button type="button" onClick={openSession}>{t('+ Session')}</button>}
+          <button type="button" disabled={!canPrepare} aria-expanded={form === 'prepare'} onClick={() => open('prepare')}>{t('+ Prepare')}</button>
+          {!isWorld && <button type="button" disabled={!canPrepare} aria-expanded={form === 'interlude'} onClick={() => open('interlude')}>{t('+ Interlude')}</button>}
         </div>
-        {!canPrepare && <p>{isWorld ? '+ Prepare adds to the world once its design has been ingested.' : '+ Prepare and + Interlude are available after your first session.'}</p>}
-        {error && !form && <p className="studio-error" role="alert">{error}</p>}
+        {!canPrepare && <p>{isWorld ? t('+ Prepare adds to the world once its design has been ingested.') : t('+ Prepare and + Interlude are available after your first session.')}</p>}
+        {error && !form && <p className="studio-error" role="alert">{t(error)}</p>}
         {form && (
           <form className="studio-item-form" onSubmit={create}>
             <label>
-              {form === 'prepare' ? 'What are you preparing?' : 'What happened off-screen?'}
-              <input value={title} onChange={e => setTitle(e.target.value)} placeholder={form === 'prepare' ? 'The Frozen North' : 'The burning of Ashford'} autoFocus />
+              {form === 'prepare' ? t('What are you preparing?') : t('What happened off-screen?')}
+              <input value={title} onChange={e => setTitle(e.target.value)} placeholder={form === 'prepare' ? t('The Frozen North') : t('The burning of Ashford')} autoFocus />
             </label>
             {form === 'interlude' && (
               <>
                 <label>
-                  When, in the world
+                  {t('When, in the world')}
                   <DateInput value={dateInWorld} names={dateNames} onChange={setDateInWorld} />
                 </label>
                 <label>
-                  After session
+                  {t('After session')}
                   <input value={afterSession} onChange={e => setAfterSession(e.target.value)} placeholder="session-14" />
                 </label>
               </>
             )}
-            {error && <p className="studio-error" role="alert">{error}</p>}
-            <button type="submit" disabled={!title.trim()}>Start</button>
+            {error && <p className="studio-error" role="alert">{t(error)}</p>}
+            <button type="submit" disabled={!title.trim()}>{t('Start')}</button>
           </form>
         )}
         {items.length > 0 && (
@@ -137,8 +140,8 @@ export default function StepList({ steps, items, current, isWorld, canAddWhen, c
                 >
                   <span className="studio-step-mark" aria-hidden="true">{ITEM_MARK[item.kind]}</span>
                   <span className="studio-step-title">
-                    {item.title}
-                    <span className="studio-step-usage">{ITEM_KIND[item.kind]} · {item.kind === 'session' && item.status === 'written' ? 'ready' : ITEM_STATUS[item.status]}</span>
+                    {item.kind === 'session' ? sourceTitle(t, item.title) : item.title}
+                    <span className="studio-step-usage">{t(ITEM_KIND[item.kind])} · {item.kind === 'session' && item.status === 'written' ? t('ready') : t(ITEM_STATUS[item.status])}</span>
                   </span>
                 </button>
               </li>

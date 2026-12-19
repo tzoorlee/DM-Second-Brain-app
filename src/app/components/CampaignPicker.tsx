@@ -5,6 +5,7 @@ import type { CampaignsInfo, CampaignSummary, WorldSummary } from '../utils/camp
 import type { ActiveVault } from '../utils/vault';
 import { openVault, sameVault } from './open-vault';
 import { OPTIONS as RULE_OPTIONS } from './studio/SrdStep';
+import { useT } from '../i18n/lang';
 
 // The current rules first
 const RULES = [...RULE_OPTIONS].sort((a, b) => Number(b.value === '5.2.1') - Number(a.value === '5.2.1'));
@@ -14,6 +15,7 @@ const keyOf = (v: ActiveVault) => `${v.world ?? ''}/${v.campaign ?? ''}`;
 // The worlds and campaigns in CAMPAIGNS_DIR and the forms to create them. Opening or
 // creating one changes it for the whole app, so the page reloads afterwards.
 export default function CampaignPicker({ info, focus }: { info: CampaignsInfo; focus?: 'new' | 'world' }) {
+  const t = useT();
   const [name, setName] = useState('');
   const [worldName, setWorldName] = useState('');
   const [rules, setRules] = useState('5.2.1');
@@ -76,11 +78,11 @@ export default function CampaignPicker({ info, focus }: { info: CampaignsInfo; f
         aria-current={current ? 'true' : undefined}
         onClick={() => open(active)}
       >
-        <span className="campaign-title">{pending === keyOf(active) ? 'Opening…' : title}</span>
+        <span className="campaign-title">{pending === keyOf(active) ? t('Opening…') : title}</span>
         <span className="campaign-id">
           {item.id}
-          {item.problem === 'bad-marker' && ` · Its ${marker} is broken`}
-          {item.problem === 'unsupported-format' && ' · Update the app to open it'}
+          {item.problem === 'bad-marker' && ` ${t('· Its {marker} is broken', { marker })}`}
+          {item.problem === 'unsupported-format' && ` ${t('· Update the app to open it')}`}
         </span>
       </button>
     );
@@ -89,12 +91,12 @@ export default function CampaignPicker({ info, focus }: { info: CampaignsInfo; f
   if (created) {
     return (
       <div className="campaign-picker campaign-created" role="status">
-        <p><strong>{(created === 'world' ? worldName : name).trim()}</strong> is ready. {created === 'world' ? 'Shape it now?' : 'Prepare it now?'}</p>
-        {warning && <div className="setup-problem" role="alert">{warning}</div>}
-        <p className="campaign-form-hint">The World Studio guides you through {created === 'world' ? 'tone, geography, names, calendar and the places and people of the world' : 'its start, house rules and first adventure'}, with an AI partner if you have credentials.</p>
+        <p>{t.x('{name} is ready.', { name: <strong>{(created === 'world' ? worldName : name).trim()}</strong> })} {created === 'world' ? t('Shape it now?') : t('Prepare it now?')}</p>
+        {warning && <div className="setup-problem" role="alert">{t(warning)}</div>}
+        <p className="campaign-form-hint">{created === 'world' ? t('The World Studio guides you through tone, geography, names, calendar and the places and people of the world, with an AI partner if you have credentials.') : t('The World Studio guides you through its start, house rules and first adventure, with an AI partner if you have credentials.')}</p>
         <div className="campaign-form-row">
-          <button type="button" onClick={() => { window.location.href = '/studio'; }}>Open the World Studio</button>
-          <button type="button" className="secondary" onClick={() => window.location.reload()}>Later</button>
+          <button type="button" onClick={() => { window.location.href = '/studio'; }}>{t('Open the World Studio')}</button>
+          <button type="button" className="secondary" onClick={() => window.location.reload()}>{t('Later')}</button>
         </div>
       </div>
     );
@@ -102,14 +104,14 @@ export default function CampaignPicker({ info, focus }: { info: CampaignsInfo; f
 
   return (
     <div className="campaign-picker">
-      {info.worlds.length + info.campaigns.length === 0 && <p>Nothing here yet. Create your first world or campaign.</p>}
+      {info.worlds.length + info.campaigns.length === 0 && <p>{t('Nothing here yet. Create your first world or campaign.')}</p>}
       {info.worlds.length > 0 && (
-        <ul className="campaign-list" aria-label="Worlds">
+        <ul className="campaign-list" aria-label={t('Worlds')}>
           {info.worlds.map(w => (
             <li key={w.id}>
               {row({ world: w.id, campaign: null }, w, <>🌍 {w.title}</>, 'dm-second-brain-world.json')}
               {w.campaigns.length > 0 && (
-                <ul className="campaign-list in-world" aria-label={`Campaigns in ${w.title}`}>
+                <ul className="campaign-list in-world" aria-label={t('Campaigns in {title}', { title: w.title })}>
                   {w.campaigns.map(c => <li key={c.id}>{row({ world: w.id, campaign: c.id }, c, c.title, 'dm-second-brain.json')}</li>)}
                 </ul>
               )}
@@ -118,46 +120,46 @@ export default function CampaignPicker({ info, focus }: { info: CampaignsInfo; f
         </ul>
       )}
       {info.campaigns.length > 0 && (
-        <ul className="campaign-list" aria-label={info.worlds.length ? 'Campaigns with no world' : 'Campaigns'}>
+        <ul className="campaign-list" aria-label={info.worlds.length ? t('Campaigns with no world') : t('Campaigns')}>
           {info.campaigns.map(c => <li key={c.id}>{row({ world: null, campaign: c.id }, c, c.title, 'dm-second-brain.json')}</li>)}
         </ul>
       )}
-      {error?.where === 'list' && <div className="setup-problem" role="alert">{error.message}</div>}
+      {error?.where === 'list' && <div className="setup-problem" role="alert">{t(error.message)}</div>}
 
       <form className="campaign-form" onSubmit={createWorld}>
-        <label htmlFor="world-name">New world</label>
+        <label htmlFor="world-name">{t('New world')}</label>
         <div className="campaign-form-row">
           <input
             id="world-name"
             type="text"
-            placeholder="World name"
+            placeholder={t('World name')}
             maxLength={80}
             autoFocus={focus === 'world'}
             value={worldName}
             onChange={e => setWorldName(e.target.value)}
             disabled={pending !== null}
           />
-          <button type="submit" disabled={!worldName.trim() || pending !== null}>{pending === 'world' ? 'Creating…' : 'Create'}</button>
+          <button type="submit" disabled={!worldName.trim() || pending !== null}>{pending === 'world' ? t('Creating…') : t('Create')}</button>
         </div>
         <div className="campaign-form-from">
           <label>
-            Rules
+            {t('Rules')}
             <select value={rules} onChange={e => setRules(e.target.value)} disabled={pending !== null}>
-              {RULES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+              {RULES.map(r => <option key={r.value} value={r.value}>{t(r.label)}</option>)}
             </select>
           </label>
         </div>
-        <p className="campaign-form-hint">A world exists on its own, with its wiki, its maps and its Studio. Only the DM sees it. Its campaigns all play by its rules.</p>
-        {error?.where === 'world' && <div className="setup-problem" role="alert">{error.message}</div>}
+        <p className="campaign-form-hint">{t('A world exists on its own, with its wiki, its maps and its Studio. Only the DM sees it. Its campaigns all play by its rules.')}</p>
+        {error?.where === 'world' && <div className="setup-problem" role="alert">{t(error.message)}</div>}
       </form>
 
       <form className="campaign-form" onSubmit={createCampaign}>
-        <label htmlFor="campaign-name">New campaign</label>
+        <label htmlFor="campaign-name">{t('New campaign')}</label>
         <div className="campaign-form-row">
           <input
             id="campaign-name"
             type="text"
-            placeholder="Campaign name"
+            placeholder={t('Campaign name')}
             maxLength={80}
             autoFocus={focus === 'new'}
             value={name}
@@ -165,35 +167,35 @@ export default function CampaignPicker({ info, focus }: { info: CampaignsInfo; f
             disabled={!chosen || pending !== null}
           />
           <button type="submit" disabled={!name.trim() || !chosen || pending !== null}>
-            {pending === 'campaign' ? 'Creating…' : 'Create'}
+            {pending === 'campaign' ? t('Creating…') : t('Create')}
           </button>
         </div>
         {chosen && (
           <div className="campaign-form-from">
             <label>
-              In the world
+              {t('In the world')}
               <select value={inWorld} onChange={e => setInWorld(e.target.value)} disabled={pending !== null}>
-                {worlds.map(w => <option key={w.id} value={w.id} disabled={!w.ready}>{w.title}{w.ready ? '' : ' (ingest its design first)'}</option>)}
+                {worlds.map(w => <option key={w.id} value={w.id} disabled={!w.ready}>{w.title}{w.ready ? '' : ` ${t('(ingest its design first)')}`}</option>)}
               </select>
             </label>
             <label>
-              Can what happens here become part of the world?
+              {t('Can what happens here become part of the world?')}
               <select value={alone ? 'no' : 'yes'} onChange={e => setAlone(e.target.value === 'no')} disabled={pending !== null}>
-                <option value="yes">Yes, when I say so, fact by fact</option>
-                <option value="no">No, it stands alone (a one-shot, a trial)</option>
+                <option value="yes">{t('Yes, when I say so, fact by fact')}</option>
+                <option value="no">{t('No, it stands alone (a one-shot, a trial)')}</option>
               </select>
             </label>
-            <p className="campaign-form-hint">This can’t be changed later.{alone ? ' The campaign still gets your own corrections to the world, but not what other groups do there.' : ''}</p>
+            <p className="campaign-form-hint">{t('This can’t be changed later.')}{alone ? ` ${t('The campaign still gets your own corrections to the world, but not what other groups do there.')}` : ''}</p>
           </div>
         )}
         <p className="campaign-form-hint">
           {chosen
-            ? 'It starts with the world’s pages and maps, all hidden from the players, and follows the world when you change it. What its players find out stays in this campaign.'
+            ? t('It starts with the world’s pages and maps, all hidden from the players, and follows the world when you change it. What its players find out stays in this campaign.')
             : worlds.length
-              ? 'A campaign starts from the wiki of its world: open the world and ingest its design first.'
-              : 'A campaign is set in a world: create the world first.'}
+              ? t('A campaign starts from the wiki of its world: open the world and ingest its design first.')
+              : t('A campaign is set in a world: create the world first.')}
         </p>
-        {error?.where === 'form' && <div className="setup-problem" role="alert">{error.message}</div>}
+        {error?.where === 'form' && <div className="setup-problem" role="alert">{t(error.message)}</div>}
       </form>
     </div>
   );

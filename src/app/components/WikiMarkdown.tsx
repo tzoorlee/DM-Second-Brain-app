@@ -1,4 +1,5 @@
 import React from 'react';
+import { useT } from '../i18n/lang';
 import { isDmSecretsHeading, splitDmSecrets } from '../utils/secrets';
 
 // A small markdown renderer for wiki pages. It covers what the page templates
@@ -83,6 +84,11 @@ function parseBlocks(markdown: string): Block[] {
 
 const INLINE_TOKEN = /(`[^`]+`)|(\[\[[^\]]+\]\])|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*)/g;
 
+function MissingLink({ target, children }: { target: string; children: React.ReactNode }) {
+  const t = useT();
+  return <span className="wikilink-missing" title={t('No page for "{target}" in this view', { target })}>{children}</span>;
+}
+
 function renderInline(text: string, links: LinkProps, keyPrefix = ''): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
   let lastIndex = 0;
@@ -107,9 +113,7 @@ function renderInline(text: string, links: LinkProps, keyPrefix = ''): React.Rea
             {label}
           </button>
         ) : (
-          <span key={key} className="wikilink-missing" title={`No page for "${target}" in this view`}>
-            {label}
-          </span>
+          <MissingLink key={key} target={target}>{label}</MissingLink>
         )
       );
     } else if (bold) {

@@ -3,6 +3,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import ChatText from '../ChatText';
 import { IngestView, SourceInfo } from './api';
+import { useT } from '../../i18n/lang';
+import { sentText, sourceTitle } from '../../i18n/source-title';
 
 export interface Bubble {
   who: 'dm' | 'ai' | 'staged';
@@ -63,6 +65,7 @@ interface IngestChatProps {
 }
 
 export default function IngestChat({ session, view, aiAvailable, terminalCommand, live, onStart, onSend, onDiscard }: IngestChatProps) {
+  const t = useT();
   const [message, setMessage] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -75,11 +78,10 @@ export default function IngestChat({ session, view, aiAvailable, terminalCommand
 
   if (!aiAvailable && !open) {
     return (
-      <section className="studio-chat studio-chat-off" aria-label="Chat">
-        <h2>Ingest agent</h2>
+      <section className="studio-chat studio-chat-off" aria-label={t('Chat')}>
+        <h2>{t('Ingest agent')}</h2>
         <p>
-          The AI isn&apos;t available. Set <code>ANTHROPIC_API_KEY</code> in <code>.env.local</code> or run <code>ant auth login</code>, then
-          reload.{terminalCommand && ' Or ingest from a terminal with Claude Code:'}
+          {t.x('The AI isn\'t available. Set {code} in {code2} or run {code3}, then reload.', { code: <code>ANTHROPIC_API_KEY</code>, code2: <code>.env.local</code>, code3: <code>ant auth login</code> })}{terminalCommand && ` ${t('Or ingest from a terminal with Claude Code:')}`}
         </p>
         {terminalCommand && <pre className="studio-command">{terminalCommand}</pre>}
       </section>
@@ -88,22 +90,21 @@ export default function IngestChat({ session, view, aiAvailable, terminalCommand
 
   if (!view || !open) {
     return (
-      <section className="studio-chat studio-chat-off" aria-label="Chat">
-        <h2>{session.title}</h2>
+      <section className="studio-chat studio-chat-off" aria-label={t('Chat')}>
+        <h2>{sourceTitle(t, session.title)}</h2>
         {session.status === 'ingested' ? (
-          <p>This is already in the wiki.</p>
+          <p>{t('This is already in the wiki.')}</p>
         ) : (
           <>
             <p>
-              The agent reads the material, discusses it with you, then prepares the wiki changes. Nothing reaches the wiki until you review and
-              apply them.
+              {t('The agent reads the material, discusses it with you, then prepares the wiki changes. Nothing reaches the wiki until you review and apply them.')}
             </p>
-            {session.note && <div className="studio-issue warning" role="status">{session.note} You can ingest this one anyway.</div>}
-            {phase === 'discarded' && <p className="studio-step-usage">The previous ingest of this was discarded.</p>}
+            {session.note && <div className="studio-issue warning" role="status">{t(session.note)} {t('You can ingest this one anyway.')}</div>}
+            {phase === 'discarded' && <p className="studio-step-usage">{t('The previous ingest of this was discarded.')}</p>}
             <div>
-              <button type="button" onClick={onStart} disabled={live.busy}>{live.busy ? 'Starting…' : 'Start ingest'}</button>
+              <button type="button" onClick={onStart} disabled={live.busy}>{live.busy ? t('Starting…') : t('Start ingest')}</button>
             </div>
-            {live.error && <div className="studio-error" role="alert">{live.error}</div>}
+            {live.error && <div className="studio-error" role="alert">{t(live.error)}</div>}
           </>
         )}
       </section>
@@ -119,35 +120,35 @@ export default function IngestChat({ session, view, aiAvailable, terminalCommand
   };
 
   const discard = () => {
-    if (window.confirm(`Discard the ingest of ${session.title}? The staged changes are deleted; the wiki is untouched.${session.kind !== 'facts' ? '' : view.sourceChanged ? ' The facts stay here as you corrected them.' : ' The facts go back to their campaign.'}`)) onDiscard();
+    if (window.confirm(`${t('Discard the ingest of {title}? The staged changes are deleted; the wiki is untouched.', { title: sourceTitle(t, session.title) })}${session.kind !== 'facts' ? '' : ` ${view.sourceChanged ? t('The facts stay here as you corrected them.') : t('The facts go back to their campaign.')}`}`)) onDiscard();
   };
 
   return (
-    <section className="studio-chat" aria-label="Chat">
+    <section className="studio-chat" aria-label={t('Chat')}>
       <div className="studio-messages" aria-live="polite">
-        {session.note && <div className="studio-issue warning" role="status">{session.note}</div>}
+        {session.note && <div className="studio-issue warning" role="status">{t(session.note)}</div>}
         {view.sourceChanged && (
           <div className="studio-issue warning" role="alert">
-            The material changed after this ingest started. Discard and start again so the agent reads the new version.
+            {t('The material changed after this ingest started. Discard and start again so the agent reads the new version.')}
           </div>
         )}
         {[...bubblesOf(view), ...live.bubbles].map((b, i) =>
           b.who === 'staged' ? (
             <div key={i} className="ingest-staged">✎ {b.text}</div>
           ) : (
-            <div key={i} className={`studio-bubble ${b.who}`}>{b.who === 'ai' && b.text ? <ChatText text={b.text} /> : b.text || (live.busy ? '…' : '')}</div>
+            <div key={i} className={`studio-bubble ${b.who}`}>{b.who === 'ai' && b.text ? <ChatText text={b.text} /> : (b.who === 'dm' ? sentText(t, b.text) : b.text) || (live.busy ? '…' : '')}</div>
           ),
         )}
-        {live.error && <div className="studio-error" role="alert">{live.error}</div>}
+        {live.error && <div className="studio-error" role="alert">{t(live.error)}</div>}
         <div ref={endRef} />
       </div>
       {phase === 'review' ? (
         <div className="studio-send">
           <p className="studio-step-usage">
-            {live.busy ? 'Working… the agent is redoing the pages you asked for.' : 'The agent is done: review its changes on the right.'}
+            {live.busy ? t('Working… the agent is redoing the pages you asked for.') : t('The agent is done: review its changes on the right.')}
           </p>
           <div className="studio-send-actions">
-            <button type="button" className="secondary" onClick={discard} disabled={live.busy}>Discard</button>
+            <button type="button" className="secondary" onClick={discard} disabled={live.busy}>{t('Discard')}</button>
           </div>
         </div>
       ) : (
@@ -158,23 +159,23 @@ export default function IngestChat({ session, view, aiAvailable, terminalCommand
             onKeyDown={e => {
               if (e.key === 'Enter' && !e.shiftKey) send(e);
             }}
-            placeholder={phase === 'discuss' ? 'Answer the agent, or Proceed when it has it right…' : 'Tell the agent something…'}
-            aria-label="Message"
+            placeholder={phase === 'discuss' ? t('Answer the agent, or Proceed when it has it right…') : t('Tell the agent something…')}
+            aria-label={t('Message')}
             rows={3}
             disabled={live.busy || !aiAvailable}
           />
           <div className="studio-send-actions">
-            <button type="submit" disabled={live.busy || !message.trim() || !aiAvailable}>{live.busy ? 'Working…' : 'Send'}</button>
+            <button type="submit" disabled={live.busy || !message.trim() || !aiAvailable}>{live.busy ? t('Working…') : t('Send')}</button>
             {phase === 'discuss' && (
-              <button type="button" onClick={() => onSend({ proceed: true })} disabled={live.busy || !aiAvailable}>Proceed</button>
+              <button type="button" onClick={() => onSend({ proceed: true })} disabled={live.busy || !aiAvailable}>{t('Proceed')}</button>
             )}
             {canContinue(view, live.error) && !live.busy && (
-              <button type="button" onClick={() => onSend({ continue: true })} disabled={!aiAvailable}>Continue</button>
+              <button type="button" onClick={() => onSend({ continue: true })} disabled={!aiAvailable}>{t('Continue')}</button>
             )}
-            <button type="button" className="secondary" onClick={discard} disabled={live.busy}>Discard</button>
+            <button type="button" className="secondary" onClick={discard} disabled={live.busy}>{t('Discard')}</button>
           </div>
           <p className="studio-step-usage">
-            Tokens: {view.usage.input.toLocaleString()} in · {view.usage.output.toLocaleString()} out · {view.usage.cacheRead.toLocaleString()} cache reads · {(view.usage.cacheWrite ?? 0).toLocaleString()} cache writes
+            {t.x('Tokens: {input} in · {output} out · {reads} cache reads · {writes} cache writes', { input: t.num(view.usage.input), output: t.num(view.usage.output), reads: t.num(view.usage.cacheRead), writes: t.num(view.usage.cacheWrite ?? 0) })}
           </p>
         </form>
       )}

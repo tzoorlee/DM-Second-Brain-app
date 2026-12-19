@@ -10,6 +10,7 @@ import { fitWidth } from './geometry';
 import { fixedLabel, labelStyle, pinLabel, placeLabels } from './labels';
 import Leads from './Leads';
 import { placeNames } from './names';
+import { useT } from '../../i18n/lang';
 
 interface InteriorMapProps {
   plan: InteriorPlan;
@@ -31,6 +32,7 @@ const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-0.5, 0], ArrowRi
 // One floor of the building, built again at every change, with a handle on each room. The
 // picture is the whole building: the floor on screen is cut out of it, with what is around it.
 export default function InteriorMap({ plan, floor, selected, titleOf, isHidden, readOnly, onFloor, onSelect, onChange }: InteriorMapProps) {
+  const t = useT();
   const boxRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -128,10 +130,10 @@ export default function InteriorMap({ plan, floor, selected, titleOf, isHidden, 
 
   return (
     <div className="interior-view">
-      <div className="atlas-actions interior-floors" role="tablist" aria-label="Floors">
+      <div className="atlas-actions interior-floors" role="tablist" aria-label={t('Floors')}>
         {p.floors.map(f => (
           <button key={f.id} type="button" role="tab" className="secondary" aria-selected={f.id === frame?.id} disabled={!frames.some(q => q.id === f.id)} onClick={() => onFloor(f.id)}>
-            {LEVEL_NAMES[f.level]}{f.secret ? ' (secret)' : ''}
+            {t(LEVEL_NAMES[f.level])}{f.secret ? ` ${t('(secret)')}` : ''}
           </button>
         ))}
       </div>
@@ -152,7 +154,7 @@ export default function InteriorMap({ plan, floor, selected, titleOf, isHidden, 
                   className={`atlas-pin above${isHidden(r.page) ? ' hidden-pin' : ''}${r.id === selected ? ' selected' : ''}`}
                   style={{ left: `${r.pin[0]}%`, top: `${r.pin[1]}%`, ...labelStyle(placed.get(r.id)) }}
                   aria-pressed={r.id === selected}
-                  title={isHidden(r.page) ? 'Hidden from players' : undefined}
+                  title={isHidden(r.page) ? t('Hidden from players') : undefined}
                   {...handle(r.id)}
                 >
                   <i aria-hidden="true" />
@@ -165,8 +167,8 @@ export default function InteriorMap({ plan, floor, selected, titleOf, isHidden, 
                   className={`city-label room dungeon-room${r.name ? ' on-wall' : ''}${r.known ? ' known' : ''}${r.secret ? ' secret' : ''}${r.id === selected ? ' selected' : ''}${r.name ? '' : ' nameless'}`}
                   style={{ left: `${names.get(r.id)?.x ?? r.box.x}%`, top: `${names.get(r.id)?.y ?? r.box.y}%`, width: names.get(r.id)?.width }}
                   aria-pressed={r.id === selected}
-                  aria-label={r.name || `Room with no name: ${r.kind.replace('-', ' ')}`}
-                  title={readOnly ? undefined : r.secret ? 'Secret: players don’t see this room' : r.known ? 'Known to players' : 'Only you see this name'}
+                  aria-label={r.name || t('Room with no name: {kind}', { kind: t(r.kind.replace('-', ' ')) })}
+                  title={readOnly ? undefined : r.secret ? t('Secret: players don’t see this room') : r.known ? t('Known to players') : t('Only you see this name')}
                   {...handle(r.id)}
                 >
                   {r.name ? r.text : <span>{r.kind.replace('-', ' ')}{r.guess ? ' ?' : ''}</span>}

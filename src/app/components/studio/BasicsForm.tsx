@@ -1,5 +1,6 @@
 import { draftField, withDraftField } from './api';
 import DateInput from './DateInput';
+import { useT } from '../../i18n/lang';
 
 interface BasicsFormProps {
   draft: string;
@@ -13,6 +14,7 @@ interface BasicsFormProps {
 
 // Step 1: the Campaign and Setting fields as a form; it edits the draft's lines
 export default function BasicsForm({ draft, isWorld, inWorld, dateNames, onChange }: BasicsFormProps) {
+  const t = useT();
   const world = draftField(draft, 'World');
   const kind = /^Published/i.test(world) ? 'published' : /^Mixed/i.test(world) ? 'mixed' : world && !world.startsWith('(') ? 'homebrew' : '';
   const settingName = world.replace(/^(Published|Mixed):\s*/i, '').replace(/\s*\+\s*homebrew$/i, '');
@@ -30,39 +32,39 @@ export default function BasicsForm({ draft, isWorld, inWorld, dateNames, onChang
   return (
     <div className="studio-form">
       <label>
-        {isWorld ? 'World name' : 'Campaign name'}
+        {isWorld ? t('World name') : t('Campaign name')}
         <input value={value('Name')} onChange={e => set('Campaign', 'Name')(e.target.value)} />
       </label>
       {!inWorld && <label>
-        Language of the wiki
-        <input value={value('Output language')} onChange={e => set('Campaign', 'Output language')(e.target.value)} placeholder="English" />
+        {t('Language of the wiki')}
+        <input value={value('Output language')} onChange={e => set('Campaign', 'Output language')(e.target.value)} placeholder={t('English')} />
       </label>}
       {!isWorld && <label>
-        Starting level
+        {t('Starting level')}
         <input value={value('Starting level')} onChange={e => set('Campaign', 'Starting level')(e.target.value)} placeholder="1" />
       </label>}
       {!isWorld && <label>
-        Start date in the world
+        {t('Start date in the world')}
         <DateInput value={value('Start date in the world')} names={dateNames} onChange={set('Campaign', 'Start date in the world')} />
       </label>}
       {!inWorld && <label>
-        World
+        {t('World')}
         <select value={kind} onChange={e => setWorld(e.target.value, settingName)}>
-          <option value="" disabled>Choose…</option>
-          <option value="homebrew">My own world (homebrew)</option>
-          <option value="published">A published setting</option>
-          <option value="mixed">A published setting with my additions</option>
+          <option value="" disabled>{t('Choose…')}</option>
+          <option value="homebrew">{t('My own world (homebrew)')}</option>
+          <option value="published">{t('A published setting')}</option>
+          <option value="mixed">{t('A published setting with my additions')}</option>
         </select>
       </label>}
       {!inWorld && (kind === 'published' || kind === 'mixed') && (
         <>
           <label>
-            Setting
-            <input value={settingName} onChange={e => setWorld(kind, e.target.value)} placeholder="Forgotten Realms, Sword Coast" />
+            {t('Setting')}
+            <input value={settingName} onChange={e => setWorld(kind, e.target.value)} placeholder={t('Forgotten Realms, Sword Coast')} />
           </label>
           <label>
-            Sources
-            <input value={value('Sources')} onChange={e => set('Setting', 'Sources')(e.target.value)} placeholder="Books and adventures you use" />
+            {t('Sources')}
+            <input value={value('Sources')} onChange={e => set('Setting', 'Sources')(e.target.value)} placeholder={t('Books and adventures you use')} />
           </label>
         </>
       )}

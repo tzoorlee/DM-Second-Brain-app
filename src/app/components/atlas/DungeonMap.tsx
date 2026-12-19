@@ -8,6 +8,7 @@ import { DungeonPlan, DungeonPlay, levelName, roomsOf } from '../../utils/dungeo
 import { findRoom, moveRoom } from './dungeon-edit';
 import { fitWidth } from './geometry';
 import { placeNames } from './names';
+import { useT } from '../../i18n/lang';
 
 interface DungeonMapProps {
   plan: DungeonPlan;
@@ -28,6 +29,7 @@ const TINTS = ['#d4a017', '#3b82f6', '#7c3aed', '#16a34a', '#dc2626', '#0891b2',
 // Every level, built again at every change, with a handle on each room. Sections
 // are tinted zones over the picture, for the DM only.
 export default function DungeonMap({ plan, seen, play, selected, readOnly, onSelect, onChange }: DungeonMapProps) {
+  const t = useT();
   const boxRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -131,7 +133,7 @@ export default function DungeonMap({ plan, seen, play, selected, readOnly, onSel
         )}
         {frames.map((f, k) => (
           <span key={f.id} className="dungeon-level" style={{ left: `${f.x + f.w / 2}%`, top: `${f.y - 0.7}%` }}>
-            {levelName(seen ? k : p.levels.findIndex(l => l.id === f.id))}
+            {t(levelName(seen ? k : p.levels.findIndex(l => l.id === f.id)))}
           </span>
         ))}
         {!seen &&
@@ -143,7 +145,7 @@ export default function DungeonMap({ plan, seen, play, selected, readOnly, onSel
           })}
         {rooms.map(r => {
           const wall = names.get(r.id);
-          const kind = r.kind.replace('-', ' ');
+          const kind = t(r.kind.replace('-', ' '));
           return (
             <button
               key={r.id}
@@ -151,8 +153,8 @@ export default function DungeonMap({ plan, seen, play, selected, readOnly, onSel
               className={`city-label room dungeon-room${wall ? ' on-wall' : ' nameless'}${known.has(r.id) || !play ? ' known' : ''}${r.secret ? ' secret' : ''}${explored.has(r.id) ? ' explored' : ''}${r.id === selected ? ' selected' : ''}`}
               style={{ left: `${wall?.x ?? r.box.x}%`, top: `${wall?.y ?? r.box.y}%`, width: wall?.width, cursor: readOnly ? 'pointer' : undefined }}
               aria-pressed={r.id === selected}
-              aria-label={r.name || `Room with no name: ${kind}`}
-              title={seen ? undefined : r.secret ? 'Secret: players see nothing of it until it is found' : explored.has(r.id) ? 'Explored' : undefined}
+              aria-label={r.name || t('Room with no name: {kind}', { kind })}
+              title={seen ? undefined : r.secret ? t('Secret: players see nothing of it until it is found') : explored.has(r.id) ? t('Explored') : undefined}
               {...(seen ? {} : handle(r.id))}
             >
               {wall ? r.text : <span>{explored.has(r.id) ? '✓ ' : ''}{kind}{r.guess && !readOnly ? ' ?' : ''}</span>}

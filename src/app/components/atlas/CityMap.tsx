@@ -9,6 +9,7 @@ import Leads from './Leads';
 import { noPage } from './region-edit';
 import { placeKey } from '../../utils/region/geography';
 import { fitWidth } from './geometry';
+import { useT } from '../../i18n/lang';
 
 interface CityMapProps {
   plan: CityPlan;
@@ -26,6 +27,7 @@ const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-0.5, 0], ArrowRi
 
 // The city, built again at every change, with handles on the points it is built around
 export default function CityMap({ plan, selected, titleOf, isHidden, readOnly, onSelect, onChange }: CityMapProps) {
+  const t = useT();
   const boxRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -88,7 +90,7 @@ export default function CityMap({ plan, selected, titleOf, isHidden, readOnly, o
   const width = fitWidth(box, { w: CITY_WIDTH, h: CITY_HEIGHT });
   const height = (width * CITY_HEIGHT) / CITY_WIDTH;
   const guessed = (item: { guess: boolean }) => (item.guess && !readOnly ? ' ?' : '');
-  const placeText = (q: CityPlan['places'][number]) => `${q.page ? titleOf(q.page) : noPage(q.landmark)}${guessed(q)}`;
+  const placeText = (q: CityPlan['places'][number]) => `${q.page ? titleOf(q.page) : noPage(t, q.landmark)}${guessed(q)}`;
   // No name over another: they settle once what moves is let go
   const placed = placeLabels(
     [
@@ -113,7 +115,7 @@ export default function CityMap({ plan, selected, titleOf, isHidden, readOnly, o
             className={`city-label${d.known ? ' known' : ''}${d.id === selected ? ' selected' : ''}`}
             style={{ left: `${d.x}%`, top: `${d.y}%`, ...labelStyle(placed.get(d.id)) }}
             aria-pressed={d.id === selected}
-            title={readOnly ? undefined : d.known ? 'Known to players' : 'Only you see this name'}
+            title={readOnly ? undefined : d.known ? t('Known to players') : t('Only you see this name')}
             {...handle(d.id)}
           >
             {d.name}{guessed(d)}
@@ -126,7 +128,7 @@ export default function CityMap({ plan, selected, titleOf, isHidden, readOnly, o
             className={`city-label gate${g.known ? ' known' : ''}${g.id === selected ? ' selected' : ''}${g.name ? '' : ' nameless'}`}
             style={{ left: `${g.x}%`, top: `${g.y}%`, ...labelStyle(placed.get(g.id)) }}
             aria-pressed={g.id === selected}
-            aria-label={g.name || 'A gate'}
+            aria-label={g.name || t('A gate')}
             {...handle(g.id)}
           >
             {g.name}
@@ -138,8 +140,8 @@ export default function CityMap({ plan, selected, titleOf, isHidden, readOnly, o
             type="button"
             className={`land-handle city-square${s.id === selected ? ' selected' : ''}`}
             style={{ left: `${s.x}%`, top: `${s.y}%` }}
-            aria-label={i ? `Square ${i + 1}` : 'Main square'}
-            title={i ? 'A square' : 'The main square: the city grows around it'}
+            aria-label={i ? t('Square {n}', { n: i + 1 }) : t('Main square')}
+            title={i ? t('A square') : t('The main square: the city grows around it')}
             {...handle(s.id)}
           />
         ))}
@@ -150,7 +152,7 @@ export default function CityMap({ plan, selected, titleOf, isHidden, readOnly, o
             className={`atlas-pin above${isHidden(l.page) ? ' hidden-pin' : ''}${l.id === selected ? ' selected' : ''}`}
             style={{ left: `${l.x}%`, top: `${l.y}%`, ...labelStyle(placed.get(l.id)) }}
             aria-pressed={l.id === selected}
-            title={isHidden(l.page) ? 'Hidden from players' : undefined}
+            title={isHidden(l.page) ? t('Hidden from players') : undefined}
             {...handle(l.id)}
           >
             <i aria-hidden="true" />
@@ -162,8 +164,8 @@ export default function CityMap({ plan, selected, titleOf, isHidden, readOnly, o
             type="button"
             className={`land-handle city-land${l.id === selected ? ' selected' : ''}`}
             style={{ left: `${l.x}%`, top: `${l.y}%` }}
-            aria-label={l.kind.replace('-', ' ')}
-            title={l.kind.replace('-', ' ')}
+            aria-label={t(l.kind.replace('-', ' '))}
+            title={t(l.kind.replace('-', ' '))}
             {...handle(l.id)}
           />
         )))}
@@ -177,7 +179,7 @@ export default function CityMap({ plan, selected, titleOf, isHidden, readOnly, o
               className={`atlas-pin above${hidden ? ' hidden-pin' : ''}${key === selected ? ' selected' : ''}`}
               style={{ left: `${q.x}%`, top: `${q.y}%`, ...labelStyle(placed.get(key)) }}
               aria-pressed={key === selected}
-              title={hidden ? 'Hidden from players' : undefined}
+              title={hidden ? t('Hidden from players') : undefined}
               {...handle(key)}
             >
               <i aria-hidden="true" />

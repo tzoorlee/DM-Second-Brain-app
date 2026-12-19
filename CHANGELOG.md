@@ -7,6 +7,14 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.37.0] - 2026-12-19
+
+### Added
+
+- **The app in Italian**: pages, buttons, notices and errors. The app starts in the browser's language, and you choose Italiano or English in the campaign menu or on the first page.
+
+The app's language is its own: campaigns keep the language they are written in, the AI goes on writing in it, and the files of a campaign are the same in either. World Studio, Ingest, one-shot, wiki, SRD and DM keep their names.
+
 ## [0.36.0] - 2026-12-19
 
 ### Added

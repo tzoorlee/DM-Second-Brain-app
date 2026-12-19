@@ -6,6 +6,7 @@ import { getCaretCoordinates } from '../utils/caret';
 import type { EntitySummary } from '../utils/search';
 import { getTypeColor } from '../utils/types';
 import type { SessionNotes } from './useSessionNotes';
+import { useT } from '../i18n/lang';
 
 const fileBaseName = (relativePath: string) => relativePath.split('/').pop()?.replace(/\.md$/, '') ?? '';
 
@@ -19,6 +20,7 @@ interface NotesPanelProps {
 
 // The session note taker, on the dashboard and at the table
 export default function NotesPanel({ notes: session, entities, children }: NotesPanelProps) {
+  const t = useT();
   const { title, setTitle, notes, setNotes, sessionNum, saving, saved, status, save } = session;
   // Autocomplete state
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -134,25 +136,25 @@ export default function NotesPanel({ notes: session, entities, children }: Notes
   return (
     <div className="notes-panel" onKeyDown={handleNotesKeyDown}>
        <div className="panel-header">
-        <h2 style={{ fontSize: '18px', color: '#f87171' }}>✍️ Session Note Taker</h2>
+        <h2 style={{ fontSize: '18px', color: '#f87171' }}>{t('✍️ Session Note Taker')}</h2>
 <span className="notes-header-side">{children}<span className="badge" style={{ background: 'rgba(239, 68, 68, 0.12)', color: '#f87171', fontSize: '11px' }}>
-          Next: Session {String(sessionNum ?? 1).padStart(2, '0')}
+          {t.x('Next: Session {number}', { number: String(sessionNum ?? 1).padStart(2, '0') })}
         </span></span>
       </div>
       <div className="panel-content" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <div>
-          <label htmlFor="session-title" className="field-label">Session Title</label>
+          <label htmlFor="session-title" className="field-label">{t('Session Title')}</label>
           <input
             id="session-title"
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder={`Session ${String(sessionNum ?? 1).padStart(2, '0')} — e.g. Battle of the Crypt`}
+            placeholder={t('Session {number} — e.g. Battle of the Crypt', { number: String(sessionNum ?? 1).padStart(2, '0') })}
           />
         </div>
 
         <div ref={editorRef} style={{ flex: 1, minHeight: '220px', display: 'flex', flexDirection: 'column', position: 'relative' }}>
-          <label htmlFor="session-notes" className="field-label">Raw Recap Notes (Markdown)</label>
+          <label htmlFor="session-notes" className="field-label">{t('Raw Recap Notes (Markdown)')}</label>
 
           <textarea
             id="session-notes"
@@ -162,7 +164,7 @@ export default function NotesPanel({ notes: session, entities, children }: Notes
             onKeyDown={handleTextareaKeyDown}
             onBlur={() => setShowSuggestions(false)}
             onScroll={() => setShowSuggestions(false)}
-            placeholder="Use [[NPC Name]] or [[Location]] to link entities as you write. Autocomplete will pop up as you type '[['."
+            placeholder={t('Use [[NPC Name]] or [[Location]] to link entities as you write. Autocomplete will pop up as you type \'[[\'.')}
             aria-autocomplete="list"
             aria-controls="wikilink-suggestions"
             style={{
@@ -193,7 +195,7 @@ export default function NotesPanel({ notes: session, entities, children }: Notes
                 >
                   <span style={{ fontWeight: 500 }}>{entity.title}</span>
                   <span style={{ fontSize: '9px', color: getTypeColor(entity.frontmatter.type), alignSelf: 'center', textTransform: 'uppercase', fontWeight: 700 }}>
-                    {entity.frontmatter.type}
+                    {t(entity.frontmatter.type ?? '')}
                   </span>
                 </div>
               ))}
@@ -201,8 +203,8 @@ export default function NotesPanel({ notes: session, entities, children }: Notes
           )}
 
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-muted)', marginTop: '6px' }}>
-            <span>{wordCount} {wordCount === 1 ? 'word' : 'words'}{wordCount > 0 && ' · draft kept in this browser'}</span>
-            <span><kbd>[[</kbd> link · <kbd>Ctrl</kbd>+<kbd>S</kbd> save</span>
+            <span>{t.n(wordCount, '{n} word', '{n} words')}{wordCount > 0 && ` ${t('· draft kept in this browser')}`}</span>
+            <span>{t.x('{link} link · {ctrl}+{key} save', { link: <kbd>[[</kbd>, ctrl: <kbd>Ctrl</kbd>, key: <kbd>S</kbd> })}</span>
           </div>
         </div>
 
@@ -220,7 +222,7 @@ export default function NotesPanel({ notes: session, entities, children }: Notes
               ...(saving || !notes.trim() ? { opacity: 0.5, cursor: 'not-allowed' } : {})
             }}
           >
-            {saving ? 'Saving…' : '💾 Save Session Recap'}
+            {saving ? t('Saving…') : t('💾 Save Session Recap')}
           </button>
 
           {status.type && (
@@ -237,11 +239,11 @@ export default function NotesPanel({ notes: session, entities, children }: Notes
                 textAlign: 'center'
               }}
             >
-              {status.message}
+              {t(status.message)}
             </div>
           )}
           {saved && (
-            <Link href="/ingest" className="ingest-now-link">Ingest it now →</Link>
+            <Link href="/ingest" className="ingest-now-link">{t('Ingest it now →')}</Link>
           )}
         </div>
       </div>

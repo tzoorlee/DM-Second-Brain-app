@@ -1,6 +1,6 @@
 # DM-Second-Brain App
 
-![version](https://img.shields.io/badge/version-0.36.0-blue)
+![version](https://img.shields.io/badge/version-0.37.0-blue)
 ![vault format](https://img.shields.io/badge/vault%20format-1-purple)
 
 A local companion app for campaigns built with the
@@ -31,6 +31,12 @@ the app shows a setup screen that explains what to fix.
 
 If port 3000 is taken, run `pnpm dev -p 3100`. Keep to the same port: the browser stores
 unsaved session notes separately for each address.
+
+### Language
+
+The app speaks Italian and English. It starts in your browser's language: change it in the campaign
+menu, or on the first page. It is the language of the app only: each campaign keeps its own, set in
+its World Studio, and the AI writes in that one.
 
 ### Campaigns folder
 

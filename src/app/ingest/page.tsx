@@ -7,12 +7,14 @@ import Where from '../components/Where';
 import ReviewPanel from '../components/ingest/ReviewPanel';
 import SourceList from '../components/ingest/SourceList';
 import { IngestEvent, IngestOverview, IngestView, ingestApi, pickSource } from '../components/ingest/api';
+import { useT } from '../i18n/lang';
 
 type Tab = 'sources' | 'chat' | 'review';
 
 const IDLE: LiveExchange = { busy: false, bubbles: [], error: '' };
 
 export default function IngestPage() {
+  const t = useT();
   const [overview, setOverview] = useState<IngestOverview | null>(null);
   const [current, setCurrent] = useState<string | null>(null);
   const [view, setView] = useState<IngestView | null>(null);
@@ -92,9 +94,9 @@ export default function IngestPage() {
     return (
       <main className="setup-screen">
         <div className="setup-card glass">
-          <h1>Ingest</h1>
-          <div className="setup-problem" role="alert">{error}</div>
-          <Link href="/">Back to the dashboard</Link>
+          <h1>{t('Ingest')}</h1>
+          <div className="setup-problem" role="alert">{t(error)}</div>
+          <Link href="/">{t('Back to the dashboard')}</Link>
         </div>
       </main>
     );
@@ -107,15 +109,15 @@ export default function IngestPage() {
   return (
     <div className={`studio ingest tab-${tab === 'sources' ? 'steps' : tab === 'chat' ? 'chat' : 'draft'}`}>
       <header className="studio-header glass">
-        <Link href="/" className="studio-back">← Dashboard</Link>
-        <h1>Ingest</h1>
+        <Link href="/" className="studio-back">{t('← Dashboard')}</Link>
+        <h1>{t('Ingest')}</h1>
         <Where />
-        <span className="studio-model">{overview.aiAvailable ? `AI: ${overview.model}` : 'AI not available'}</span>
+        <span className="studio-model">{overview.aiAvailable ? t('AI: {model}', { model: overview.model }) : t('AI not available')}</span>
       </header>
-      <nav className="studio-tabs glass" aria-label="Panels">
-        {(['sources', 'chat', 'review'] as const).map(t => (
-          <button key={t} type="button" className={tab === t ? undefined : 'secondary'} aria-pressed={tab === t} onClick={() => setTab(t)}>
-            {t === 'sources' ? 'Sources' : t === 'chat' ? 'Chat' : inReview ? 'Review' : session?.kind === 'session' ? 'Recap' : 'Material'}
+      <nav className="studio-tabs glass" aria-label={t('Panels')}>
+        {(['sources', 'chat', 'review'] as const).map(id => (
+          <button key={id} type="button" className={tab === id ? undefined : 'secondary'} aria-pressed={tab === id} onClick={() => setTab(id)}>
+            {id === 'sources' ? t('Sources') : id === 'chat' ? t('Chat') : inReview ? t('Review') : session?.kind === 'session' ? t('Recap') : t('Material')}
           </button>
         ))}
       </nav>
@@ -123,7 +125,7 @@ export default function IngestPage() {
         <SourceList sources={overview.sources} current={current} onSelect={select} />
       </div>
       <div className="studio-col studio-col-chat glass">
-        {notice && <div className="studio-result ok ingest-notice" role="status">{notice} <Link href="/">See the dashboard</Link></div>}
+        {notice && <div className="studio-result ok ingest-notice" role="status">{t(notice)} <Link href="/">{t('See the dashboard')}</Link></div>}
         {session ? (
           <IngestChat
             session={session}
@@ -143,7 +145,7 @@ export default function IngestPage() {
             }}
           />
         ) : (
-          <p className="studio-nochat">Nothing to ingest yet: save a session recap in the dashboard, or write design and interludes in the World Studio.</p>
+          <p className="studio-nochat">{t('Nothing to ingest yet: save a session recap in the dashboard, or write design and interludes in the World Studio.')}</p>
         )}
       </div>
       <div className="studio-col studio-col-draft glass">
@@ -163,11 +165,11 @@ export default function IngestPage() {
             }}
           />
         ) : (
-          <section className="studio-draft" aria-label="Material">
+          <section className="studio-draft" aria-label={t('Material')}>
             <div className="studio-draft-header">
-              <h2>{session?.kind === 'session' ? 'Recap' : session?.kind === 'interlude' ? 'Interlude' : session?.kind === 'facts' ? 'Facts' : 'Design material'}</h2>
+              <h2>{session?.kind === 'session' ? t('Recap') : session?.kind === 'interlude' ? t('Interlude') : session?.kind === 'facts' ? t('Facts') : t('Design material')}</h2>
               <span className="studio-draft-file">
-                {session && session.files.length > 1 ? `raw/worldbuilding/ · ${session.files.length} files` : session?.files[0]}
+                {session && session.files.length > 1 ? t('raw/worldbuilding/ · {n} files', { n: session.files.length }) : session?.files[0]}
               </span>
             </div>
             <pre className="ingest-recap">{material}</pre>

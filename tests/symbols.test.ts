@@ -1,3 +1,4 @@
+import { createElement } from 'react';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { defaultCity } from '../src/app/utils/city/check';
@@ -26,7 +27,7 @@ describe('symbol library', () => {
   it('has the village things and every landmark', () => {
     for (const id of ['well', 'mill', 'barn', 'haystack', 'boat', 'quarry', 'graveyard', 'wizard-tower', 'keep'] as const) expect(ids).toContain(id);
     for (const id of ['stable', 'barracks', 'chapel', 'hall'] as const) expect(LANDMARKS).toContain(id);
-    const page = renderToStaticMarkup(Symbols());
+    const page = renderToStaticMarkup(createElement(Symbols));
     for (const id of ['stable', 'barracks', 'chapel', 'hall']) expect(page).toContain(`href="#top-${id}"`);
     for (const l of LANDMARKS) if (l !== 'none') expect(ids).toContain(l);
   });
@@ -42,7 +43,7 @@ describe('symbol library', () => {
   it('has the furniture of interiors, shown in the catalogue', () => {
     const want = ['table', 'chair', 'bench', 'bed', 'chest', 'wardrobe', 'barrel', 'crate', 'sack', 'shelves', 'hearth', 'oven', 'counter', 'bar', 'anvil', 'forge', 'workbench', 'potters-wheel', 'kiln', 'loom', 'altar', 'pew', 'statue', 'pillar', 'rug', 'desk', 'bookcase', 'weapon-rack', 'stall', 'hay', 'stairs', 'trapdoor', 'well', 'cart', 'door', 'secret-door', 'window'];
     expect([...FURNITURE_IDS].sort()).toEqual([...want, ...DUNGEON, ...CAVE].sort());
-    const page = renderToStaticMarkup(Symbols());
+    const page = renderToStaticMarkup(createElement(Symbols));
     for (const id of FURNITURE_IDS) {
       expect(ids).toContain(id);
       expect(page).toContain(`href="#top-${id}"`);
@@ -50,7 +51,7 @@ describe('symbol library', () => {
   });
 
   it('has the furniture of dungeons and caves, clean and in the catalogue', () => {
-    const page = renderToStaticMarkup(Symbols());
+    const page = renderToStaticMarkup(createElement(Symbols));
     for (const id of [...DUNGEON, ...CAVE]) {
       expect(ids).toContain(id);
       expect(page).toContain(`href="#top-${id}"`);

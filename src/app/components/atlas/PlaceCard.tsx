@@ -6,6 +6,7 @@ import { getStatusColor, getTypeColor } from '../../utils/types';
 import EntitySheet from '../EntitySheet';
 import type { Wiki } from '../useWiki';
 import WikiMarkdown from '../WikiMarkdown';
+import { useT } from '../../i18n/lang';
 
 interface PlaceCardProps {
   wiki: Wiki;
@@ -21,16 +22,17 @@ interface PlaceCardProps {
 
 // What to tell about a place, read from its wiki page each time
 export default function PlaceCard({ wiki, onOpenMap, inside = [], more = [], onDraw }: PlaceCardProps) {
+  const t = useT();
   const { entity, mode, history, back, linkProps } = wiki;
   // The page shown whole
   const [full, setFull] = useState<string | null>(null);
   if (!entity) {
     return (
       <>
-        <p className="plan-note">Choose a place on the map.</p>
+        <p className="plan-note">{t('Choose a place on the map.')}</p>
         {more.length > 0 && (
           <>
-            <h3>Also here, with no pin</h3>
+            <h3>{t('Also here, with no pin')}</h3>
             <div className="atlas-actions">
               {more.map((m, i) => <button key={i} type="button" className="secondary" onClick={m.open}>{m.name}</button>)}
             </div>
@@ -44,16 +46,16 @@ export default function PlaceCard({ wiki, onOpenMap, inside = [], more = [], onD
   const sections = cardSections(entity.body).filter(s => dmMode || !s.secret);
   const openMap = (
     <>
-      {onOpenMap && <button type="button" onClick={onOpenMap}>Open its map</button>}
-      {inside.map((m, i) => <button key={i} type="button" onClick={m.open}>Open {m.name}</button>)}
+      {onOpenMap && <button type="button" onClick={onOpenMap}>{t('Open its map')}</button>}
+      {inside.map((m, i) => <button key={i} type="button" onClick={m.open}>{t.x('Open {name}', { name: m.name })}</button>)}
     </>
   );
-  const draw = onDraw && <button type="button" className="secondary" onClick={onDraw}>Draw its map</button>;
+  const draw = onDraw && <button type="button" className="secondary" onClick={onDraw}>{t('Draw its map')}</button>;
   if (!sections.length || full === entity.relativePath) {
     return (
       <>
         <div className="atlas-actions">
-          {sections.length > 0 && <button type="button" className="secondary" onClick={() => setFull(null)}>Short card</button>}
+          {sections.length > 0 && <button type="button" className="secondary" onClick={() => setFull(null)}>{t('Short card')}</button>}
           {openMap}
           {draw}
         </div>
@@ -66,11 +68,11 @@ export default function PlaceCard({ wiki, onOpenMap, inside = [], more = [], onD
   const text = (body: string) => <WikiMarkdown body={body} title="" dmMode={dmMode} {...linkProps} />;
   return (
     <article key={entity.relativePath} className="atlas-card animate-fade-in">
-      {history.length > 0 && <button type="button" className="secondary atlas-back" onClick={back}>← Back</button>}
+      {history.length > 0 && <button type="button" className="secondary atlas-back" onClick={back}>{t('← Back')}</button>}
       <div className="atlas-badges">
-        {type && <span className="badge" style={{ background: getTypeColor(type), color: '#fff' }}>{type}</span>}
-        {status && <span className="badge badge-outline" style={{ color: getStatusColor(status) }}>{status}</span>}
-        {dmMode && entity.frontmatter.pg_known === false && <span className="badge badge-outline" style={{ color: '#f472b6' }}>Unknown to PCs</span>}
+        {type && <span className="badge" style={{ background: getTypeColor(type), color: '#fff' }}>{t(type)}</span>}
+        {status && <span className="badge badge-outline" style={{ color: getStatusColor(status) }}>{t(status)}</span>}
+        {dmMode && entity.frontmatter.pg_known === false && <span className="badge badge-outline" style={{ color: '#f472b6' }}>{t('Unknown to PCs')}</span>}
       </div>
       <h2>{entity.title}</h2>
       {sections.filter(s => !s.secret).map(s => (
@@ -81,7 +83,7 @@ export default function PlaceCard({ wiki, onOpenMap, inside = [], more = [], onD
       ))}
       {entity.lastEvent && (
         <section>
-          <h3>Last time</h3>
+          <h3>{t('Last time')}</h3>
           {text(entity.lastEvent)}
         </section>
       )}
@@ -94,7 +96,7 @@ export default function PlaceCard({ wiki, onOpenMap, inside = [], more = [], onD
       <div className="atlas-actions">
         {openMap}
         {draw}
-        <button type="button" className="secondary" onClick={() => setFull(entity.relativePath)}>Full page</button>
+        <button type="button" className="secondary" onClick={() => setFull(entity.relativePath)}>{t('Full page')}</button>
       </div>
     </article>
   );
