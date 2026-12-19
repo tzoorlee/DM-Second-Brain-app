@@ -46,9 +46,12 @@ describe('the numbers of an answer', () => {
     for (const good of ['Il soffio è cenere: danni da fuoco.', '18 (4d8) danni da fuoco, metà se riesce', 'colpisce due creature', 'Fire instead of cold; two creatures; half on a success', 'una volta sola', 'si mette in mezzo alla strada', 'un tremore']) expect(newNumbers(good, block, true), good).toEqual([]);
     expect(newNumbers('2d6 danni', block, true)).toEqual(['2d6']);
     expect(newNumbers('CD 14, entro 9 metri', block, true)).toEqual(['14', '9']);
-    expect(newNumbers('danni raddoppiati per sette round', block, true)).toEqual(['double', '7']);
-    expect(newNumbers('twenty feet', block, true)).toEqual(['20']);
+    expect(newNumbers('danni raddoppiati per sette round', block, true)).toEqual(['raddoppiati', 'sette']);
+    expect(newNumbers('thirty feet', block, true)).toEqual(['thirty']);
     expect(newNumbers('ha tre code', block, false)).toEqual([]);
+    const wolf = readBlock(HOUND.replace(/Two creatures|Half damage/g, 'A creature'))!.text;
+    for (const bad of ['velocità dimezzata', 'distanza raddoppiata', 'può dimezzare i danni', 'mezza velocità', 'un terzo dei danni', '½ danni', 'i danni quadruplicano', 'ventuno danni', 'novanta metri', 'ventiquattro ore', 'duecento danni', 'una dozzina di topi', 'halving its speed', 'doubling the damage', 'ninety feet', 'entro sette metri', 'ventotto piedi']) expect(newNumbers(bad, wolf, true), bad).toHaveLength(1);
+    for (const good of ['richiama venti gelidi', 'le sette dei cultisti', 'se sei ferito', 'in mezzo al branco', 'un terreno', 'il quarto di luna']) expect(newNumbers(good, wolf, true), good).toEqual([]);
   });
 });
 
@@ -65,7 +68,9 @@ describe('the file of monsters', () => {
   });
 
   it('gets only clean lines', () => {
-    expect(cleanMonster({ ...ash, name: '## [[lupo]] di\ncenere', looks: '- **pelo** grigio' })).toEqual({ ...ash });
+    for (const end of ['</br>', ' ( )', '}', ' []}']) expect(cleanMonster({ ...ash, trait: `${ash.trait}.${end}` })?.trait).toBe(`${ash.trait}.`);
+    expect(cleanMonster({ ...ash, trait: 'teme il fuoco (vivo)' })?.trait).toBe('teme il fuoco (vivo)');
+    expect(cleanMonster({ ...ash, name: '## [[lupo]] di\ncenere', looks: '- **pelo** grigio', trait: `${ash.trait}}` })).toEqual({ ...ash });
     expect(cleanMonster({ ...ash, trait: ' ' })).toBeNull();
     expect(cleanMonster({ ...ash, looks: 'x'.repeat(401) })).toBeNull();
   });
@@ -126,6 +131,10 @@ describe('the monsters of a world', () => {
     expect(keepMonster(monster).own).toEqual([{ ...ash, inWorld: false }]);
     expect(() => keepMonster({ ...monster, name: 'Lupo di Cenere' })).toThrow('already a monster');
     await expect(adaptMonster(model(idea()), input)).rejects.toThrow('keeps the numbers');
+    await expect(adaptMonster(model(idea({ names: ['cane di brace'] })), { ...input, before: ['cane di brace: pelo; corre; morde'] })).rejects.toThrow('keeps the numbers');
+    saveMonsters('```\naperto\n', read(at('world', 'output/monsters.md')));
+    expect(() => keepMonster(monster)).toThrow('left open');
+    expect(read(at('world', 'output/monsters.md'))).toBe('```\naperto\n');
   });
 
   it('keep the numbers of the SRD: an answer with its own is asked again once', async () => {

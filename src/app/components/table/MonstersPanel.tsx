@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { MonstersView, OwnMonster } from '../../utils/monsters';
+import type { Monster } from '../../utils/monsters-format';
 import { italianName, searchable } from '../../utils/monster-names';
 import { fold } from '../../utils/names-format';
 import { crValue, MONSTER_TYPES } from '../../utils/srd-monsters';
@@ -17,6 +18,10 @@ export interface OpenMonster {
   vault: string;
   attribution: string;
 }
+
+// The stat block open when one was adapted from it and kept becomes the DM's own
+export const nowKept = (open: OpenMonster | null, kept: Monster): OpenMonster | null =>
+  (open && !open.own && open.name === kept.from ? { ...open, own: { ...kept, inWorld: false } } : open);
 
 interface MonstersPanelProps {
   onOpen: (monster: OpenMonster) => void;
@@ -76,10 +81,16 @@ export default function MonstersPanel({ onOpen, stamp, known }: MonstersPanelPro
   ];
   const wanted = fold(query).split(' ').filter(Boolean);
   const asked = wanted.length > 0 || !!cr || !!type;
-  const starts = (m: (typeof all)[number]) => (wanted.length > 0 && m.words.startsWith(wanted.join(' ')) ? 0 : 1);
+  // Called just so, then beginning so, then the others
+  const rank = (m: (typeof all)[number]) => {
+    const names = [m.name, italianName(m.srd?.name ?? '') ?? ''].map(fold);
+    const q = wanted.join(' ');
+    if (!q) return 2;
+    return names.includes(q) ? 0 : names.some(n => n.startsWith(q)) ? 1 : 2;
+  };
   const found = all
     .filter(m => (asked || m.own) && wanted.every(w => m.words.includes(w)) && (!cr || m.srd?.cr === cr) && (!type || m.srd?.type === type))
-    .sort((a, b) => Number(!a.own) - Number(!b.own) || starts(a) - starts(b) || a.name.localeCompare(b.name));
+    .sort((a, b) => Number(!a.own) - Number(!b.own) || rank(a) - rank(b) || a.name.localeCompare(b.name));
   const crs = [...new Set(view.srd.flatMap(m => m.cr ?? []))].sort((a, b) => crValue(a) - crValue(b));
   const types = MONSTER_TYPES.filter(x => view.srd.some(m => m.type === x));
   const italian = (english: string) => {

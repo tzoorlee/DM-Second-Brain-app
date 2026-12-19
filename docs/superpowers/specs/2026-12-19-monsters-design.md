@@ -25,8 +25,8 @@ The box **Names and people** becomes **Names, NPCs and monsters**, with a third 
 ```
 [Nomi] [PNG] [Mostri]
 [ lupo                     ]  [GS: tutti v] [Tipo: tutti v]
-  Lupo di cenere      GS 3   tuo, da Winter Wolf
-  Winter Wolf         GS 3   Mostruosità Grande
+  Lupo di cenere      GS 1   tuo, da Dire Wolf
+  Dire Wolf           GS 1   Bestia Grande
   Wolf                GS 1/4 Bestia Media
 ```
 
@@ -36,7 +36,7 @@ The box **Names and people** becomes **Names, NPCs and monsters**, with a third 
 - A click opens the stat block over the plan, where the wiki's pages open: the box is too narrow for it. Esc closes it. The
   text of the block is the SRD's, in English.
 - On the block: **Use** and **Adapt to my world**.
-- **Use** writes one line in the notes, with no numbers: `Ghoul (SRD).` or, adapted, `Lupo di cenere (Winter Wolf) — looks.` and on its own
+- **Use** writes one line in the notes, with no numbers: `Ghoul (SRD).` or, adapted, `Lupo di cenere (Dire Wolf) — looks.` and on its own
   line `I PG non lo sanno: behaviour; trait.`, as for people. A monster can be used again: wolves come in packs.
 
 ## Adapt to my world
@@ -59,7 +59,7 @@ The DM may write what they want ("vive nella cenere"), or nothing. The AI gives 
 
 ## Lupo di cenere
 
-- From: Winter Wolf
+- From: Dire Wolf
 - Looks: pelo grigio che perde cenere a ogni passo
 - Behaviour: segue il calore; lascia stare chi ha il fuoco spento
 - Trait: il suo soffio è cenere rovente: danni da fuoco invece che da freddo

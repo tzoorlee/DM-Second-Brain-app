@@ -786,8 +786,8 @@ export function createAnthropicModel(mode: StudioMode = 'setup'): StudioModel {
         thinking: { type: 'adaptive' },
         system,
         messages: [{ role: 'user', content: prompt }],
-        // At the table the DM is waiting
-        output_config: { format: betaZodOutputFormat(MonsterSchema), effort: 'low' },
+        // The DM is waiting, but the trait must hold in a fight
+        output_config: { format: betaZodOutputFormat(MonsterSchema), effort: 'medium' },
       });
       if (!response.parsed_output) throw new Error(`The model gave no monster (${response.stop_reason}).`);
       return response.parsed_output;

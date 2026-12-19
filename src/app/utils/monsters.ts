@@ -95,6 +95,8 @@ export function keepMonster(monster: Monster, vault?: string): MonstersView {
   if (ownIn(place).some(m => fold(m.name) === fold(clean.name))) throw new CampaignError('There is already a monster with this name.', 409);
   const text = addMonster(readIn(place.campaign, MONSTERS_FILE), { ...clean, from: block.name });
   if (text.length > MAX_TEXT) throw new CampaignError('The list of monsters is too long.', 400);
+  // After a code fence left open nothing is read
+  if (!parseMonsters(text).some(m => m.name === clean.name)) throw new CampaignError(`${MONSTERS_FILE} has a code fence (\`\`\`) left open: close it, then keep the monster.`, 409);
   writeFileAtomic(path.join(place.campaign, MONSTERS_FILE), text);
   return viewOf(place);
 }
@@ -118,8 +120,10 @@ export async function adaptMonster(model: StudioModel, input: { name: string; re
   const gone = taken(place);
   for (const m of ownIn(place)) gone.add(nameKey(m.name));
   gone.add(nameKey(block.name));
+  // Each begins with its name
+  for (const b of input.before) gone.add(nameKey(b.split(':')[0]));
   const request = input.request.trim().slice(0, MAX_REQUEST);
-  const before = input.before.slice(0, 20).map(b => b.slice(0, 1000));
+  const before = input.before.slice(-20).map(b => b.slice(0, 1000));
   const prompt = [
     `# Output language\n${languageOf(root)}`,
     ...READ.map(h => [h, rulesIn(root, h)]).filter(([, text]) => text).map(([h, text]) => `# ${h}\n${text}`),

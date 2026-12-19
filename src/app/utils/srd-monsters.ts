@@ -19,8 +19,9 @@ export interface Block {
   text: string;
 }
 
-// Files of the 5.1 folder that hold no monster
-const NOT_MONSTERS = ['monster statistics', 'customizing npcs'];
+// Files that hold no monster of their own: two of 5.1 with rules, and in 5.2.1 a garbled copy of
+// the Red Dragon Wyrmling
+const NOT_MONSTERS = ['monster statistics', 'customizing npcs', 'red dragons'];
 const SIZE = '(?:Tiny|Small|Medium|Large|Huge|Gargantuan)';
 const TYPE = new RegExp(`^\\*(${SIZE}\\b[^*\\n]*)\\*[ \\t]*$`, 'gim');
 
@@ -46,23 +47,49 @@ export const crValue = (cr: string) => {
   return d ? n / d : n;
 };
 
-const WORDS: Record<string, string[]> = {
-  2: ['two', 'due'], 3: ['three', 'tre'], 4: ['four', 'quattro'], 5: ['five', 'cinque'], 6: ['six', 'sei'], 7: ['seven', 'sette'], 8: ['eight', 'otto'], 9: ['nine', 'nove'], 10: ['ten', 'dieci'],
-  11: ['eleven', 'undici'], 12: ['twelve', 'dodici'], 13: ['thirteen', 'tredici'], 14: ['fourteen', 'quattordici'], 15: ['fifteen', 'quindici'], 16: ['sixteen', 'sedici'],
-  17: ['seventeen', 'diciassette'], 18: ['eighteen', 'diciotto'], 19: ['nineteen', 'diciannove'], 20: ['twenty', 'venti'], 30: ['thirty', 'trenta'], 40: ['forty', 'quaranta'], 50: ['fifty', 'cinquanta'],
-  60: ['sixty', 'sessanta'], 100: ['hundred', 'cento'],
-  double: ['double', 'doubles', 'doubled', 'twice', 'doppio', 'doppia', 'doppi', 'doppie', 'raddoppia', 'raddoppiano', 'raddoppiato', 'raddoppiati'],
-  triple: ['triple', 'triples', 'tripled', 'thrice', 'triplo', 'tripla', 'triplica', 'triplicano'],
-  half: ['half', 'halves', 'halved', 'meta', 'dimezza', 'dimezzano', 'dimezzato', 'dimezzati'],
-};
-const VALUE = new Map(Object.entries(WORDS).flatMap(([value, words]) => words.map(w => [w, value] as const)));
+// Numbers in letters, English and Italian: "twenty-one" is read as "twenty" and "one"
+const VALUE = new Map<string, string>();
+const IT_UNITS = ['', 'uno', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove'];
+'two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ').forEach((w, i) => VALUE.set(w, String(i + 2)));
+'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ').forEach((w, i) => VALUE.set(w, String((i + 2) * 10)));
+IT_UNITS.slice(2).forEach((w, i) => VALUE.set(w, String(i + 2)).set(`${w}cento`, String((i + 2) * 100)));
+'dieci undici dodici tredici quattordici quindici sedici diciassette diciotto diciannove'.split(' ').forEach((w, i) => VALUE.set(w, String(i + 10)));
+'venti trenta quaranta cinquanta sessanta settanta ottanta novanta'.split(' ').forEach((ten, i) =>
+  IT_UNITS.forEach((unit, u) => VALUE.set((/^[uo]/.test(unit) ? ten.slice(0, -1) : ten) + unit, String((i + 2) * 10 + u))));
+for (const [w, n] of [['hundred', '100'], ['cento', '100'], ['thousand', '1000'], ['mille', '1000'], ['dozen', '12'], ['dozens', '12'], ['dozzina', '12'], ['dozzine', '12']]) VALUE.set(w, n);
 
-const digits = (text: string) => text.toLowerCase().match(/\d+d\d+|\d+\/\d+|\d+/g) ?? [];
-const words = (text: string) => fold(text).split(/[^a-z]+/).flatMap(w => VALUE.get(w) ?? []);
+// What multiplies or divides
+const PARTS: [RegExp, string][] = [
+  [/^(?:raddoppi\p{L}*|doppi[oae]?|doubl\p{L}*|twice)$/u, 'x2'],
+  [/^(?:tripl\p{L}*|thrice)$/u, 'x3'],
+  [/^quadrupl\p{L}*$/u, 'x4'],
+  [/^(?:dimezz\p{L}*|meta|mezz[oaie]|half|halv\p{L}*)$/u, '/2'],
+];
+const FRACTIONS = /\b(?:un terzo|due terzi|un quarto|tre quarti|(?:a|one) third|two thirds|(?:a|one) quarter|three quarters)\b/g;
+// "in the middle", which is no number
+const MIDDLE = /\b(?:in|nel|per) mezzo\b/g;
+// Words that are also winds, sects and "you are": numbers only before something that is counted
+const AMBIGUOUS = /^(?:venti|sette|sei)$/;
+const COUNTED = /^(?:metr|pied|dann|round|turn|or[ae]$|minut|giorn|volt|creatur|bersagl|personagg|attacc|punt|pf$|dad|cas|livell|lup|feet|foot)/;
 
-// The numbers of `text` that the block doesn't have: what would change how strong a monster is.
-// `written`: those in letters too.
+// Each number of a text: its value, and how it is written
+function numbersIn(text: string, written: boolean): { value: string; as: string }[] {
+  const found = (text.toLowerCase().match(/\d+d\d+|\d+\/\d+|\d+|[½⅓⅔¼¾]/g) ?? []).map(n => ({ value: n === '½' ? '/2' : n, as: n }));
+  if (!written) return found;
+  const plain = fold(text).replace(MIDDLE, ' ');
+  for (const m of plain.match(FRACTIONS) ?? []) found.push({ value: m, as: m });
+  const words = plain.split(/[^a-z]+/).filter(Boolean);
+  words.forEach((w, i) => {
+    if (AMBIGUOUS.test(w) && !COUNTED.test(words[i + 1] ?? '')) return;
+    const value = VALUE.get(w) ?? PARTS.find(([what]) => what.test(w))?.[1];
+    if (value) found.push({ value, as: w });
+  });
+  return found;
+}
+
+// The numbers of `text` that the block doesn't have, as they are written: what would change how
+// strong a monster is. `written`: those in letters too.
 export function newNumbers(text: string, block: string, written: boolean): string[] {
-  const has = new Set([...digits(block), ...words(block)]);
-  return [...new Set([...digits(text), ...(written ? words(text) : [])])].filter(n => !has.has(n));
+  const has = new Set(numbersIn(block, true).map(n => n.value));
+  return [...new Set(numbersIn(text, written).filter(n => !has.has(n.value)).map(n => n.as))];
 }

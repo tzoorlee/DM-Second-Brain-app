@@ -77,7 +77,7 @@ const PEOPLE: Kind = {
 const MONSTERS: Kind = {
   api: monstersApi,
   file: 'output/monsters.md',
-  empty: '# Monsters\n\n## …\n\n- From: Winter Wolf\n- Looks: …\n- Behaviour: …\n- Trait: …',
+  empty: '# Monsters\n\n## …\n\n- From: Dire Wolf\n- Looks: …\n- Behaviour: …\n- Trait: …',
   count: text => parseMonsters(text).length,
   words: t => ({
     title: t('Your monsters'),
@@ -94,6 +94,8 @@ interface StockProps {
   aiAvailable: boolean;
   // How many times the step was approved here, because that may change what the AI reads
   approvals: number;
+  // The DM's corrections are on disk
+  onSaved?: () => void;
 }
 export const NamesStock = (props: StockProps) => <Stock of={NAMES} {...props} />;
 export const MonstersStock = (props: StockProps) => <Stock of={MONSTERS} {...props} />;
@@ -101,7 +103,7 @@ export const PeopleStock = (props: StockProps) => <Stock of={PEOPLE} {...props} 
 
 // A stock ready to use at the table, under the naming conventions: the AI fills it, the DM
 // corrects it. It is a file in output/.
-function Stock({ of, aiAvailable, approvals }: StockProps & { of: Kind }) {
+function Stock({ of, aiAvailable, approvals, onSaved }: StockProps & { of: Kind }) {
   const t = useT();
   const { api } = of;
   const words = of.words(t);
@@ -159,6 +161,7 @@ function Stock({ of, aiAvailable, approvals }: StockProps & { of: Kind }) {
       const saved = await api.save(from.vault, sent, from.text ?? '');
       onDisk.current = saved;
       setView(saved);
+      onSaved?.();
     });
     saving.current = next;
     return next;

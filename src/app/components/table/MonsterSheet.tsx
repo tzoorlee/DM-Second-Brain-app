@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { OwnMonster } from '../../utils/monsters';
 import type { Monster } from '../../utils/monsters-format';
 import type { Block } from '../../utils/srd-monsters';
 import { monstersApi } from '../names-api';
@@ -14,8 +13,8 @@ interface MonsterSheetProps {
   onClose: () => void;
   // Puts it in the notes; only at the table
   onUse?: (srdName: string, own: Monster | null) => void;
-  // One more of the DM's, now saved
-  onKept: () => void;
+  // One more of the DM's, now saved: open it in place of this
+  onKept: (monster: Monster) => void;
 }
 
 // A stat block of the SRD, and over it how the monster is in this world. Give it a key: it
@@ -23,13 +22,13 @@ interface MonsterSheetProps {
 export default function MonsterSheet({ open, onClose, onUse, onKept }: MonsterSheetProps) {
   const t = useT();
   const [block, setBlock] = useState<Block | null>(null);
-  const [own, setOwn] = useState<Monster | OwnMonster | null>(open.own);
   // Given by the AI, not saved yet
   const [idea, setIdea] = useState<Monster | null>(null);
   const [request, setRequest] = useState('');
   const [busy, setBusy] = useState<'' | 'adapt' | 'keep'>('');
   const [error, setError] = useState('');
   const [used, setUsed] = useState(false);
+  const { own } = open;
   const given = useRef<string[]>([]);
   const title = useRef<HTMLHeadingElement>(null);
 
@@ -63,10 +62,7 @@ export default function MonsterSheet({ open, onClose, onUse, onKept }: MonsterSh
     setError('');
     try {
       await monstersApi.keep(open.vault, idea);
-      setOwn(idea);
-      setIdea(null);
-      setUsed(false);
-      onKept();
+      onKept(idea);
     } catch (err) {
       setError((err as Error).message);
     }

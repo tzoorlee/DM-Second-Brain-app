@@ -16,7 +16,7 @@ import type { CampaignsInfo } from '../utils/campaigns';
 import { ClueMark, parsePlan, setClueMark } from '../utils/plan-format';
 import type { EntitySummary } from '../utils/search';
 import MonsterSheet from '../components/table/MonsterSheet';
-import type { OpenMonster } from '../components/table/MonstersPanel';
+import { nowKept, type OpenMonster } from '../components/table/MonstersPanel';
 import { addMonsterNote, addName, addPerson, addRevealed, removeRevealed } from '../utils/session-notes';
 import { getTypeColor } from '../utils/types';
 import { useT } from '../i18n/lang';
@@ -291,7 +291,10 @@ export default function TablePage() {
             open={monster}
             onClose={closeMonster}
             onUse={(srdName, own) => notes.setNotes(n => addMonsterNote(n, srdName, own, notes.language))}
-            onKept={() => setMonstersKept(n => n + 1)}
+            onKept={kept => {
+              setMonster(m => nowKept(m, kept));
+              setMonstersKept(n => n + 1);
+            }}
           />
         )}
       </main>

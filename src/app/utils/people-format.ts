@@ -25,8 +25,8 @@ const MAX_LINE = 240;
 export const personKey = (p: Person) => [p.who, p.looks, p.manner, p.wants].map(fold).join('|');
 
 export const plain = (s: string) => oneLine(s.replace(/\[\[|\]\]|[*_`]/g, ''));
-// One line from the AI, made safe for the file
-export const cleanLine = (s: string) => plain(s).replace(/^(?:[-*#>]+\s+)+/, '');
+// One line from the AI, made safe for the file. Now and then it ends with a brace of its JSON, a tag or empty brackets.
+export const cleanLine = (s: string) => plain(s).replace(/^(?:[-*#>]+\s+)+/, '').replace(/(?:\s*(?:\}|<\/?[a-z]+\s*\/?>|\(\s*\)|\[\s*\]))+$/i, '');
 // A person from the AI. null when something is missing.
 export function cleanPerson(idea: Person): Person | null {
   const line = cleanLine;

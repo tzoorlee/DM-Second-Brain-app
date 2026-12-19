@@ -3071,7 +3071,7 @@ button.city-label.dungeon-room:hover {
   gap: 4px;
 }
 
-.names-body .monster-list button {
+.names-body .monster-list li button {
   display: flex;
   justify-content: space-between;
   align-items: baseline;

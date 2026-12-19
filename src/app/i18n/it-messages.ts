@@ -377,6 +377,7 @@ export const MESSAGES: Record<string, string> = {
   'This stat block is damaged in the SRD file: it can’t be adapted.': 'Questa scheda è rovinata nel file dell’SRD: non si può adattare.',
   'The list of monsters is too long.': 'L’elenco dei mostri è troppo lungo.',
   'The monsters changed meanwhile: reload the page.': 'Nel frattempo i mostri sono cambiati: ricarica la pagina.',
+  '{name} has a code fence (```) left open: close it, then keep the monster.': '{name} ha un blocco di codice (```) lasciato aperto: chiudilo, poi tieni il mostro.',
   'Send the monster to keep.': 'Invia il mostro da tenere.',
   'There is already a monster with this name.': 'C’è già un mostro con questo nome.',
   'The AI gave no monster that keeps the numbers of the SRD: try again.': 'L’AI non ha dato nessun mostro che rispetti i numeri dell’SRD: riprova.',
