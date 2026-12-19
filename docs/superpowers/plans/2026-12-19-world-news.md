@@ -18,7 +18,7 @@ after, are told apart from the facts. The answers are in the campaign's `.dm-sec
   stands alone counts as ignoring them all.
 - [x] **5. Ingest in the campaign**: its prompt; the app refuses any change to what players read.
 - [x] **6. Interface**: first part of "The world has changed", dashboard notice.
-- [ ] **7.** README, CHANGELOG, AGENTS.md; tests, lint, build; real model; browser; reviewer.
+- [x] **7.** README, CHANGELOG, AGENTS.md; tests, lint, build; real model; browser; reviewer.
 
 **Review focus:** a fact reaching players · an ignored or future fact arriving inside a page · a correction
 of the DM lost or never asked · two files of facts on one page with different answers · stopping half way.

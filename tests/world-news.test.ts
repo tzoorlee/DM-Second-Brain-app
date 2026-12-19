@@ -400,6 +400,18 @@ describe('no fact stays half answered', () => {
     expect(visit()).toMatchObject({ pages: [MILL], held: 0 });
   });
 
+  it('records with no text: with no correction, an ignored or a written fact asks nothing more', () => {
+    put(at('terzi', 'wiki', MILL), page('Mulino', 'Lo conoscono.', KNOWN));
+    burn();
+    strip();
+    answer(FIRE, 'ignore');
+    expect(visit()).toMatchObject({ pages: [], changes: [], held: 0 });
+    answer(FIRE, 'accept', 'terzi');
+    expect(visit('terzi')).toMatchObject({ pages: [], changes: [], held: 1 });
+    applyIngest(ingest(writeNews(link(), newsOf(link())), { [MILL]: page('Mulino', 'Lo conoscono.\n\n## Secrets (DM only)\n- Bruciato.', KNOWN) }));
+    expect(visit('terzi')).toMatchObject({ pages: [], changes: [], held: 0 });
+  });
+
   it('records with no text: a correction is asked about, also where the campaign stands alone', async () => {
     await createCampaign('Sola', fixture, { world: 'valdombra', alone: true });
     burn();
