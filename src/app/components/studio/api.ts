@@ -41,6 +41,9 @@ export interface StudioOverview {
   items: ItemSummary[];
   // A world is open, and not a campaign
   world: boolean;
+  // A campaign set in a world, and whether it can ask for When and what changed
+  inWorld: boolean;
+  canAddWhen: boolean;
   hasSessions: boolean;
   canPrepare: boolean;
   // The world's design is in its wiki: Worldbuilding can't change any more

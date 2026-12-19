@@ -13,13 +13,13 @@ import { AREA_KINDS, GROUNDS, LINE_KINDS, MARKS } from './region/geography';
 import { lockStudioMaps } from './atlas';
 import { getEntity, searchEntities } from './search';
 import { readRecap, recapNumbers } from './session-plan';
-import { briefFor, COHERENCE_SYSTEM, FRONTS_COHERENCE, FRONTS_RULE, KEPT_RULE, PLAN_COHERENCE, STUDIO_ROLE, TRUTHS_COHERENCE, WORLD_RULE } from './studio-prompts';
+import { briefFor, COHERENCE_SYSTEM, FRONTS_COHERENCE, FRONTS_RULE, IN_WORLD_RULE, KEPT_RULE, PLAN_COHERENCE, STUDIO_ROLE, TRUTHS_COHERENCE, WORLD_RULE } from './studio-prompts';
 import { beforeFrontsSaved } from './fronts';
 import { keepFrontMarks, parseFronts } from './fronts-format';
 import { inheritedContext } from './studio-inherited';
 import { Inconsistency, listSteps, loadStep, Proposal, saveStep, StepState } from './studio-state';
-import { campaignHasSessions, FRONTS_FILE, getStep, isWorldbuildingClosed, keepsMarks, readStepContent, stepCount, stepHasMaps, stepNumber, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent } from './studio-steps';
-import { getCampaignRoot, isWorldOpen } from './vault';
+import { calendarText, campaignHasSessions, FRONTS_FILE, getStep, isWorldbuildingClosed, keepsMarks, readStepContent, stepCount, stepHasMaps, stepNumber, WORLD_BIBLE, WORLDBUILDING_TOPICS, writeStepContent } from './studio-steps';
+import { getCampaignRoot, isWorldOpen, worldOf } from './vault';
 import { getField, getSections, replaceSections } from './worldbible';
 
 type BetaMessage = Anthropic.Beta.Messages.BetaMessage;
@@ -179,7 +179,7 @@ export function buildSystem(n: number): TextBlockParam[] {
   const step = getStep(n);
   const itemKind = step.kind === 'prepare' || step.kind === 'interlude' || step.kind === 'session' ? step.kind : null;
   const world = isWorldOpen();
-  const brief = briefFor(n, itemKind, world);
+  const brief = briefFor(n, itemKind, world, worldOf() !== null);
   const owned = ownedSections(n);
   const lines = [
     itemKind
@@ -187,7 +187,7 @@ export function buildSystem(n: number): TextBlockParam[] {
       : n === 0
         ? `Current step: Inherited world (before step 1) — ${step.file}.`
         : `Current step: ${stepNumber(n)} of ${stepCount()} — ${step.title}.`,
-    ...(world ? [WORLD_RULE] : []),
+    ...(world ? [WORLD_RULE] : worldOf() ? [IN_WORLD_RULE] : []),
     `Goal: ${brief.goal}`,
     owned === null
       ? 'The draft is a whole file: you may propose any of its "## " sections.'
@@ -239,6 +239,7 @@ export function buildContext(n: number, message: string, replacing = false): str
       if (!replaced(`raw/worldbuilding/${f}`)) add(`raw/worldbuilding/${f}`, readIfExists(`raw/worldbuilding/${f}`));
     }
   }
+  if (worldOf()) add('raw/setting/world/worldbuilding/calendar.md (the world\'s)', calendarText());
   // Interludes are history the DM declared: as binding as sessions
   const interludes = path.join(getCampaignRoot(), 'raw', 'interludes');
   if (fs.existsSync(interludes)) {
@@ -265,7 +266,7 @@ export function buildContext(n: number, message: string, replacing = false): str
     parts.push(briefText(buildBrief(replacing ? message : loadStep(n).draft ?? readStepContent(n))));
     add('wiki/index.md', readIfExists('wiki/index.md'));
     for (const s of recapNumbers().slice(-2)) add(`Recap of session ${s}`, readRecap(s) ?? '');
-  } else if (campaignHasSessions() || isWorldbuildingClosed()) {
+  } else if (campaignHasSessions() || isWorldbuildingClosed() || worldOf()) {
     add('wiki/index.md', readIfExists('wiki/index.md'));
     let hits = searchEntities(message, 'dm');
     if (hits.length === 0) {

@@ -19,7 +19,8 @@ import {
   WORLD_VAULT,
 } from './vault';
 import { setField } from './worldbible';
-import { copyWorld } from './studio-inherited';
+import { isSourceIngested } from './ingest-sources';
+import { followWorld } from './world-link';
 import { downloadTemplateArchive, extractTemplate } from './template';
 
 import { CampaignError } from './campaign-error';
@@ -41,6 +42,8 @@ export interface WorldSummary {
   supported: boolean;
   problem?: 'unsupported-format' | 'bad-marker';
   campaigns: CampaignSummary[];
+  // Its design is in its wiki, so campaigns can be made in it
+  ready: boolean;
 }
 
 // Answer of GET /api/campaigns
@@ -137,6 +140,7 @@ export function listWorlds(): WorldSummary[] {
         title: getCampaignTitle(root, id),
         ...support(format.ok ? vault : format),
         campaigns: campaignsIn(path.join(dir, id, WORLD_CAMPAIGNS)),
+        ready: format.ok && vault.ok && isSourceIngested('design-initial', root),
       };
     })
     .sort(byTitle);
@@ -213,9 +217,9 @@ function genericId(dir: string, name: string, word: 'campaign' | 'world'): strin
 }
 
 export interface CreateOptions {
-  // Id of a campaign whose world the new one starts from
-  from?: string;
-  copyHouseRules?: boolean;
+  // Id of the world the campaign is set in. Without one it stands alone, as all did before
+  // worlds: the app no longer offers it.
+  world?: string;
 }
 
 // The name as typed, tidied, and the id of its folder in `dir`
@@ -279,18 +283,26 @@ export async function createCampaign(
   options: CreateOptions = {},
 ): Promise<{ id: string }> {
   const dir = requireCampaignsDir();
-  const { name: title, id } = nameAndId(dir, name, 'campaign');
-  const source = options.from === undefined ? null : listCampaigns().find(c => c.id === options.from);
-  if (options.from !== undefined && !source) throw new CampaignError(`There is no campaign "${options.from}" to start from.`, 400);
-  if (source && !source.supported) throw new CampaignError(`"${source.title}" needs a newer version of the app.`, 400);
+  const world = options.world === undefined ? null : listWorlds().find(w => w.id === options.world);
+  if (options.world !== undefined) {
+    if (!world) throw new CampaignError(`There is no world "${options.world}".`, 404);
+    if (!world.supported) throw new CampaignError(`"${world.title}" can't be opened.`, 400);
+    if (!world.ready) throw new CampaignError(`Ingest the design of "${world.title}" first: a campaign starts from its wiki.`, 409);
+  }
+  const parent = world ? path.join(dir, world.id, WORLD_CAMPAIGNS) : dir;
+  fs.mkdirSync(parent, { recursive: true });
+  const { name: title, id } = nameAndId(parent, name, 'campaign');
 
-  await createFolder(dir, id, async tmp => {
+  await createFolder(parent, id, async tmp => {
     await unpackTemplate(await download(), tmp);
-    if (source) copyWorld(tmp, { id: source.id, root: path.join(dir, source.id), title: source.title }, title, options.copyHouseRules !== false);
-    // A copied world already has the new name
-    nameVault(tmp, title, !source);
+    nameVault(tmp, title, true);
+    if (!world) return;
+    const root = path.join(dir, world.id, WORLD_VAULT);
+    const rules = path.join(root, 'raw', 'house-rules.md');
+    if (fs.existsSync(rules)) fs.copyFileSync(rules, path.join(tmp, 'raw', 'house-rules.md'));
+    followWorld({ world: root, campaign: tmp, title: world.title }, true);
   });
-  writeActive(dir, { world: null, campaign: id });
+  writeActive(dir, world ? { world: world.id, campaign: id } : { world: null, campaign: id });
   return { id };
 }
 

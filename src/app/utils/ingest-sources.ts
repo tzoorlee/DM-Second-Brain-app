@@ -86,8 +86,8 @@ function isFile(abs: string): boolean {
   }
 }
 
-function readLog(): string {
-  const log = path.join(getCampaignRoot(), 'wiki', 'log.md');
+function readLog(root = getCampaignRoot()): string {
+  const log = path.join(root, 'wiki', 'log.md');
   return fs.existsSync(log) ? fs.readFileSync(log, 'utf-8') : '';
 }
 
@@ -180,7 +180,7 @@ function isLogged(log: string, id: string): boolean {
     .some(l => /^##\s*\[[^\]]*\]\s*design\s*[—–-]/i.test(l) && !new RegExp(`${WORLDBUILDING}/\\d{4}-\\d{2}-\\d{2}-`).test(l));
 }
 
-export const isSourceIngested = (id: string) => isLogged(readLog(), id);
+export const isSourceIngested = (id: string, root?: string) => isLogged(readLog(root), id);
 
 function phaseOf(id: string): string | null {
   try {

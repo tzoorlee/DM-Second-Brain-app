@@ -7,6 +7,19 @@ versioning follows [Semantic Versioning](https://semver.org/).
 Versions up to 0.3.2 were released as `dashboard/` inside the
 [DM-Second-Brain template](https://github.com/tzoorlee/DM-Second-Brain/blob/main/CHANGELOG.md).
 
+## [0.34.0] - 2026-12-19
+
+### Added
+
+- **Campaigns in a world**: **New campaign** makes one in a world whose design is in its wiki. It starts with the world's pages and maps, all hidden from its players, and has a World Studio with only its own steps.
+- **When and what changed**, a step for a campaign that takes place at another time than the world's present, or in a world with other campaigns.
+- The first design ingest of a campaign in a world proposes which pages the characters know from the start, and brings the others to the campaign's time.
+- **The world has changed**: a campaign follows its world by itself where that asks nothing of you, and lists the rest, page by page and map by map: keep yours, take the world's, or write it by hand.
+
+### Removed
+
+- **Start from the world of another campaign**: worlds take its place, and a new campaign is always set in one. Campaigns made so, and those with no world, still open.
+
 ## [0.33.0] - 2026-12-19
 
 ### Added

@@ -59,8 +59,15 @@ const WORLD_INGEST = 'This wiki is a WORLD, not a campaign: campaigns with diffe
 const WORLD_KNOWN = `- Every page you write says pg_known: false (the app refuses it otherwise): a world has no players, and each campaign decides what its own know.
 - What the people of the world don't know goes under "## Secrets (DM only)", as in a campaign.`;
 
-// `world`: what is open is a world. `plan` is what planForIngest() lets through of the session's plan
-export function startMessage(source: SourceInfo, plan?: string | null, world = false): string {
+// The first design ingest of a campaign set in a world, whose pages it already has
+const inWorldRules = (when: boolean) => `
+
+This campaign is set in a world that exists on its own. The wiki already holds the world's pages, copied with pg_known: false: the players know none of them yet. The material here is only what this campaign adds. Besides the rules below:
+- Propose in the discussion, as one of the numbered questions, which of those pages the characters know from the start, as anyone from the starting area would: usually the town, its temple, its inn, the calendar, and few others. Once the DM agrees, rewrite each with pg_known: true, after moving to its "## Secrets (DM only)" whatever ordinary people don't know. Keep the rest of the page as it is. Open no other page of the world.
+- Do not rewrite a page of the world for any other reason${when ? `, but for this one: raw/worldbuilding/when.md says when this campaign takes place and what is different by then. Bring the pages it touches to this campaign's time, established ones too: state, people, dates, as that file says and no further. A page about something that has not happened yet, or that this campaign's world never had, gets canon_status: prepared, pg_known: false and, first in its Secrets, a line that says so; list these in the discussion and in the finish summary, for the DM to delete if they want. Where the file is silent, the world stays as it is` : ''}.`;
+
+// `world`: what is open is a world. `inWorld`: a campaign of one, and whether it has when.md. `plan` is what planForIngest() lets through of the session's plan
+export function startMessage(source: SourceInfo, plan?: string | null, world = false, inWorld: { when: boolean } | null = null): string {
   if (source.kind === 'session') {
     const file = source.files[0];
     return `Ingest ${file}. Start with the discussion: who appeared, what changed, which threads moved.
@@ -77,14 +84,14 @@ A place's or a person's name is one of the things they may not have learned. Whe
   }
   if (source.kind === 'interlude') return interludeMessage(source);
   const where = source.kind === 'design' ? source.files[0] : 'raw/worldbuilding/';
-  return `Design ingest of ${source.files.join(', ')}. Start with the discussion.${world ? `\n\n${WORLD_INGEST}` : ''}
+  return `Design ingest of ${source.files.join(', ')}. Start with the discussion.${world ? `\n\n${WORLD_INGEST}` : inWorld && source.kind === 'design-initial' ? inWorldRules(inWorld.when) : ''}
 
 Rules for this design ingest:
 - Every page you create is born with canon_status: prepared and first_seen: design (the app refuses new pages without them).
 ${world ? WORLD_KNOWN : CAMPAIGN_KNOWN}
 - Do not date events as having happened: this is design, not history.
 - world/calendar.md: when raw/worldbuilding/calendar.md lists months, copy its "## Months" section there word for word, heading included, in English: the app reads it (and refuses the page otherwise). A festival in that list is a day of its own between two months: it belongs to neither, and it has no number. Say so once, outside that section, with the era, the year and the weekdays. With no such file, when the world-bible or the design describes the world's own calendar, write that one instead of the template's; otherwise leave the page as it is.
-- Do not write any part that contradicts an established page: list it in the discussion and again in the finish summary.
+- Do not write any part that contradicts an established page${inWorld?.when && source.kind === 'design-initial' ? ', unless raw/worldbuilding/when.md says so' : ''}: list it in the discussion and again in the finish summary.
 - The log entry is exactly "## [design] design — <title> (${where})".
 
 In the discussion: the pages you will create or touch, ${world ? '' : 'which new ones the players will see, '}the contradictions with established pages, then your questions.`;

@@ -32,8 +32,8 @@ import { cleanChoices, Drawing, GENERATOR_IDS, MAX_PEOPLE, MAX_SEED } from './wa
 
 export const MAX_IMAGE_BYTES = 30 * 1024 * 1024;
 
-const DIR = 'output/maps';
-const FILE = `${DIR}/atlas.json`;
+export const DIR = 'output/maps';
+export const FILE = `${DIR}/atlas.json`;
 
 export type ImageVersion = 'dm' | 'players';
 
@@ -65,8 +65,8 @@ const PinsSchema = z.array(z.object({ page: slug, x: percent, y: percent }));
 
 // A version's own copies: <id>@<n>.<ext> and <id>@<n>-players.<ext>
 const versionImage = z.string().regex(/^[a-z0-9]+@[1-9][0-9]*(-players)?\.(png|jpg|webp)$/);
-const PLAN_KINDS = ['land', 'city', 'interior', 'dungeon'] as const;
-type PlanKind = (typeof PLAN_KINDS)[number];
+export const PLAN_KINDS = ['land', 'city', 'interior', 'dungeon'] as const;
+export type PlanKind = (typeof PLAN_KINDS)[number];
 
 // A map as it was when the DM saved it, with the world date and what happened
 const VersionSchema = z.object({
@@ -99,6 +99,9 @@ const MapSchema = z.object({
   // What players see instead of `image`
   playersImage: imageName.nullable(),
   shown: z.boolean(),
+  // It was shown once, even if it is not now: a map from the world then changes only when
+  // the DM says so
+  seen: z.boolean().optional(),
   // How `image` was drawn, to draw it again
   drawing: DrawingSchema.nullable().default(null).catch(null),
   // For a map drawn from its land, <id>-land.json
@@ -135,15 +138,15 @@ const MapSchema = z.object({
     ),
 );
 
-const AtlasSchema = z.object({
+export const AtlasSchema = z.object({
   version: z.literal(1),
   maps: z.array(MapSchema).refine(maps => new Set(maps.map(m => m.id)).size === maps.length),
   party: z.object({ map: z.string(), x: percent, y: percent }).nullable(),
 });
 
-type Atlas = z.infer<typeof AtlasSchema>;
-type StoredMap = z.infer<typeof MapSchema>;
-type StoredVersion = z.infer<typeof VersionSchema>;
+export type Atlas = z.infer<typeof AtlasSchema>;
+export type StoredMap = z.infer<typeof MapSchema>;
+export type StoredVersion = z.infer<typeof VersionSchema>;
 
 export interface VersionNote {
   date: string;
@@ -246,7 +249,10 @@ function readAtlas(): Atlas {
   }
 }
 
-const saveAtlas = (atlas: Atlas) => writeFileAtomic(resolveInCampaign(FILE), JSON.stringify(atlas, null, 2) + '\n');
+function saveAtlas(atlas: Atlas): void {
+  for (const map of atlas.maps) if (map.shown) map.seen = true;
+  writeFileAtomic(resolveInCampaign(FILE), JSON.stringify(atlas, null, 2) + '\n');
+}
 
 const slugOf = (relativePath: string) => toSlug(path.basename(relativePath, '.md'));
 
@@ -321,7 +327,7 @@ const interiorPins = (plan: InteriorPlan, look = INTERIOR_LOOK) =>
   plan.floors.flatMap(f => f.rooms.flatMap(r => (r.page ? [{ page: r.page, floor: f.id, ...((([x, y]) => ({ x, y }))(toPicture(plan, f.id, [r.x, r.y], look))) }] : [])));
 
 const dungeonFile = (id: string) => `${DIR}/${id}-dungeon.json`;
-const playFile = (id: string) => `${DIR}/${id}-play.json`;
+export const playFile = (id: string) => `${DIR}/${id}-play.json`;
 // What the DM chose about the map and its page (atlas-check.ts): DM only, never in a version
 export const checkFile = (id: string) => `${DIR}/${id}-check.json`;
 
@@ -350,7 +356,7 @@ const readPlayOf = (id: string, plan: DungeonPlan): DungeonPlay => cleanPlay(rea
 
 // The play once `plan` replaces `before`: a room or way new to the plan was never explored or
 // found, even when it takes the id of one removed
-function withoutNew(play: DungeonPlay, before: DungeonPlan, plan: DungeonPlan): DungeonPlay {
+export function withoutNew(play: DungeonPlay, before: DungeonPlan, plan: DungeonPlan): DungeonPlay {
   const was = new Set([...roomsOf(before).map(r => r.id), ...before.ways.map(w => w.id)]);
   const fresh = new Set([...roomsOf(plan).map(r => r.id), ...plan.ways.map(w => w.id)].filter(x => !was.has(x)));
   const keep = (ids: string[]) => ids.filter(x => !fresh.has(x));
@@ -1297,15 +1303,15 @@ export function saveDungeon({ id, name, place, plan, image, playersImage, player
 }
 
 // The plan file of a drawn map, by kind
-const PLAN_FILES: Record<PlanKind, (id: string) => string> = { land: landFile, city: planFile, interior: interiorFile, dungeon: dungeonFile };
+export const PLAN_FILES: Record<PlanKind, (id: string) => string> = { land: landFile, city: planFile, interior: interiorFile, dungeon: dungeonFile };
 
-const planKind = (map: { region: unknown; city: unknown; interior: unknown; dungeon: unknown }): PlanKind | null =>
+export const planKind = (map: { region: unknown; city: unknown; interior: unknown; dungeon: unknown }): PlanKind | null =>
   map.region ? 'land' : map.city ? 'city' : map.interior ? 'interior' : map.dungeon ? 'dungeon' : null;
 
-const versionPlanFile = (id: string, n: number, kind: PlanKind) => `${id}@${n}-${kind}.json`;
+export const versionPlanFile = (id: string, n: number, kind: PlanKind) => `${id}@${n}-${kind}.json`;
 
 // Every file of a version, by name in output/maps
-const versionFiles = (id: string, v: StoredVersion) => [v.image, ...(v.playersImage ? [v.playersImage] : []), ...(v.plan ? [versionPlanFile(id, v.n, v.plan)] : [])];
+export const versionFiles = (id: string, v: StoredVersion) => [v.image, ...(v.playersImage ? [v.playersImage] : []), ...(v.plan ? [versionPlanFile(id, v.n, v.plan)] : [])];
 
 function cleanNote({ date, what }: VersionNote): VersionNote {
   const clean = { date: date.trim(), what: what.trim() };

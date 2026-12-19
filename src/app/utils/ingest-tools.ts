@@ -2,7 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import matter from 'gray-matter';
 import type Anthropic from '@anthropic-ai/sdk';
-import { CALENDAR_FILE, hasMonths, monthsBlock, parseCalendar } from './calendar-format';
+import { calendarText } from './studio-steps';
+import { hasMonths, monthsBlock, parseCalendar } from './calendar-format';
 import { kindOf, sourceFiles } from './ingest-sources';
 import { Change, IngestPhase, IngestState, isWikiPath, readReal, readStaged, readWikiPage, stageMove, stagePage } from './ingest-state';
 import { isReadable, originalOf, playerView } from './player-view';
@@ -132,7 +133,7 @@ function searchWiki(s: IngestState, query: string): ToolOutcome {
 }
 
 // Problems that would make a page wrong in the wiki, reported so the agent fixes them
-function pageProblem(p: string, content: string): string | null {
+export function pageProblem(p: string, content: string): string | null {
   if (!isWikiPath(p)) return `"${p}" is not a wiki path: use lowercase slugs relative to wiki/, like characters/npcs/hilda.md.`;
   if (p !== 'index.md' && p !== 'log.md') {
     let data: Record<string, unknown>;
@@ -178,9 +179,8 @@ function worldPageProblem(content: string): string | null {
 
 // The months the DM listed go in the wiki's calendar as they are: a date is checked against them
 function calendarProblem(p: string, content: string): string | null {
-  const file = path.join(getCampaignRoot(), CALENDAR_FILE);
-  if (p !== 'world/calendar.md' || !fs.existsSync(file)) return null;
-  const calendar = parseCalendar(fs.readFileSync(file, 'utf-8'));
+  if (p !== 'world/calendar.md') return null;
+  const calendar = parseCalendar(calendarText());
   if (!calendar.entries.length || hasMonths(content, calendar)) return null;
   return `world/calendar.md must hold this section exactly as it is, in English, instead of any other list of months or festivals:\n\n${monthsBlock(calendar)}`;
 }

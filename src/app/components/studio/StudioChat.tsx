@@ -85,7 +85,7 @@ export default function StudioChat({ step, aiAvailable, published, questions, on
     try {
       if (action === 'other') {
         const { targetStep } = await studioApi.fix(step.n, issue.id);
-        if (targetStep === null) setError('The Studio can’t change that text any more, as it is in the wiki: adjust this draft, or correct it with + Prepare.');
+        if (targetStep === null) setError('That text can’t be changed from here: it is already in the wiki, or it belongs to the world. Adjust this draft, or correct it with + Prepare.');
         else onOpenStep(targetStep);
         return;
       }

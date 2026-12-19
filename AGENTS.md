@@ -21,7 +21,9 @@ its vault format must be in that list, so raise them together.
 A world is a folder in `CAMPAIGNS_DIR` with `dm-second-brain-world.json` (`SUPPORTED_WORLD_FORMATS`), its
 own vault in `world/` and its campaigns, whole vaults, in `campaigns/<id>/`. A world has no players:
 every route that answers in player mode asks `hiddenFromPlayers()` first, and its ingest writes only
-`pg_known: false`. `calendar.md` (`calendar-format.ts`) is a file format, in English whatever the
+`pg_known: false`. A campaign follows its world through `world-link.ts` and `world-maps.ts`: they only read the
+world, what arrives is always hidden from players, and what the campaign changed, or its players know, is replaced
+only when the DM says so. `.dm-second-brain/world/` and `world.json` (what it last took) are DM only, never read by the AI. `calendar.md` (`calendar-format.ts`) is a file format, in English whatever the
 campaign's language; the order of its months is what lets two dates be compared.
 
 Session plans (`output/session-NN-plan.md`) are DM-only and not canon: `/api/plan` answers

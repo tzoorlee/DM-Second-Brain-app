@@ -132,6 +132,7 @@ export default function StudioPage() {
         readOnly={readOnly}
         aiAvailable={overview.aiAvailable}
         isWorld={overview.world}
+        inWorld={overview.inWorld}
         dateNames={overview.dateNames}
         onOpenItem={select}
         ingestCommand={item && item.status !== 'draft' ? item.ingestCommand ?? undefined : undefined}
@@ -164,6 +165,7 @@ export default function StudioPage() {
           items={overview.items}
           current={current}
           isWorld={overview.world}
+          canAddWhen={overview.canAddWhen}
           canPrepare={overview.canPrepare}
           dateNames={overview.dateNames}
           latestSession={overview.latestSession}
@@ -197,7 +199,7 @@ export default function StudioPage() {
         ) : readOnly ? (
           <p className="studio-nochat">{closed ? 'This world is already in its wiki. To add to it or correct it, use + Prepare.' : item?.status === 'played' ? 'This session has been played, so its plan is read-only.' : 'The agent already ingested this file, so it is read-only here. To add more, start a new preparation or interlude.'}</p>
         ) : step && info.kind !== 'srd' ? (
-          <StudioChat step={step} aiAvailable={overview.aiAvailable} published={overview.published} questions={briefFor(info.n, item?.kind ?? null, overview.world)?.questions ?? []} onChanged={() => refresh()} onOpenStep={select} />
+          <StudioChat step={step} aiAvailable={overview.aiAvailable} published={overview.published} questions={briefFor(info.n, item?.kind ?? null, overview.world, overview.inWorld)?.questions ?? []} onChanged={() => refresh()} onOpenStep={select} />
         ) : (
           <p className="studio-nochat">{info.kind === 'srd' ? 'This step needs no chat: choose on the right.' : ''}</p>
         )}
